@@ -212,3 +212,146 @@ table.t input { width: 100%; background: var(--fond); color: var(--texte); borde
 
 @media (max-width: 1100px) { .console { grid-template-columns: 1fr; } }
 @media (max-width: 700px) { .cartes-accueil { grid-template-columns: 1fr; } }
+
+/* =========================================================== CONSOLE · JEUX */
+.grille-champs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+.champ.secret { color: var(--or); }
+.champ.secret::before { content: "🔒 "; }
+.ligne-classement .detail { display: block; font-size: 1.5vh; color: var(--texte-2); }
+
+/* =========================================================== ARÈNE · JEUX */
+.jeu-arene { height: 100%; display: flex; flex-direction: column; gap: 1.4vh; min-height: 0; }
+.jeu-bandeau { display: flex; align-items: center; gap: 2vw; font-size: 2.4vh; color: var(--texte-2); }
+.jeu-bandeau .jb-titre { color: var(--rose); text-transform: uppercase; letter-spacing: .1em; font-weight: bold; }
+.jeu-bandeau #jb-temps { margin-left: auto; font-size: 3vh; color: var(--texte); font-weight: bold; }
+.feu { padding: .5vh 1.4vw; border-radius: 99px; font-weight: bold; letter-spacing: .1em; font-size: 2.2vh; }
+.feu.vert { background: var(--vert); color: #fff; box-shadow: 0 0 2vh rgba(23,166,115,.6); }
+.feu.rouge { background: var(--rouge); color: #fff; box-shadow: 0 0 2vh rgba(216,66,58,.6); }
+.zone-q { flex: 0 0 auto; }
+.zone-jeu { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+.jq-texte { font-size: 3.4vh; line-height: 1.25; margin-bottom: 1.4vh; }
+.q-options.compact { gap: 1vh; margin-bottom: 1.4vh; }
+.q-options.compact .q-option { padding: 1vh 1.4vw; font-size: 2.3vh; }
+.q-options.compact .lettre { width: 4.4vh; height: 4.4vh; font-size: 2.2vh; }
+.explication.compact { font-size: 2vh; margin-bottom: 0; }
+.jeu-arene .chrono { margin-bottom: 0; }
+.jeu-arene .chrono-valeur { font-size: 4vh; }
+.jq-depart { text-align: center; }
+.jq-depart h2 { font-size: 5vh; margin: 1vh 0; }
+.jq-depart p { font-size: 2.6vh; color: var(--texte-2); max-width: 70vw; margin: 1vh auto; }
+.jq-depart .pret { font-size: 4vh; color: var(--rose); font-weight: bold; margin-top: 1vh; }
+.jq-centre { text-align: center; font-size: 3.4vh; margin: 1vh 0; }
+.jq-titre { text-align: center; font-size: 4.4vh; margin: 0 0 2vh; }
+.gros-chrono-arene { font-size: 9vh; font-weight: bold; color: var(--rose); }
+.note-arene { text-align: center; font-size: 2.2vh; color: var(--texte-2); margin-top: 1vh; }
+.podium-jeu { display: flex; justify-content: center; gap: 2vw; }
+.pj { background: var(--fond-2); border: 2px solid var(--trait); border-radius: 12px; padding: 1.6vh 2vw; text-align: center; font-size: 2.6vh; min-width: 20vw; }
+.pj1 { border-color: var(--or); } .pj-rang { font-size: 5vh; font-weight: bold; color: var(--or); }
+.pj-score { color: var(--texte-2); font-size: 2.2vh; margin-top: .6vh; }
+.champions { text-align: center; font-size: 6vh; color: var(--or); font-weight: bold; }
+.champions div { font-size: 5vh; color: var(--texte); margin-top: 1vh; }
+
+/* Soleil : couloirs */
+.couloirs { display: flex; flex-direction: column; gap: .5vh; height: 100%; justify-content: center; }
+.couloir { display: grid; grid-template-columns: 18vw 1fr 9vw; align-items: center; gap: 1vw; flex: 1 1 4.4vh; max-height: 5vh; min-height: 0; }
+.c-nom { font-size: 2vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-nom b { color: var(--rose); margin-right: .6vw; letter-spacing: .05em; }
+.c-piste { position: relative; height: 100%; background: repeating-linear-gradient(90deg, var(--fond-2) 0 2vw, #1b1f25 2vw 4vw); border-radius: 6px; }
+.c-arrivee { position: absolute; right: 0; top: 0; bottom: 0; width: .8vw; background: repeating-linear-gradient(0deg, #fff 0 .8vh, #111 .8vh 1.6vh); border-radius: 0 6px 6px 0; }
+.c-pion { position: absolute; top: 8%; bottom: 8%; left: 0; min-width: 3.6vh; padding: 0 .6vh; border-radius: 99px;
+  background: var(--fond-3); border: 2px solid var(--texte-2); display: flex; align-items: center; justify-content: center;
+  font-size: 1.7vh; font-weight: bold; transition: left 1.2s ease, transform 1.2s ease, background .3s; }
+.c-delta { position: absolute; left: 100%; margin-left: .5vw; font-style: normal; font-size: 2vh; font-weight: bold; white-space: nowrap; }
+.c-pas { font-size: 2vh; text-align: right; color: var(--texte-2); }
+.couloir.a-repondu .c-pion { border-color: var(--vert); background: var(--vert-sombre); }
+.couloir.avance .c-pion { background: var(--vert); border-color: var(--vert); } .couloir.avance .c-delta { color: var(--vert); }
+.couloir.recule .c-pion { background: var(--rouge); border-color: var(--rouge); } .couloir.recule .c-delta { color: var(--rouge); }
+.couloir.immobile .c-delta { color: var(--texte-2); }
+.couloir.arrive .c-pion { background: var(--or); border-color: var(--or); color: #1c1600; }
+.couloir.arrive .c-pas { color: var(--or); font-weight: bold; }
+
+/* Biscuits */
+.biscuits { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1.6vh 1.4vw; }
+.biscuit { text-align: center; transition: opacity .6s, transform .6s; }
+.biscuit svg { width: 100%; max-height: 18vh; }
+.b-fond { fill: #c8913c; stroke: #8a5a1a; stroke-width: 2; }
+.b-forme { fill: none; stroke: #5a3508; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.b-fissures path { fill: none; stroke: #2a1600; stroke-width: 2.4; stroke-linecap: round; opacity: 0; transition: opacity .5s; }
+.b-choix { font-size: 30px; fill: #5a3508; text-anchor: middle; font-weight: bold; font-family: var(--police); }
+.b-nom { font-size: 1.9vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.b-nom b { color: var(--rose); }
+.b-info { font-size: 1.8vh; color: var(--texte-2); }
+.biscuit.a-repondu .b-fond { stroke: var(--vert); stroke-width: 5; }
+.biscuit.juste .b-fond { stroke: var(--vert); stroke-width: 6; }
+.biscuit.fissure svg { animation: tremble .5s 2; }
+.biscuit.casse { opacity: .35; transform: rotate(-8deg) scale(.92); }
+.biscuit.casse .b-info { color: var(--rouge); font-weight: bold; }
+@keyframes tremble { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-4px) rotate(-2deg); } 75% { transform: translateX(4px) rotate(2deg); } }
+
+/* Billes */
+.billes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1.4vh 1.2vw; }
+.bille-eq { background: var(--fond-2); border: 2px solid var(--trait); border-radius: 12px; padding: 1.2vh .8vw; text-align: center; transition: all .3s; }
+.bl-num { font-size: 3vh; font-weight: bold; color: var(--rose); }
+.bl-nom { font-size: 1.7vh; color: var(--texte-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bl-nb { font-size: 4.4vh; font-weight: bold; display: flex; align-items: center; justify-content: center; gap: .6vw; }
+.bl-ico { width: 3vh; height: 3vh; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff 0 10%, #7fb3ff 25%, #2a5fb0 70%); }
+.bl-info { font-size: 1.9vh; color: var(--texte-2); min-height: 2.4vh; }
+.bille-eq.a-repondu { border-color: var(--vert); }
+.bille-eq.juste { background: var(--vert-sombre); border-color: var(--vert); } .bille-eq.juste .bl-info { color: #fff; }
+.bille-eq.faux { background: #3a1c22; border-color: var(--rouge); } .bille-eq.faux .bl-info { color: #ff9b94; }
+
+/* Tir à la corde */
+.cordes { display: flex; flex-direction: column; gap: 1.6vh; justify-content: center; }
+.duel { display: grid; grid-template-columns: 16vw 1fr 16vw; align-items: center; gap: 1.2vw; }
+.d-eq { background: var(--fond-2); border: 2px solid var(--trait); border-radius: 10px; padding: 1vh 1vw; font-size: 2.2vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: all .3s; }
+.d-eq b { color: var(--rose); margin-right: .6vw; }
+.d-b { text-align: right; }
+.d-eq.a-repondu { border-color: var(--vert); }
+.d-eq.tire { background: var(--vert); border-color: var(--vert); } .d-eq.tire b { color: #fff; }
+.d-eq.juste { border-color: var(--vert); } .d-eq.faux { border-color: var(--rouge); }
+.d-eq.gagne { background: var(--or); border-color: var(--or); color: #1c1600; } .d-eq.gagne b { color: #1c1600; }
+.d-eq.perd { opacity: .35; }
+.d-corde { position: relative; height: 5vh; }
+.d-ligne { position: absolute; left: 0; right: 0; top: 50%; height: .9vh; margin-top: -.45vh; border-radius: 99px;
+  background: repeating-linear-gradient(60deg, #b98a4b 0 .8vh, #8a6230 .8vh 1.6vh); }
+.d-marques i { position: absolute; top: 15%; bottom: 15%; width: 2px; background: var(--trait); }
+.d-marques i.centre { background: var(--texte-2); width: 3px; }
+.d-noeud { position: absolute; top: 50%; left: 50%; width: 3.2vh; height: 3.2vh; margin: -1.6vh 0 0 -1.6vh; border-radius: 50%;
+  background: var(--rose); border: 3px solid #fff; transition: left 1s ease; }
+.duel.fini .d-noeud { background: var(--or); }
+
+/* Pont de verre */
+.pont { display: flex; flex-direction: column; gap: 2vh; justify-content: center; }
+.pont-rang { display: grid; grid-template-columns: 16vw 3vw 1fr 3vw 12vw; align-items: center; gap: .8vw; transition: opacity .5s; }
+.pr-nom { font-size: 2.4vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-nom b { color: var(--rose); margin-right: .6vw; }
+.pr-depart { height: 7vh; background: #3a3f47; border-radius: 6px; }
+.pr-arrivee { font-size: 4vh; text-align: center; }
+.pr-dalles { display: flex; gap: .6vw; }
+.dalle { flex: 1; height: 7vh; border-radius: 6px; background: linear-gradient(135deg, rgba(140,200,255,.25), rgba(140,200,255,.08));
+  border: 2px solid rgba(140,200,255,.45); display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,.35); font-size: 2vh; transition: all .4s; }
+.dalle.franchie { background: rgba(23,166,115,.25); border-color: var(--vert); color: #fff; }
+.dalle.ici { box-shadow: 0 0 0 4px var(--vert) inset, 0 0 2vh rgba(23,166,115,.6); }
+.dalle.brisee { background: repeating-linear-gradient(45deg, rgba(216,66,58,.5) 0 .4vh, transparent .4vh 1.2vh); border-color: var(--rouge); }
+.pr-info { font-size: 2.2vh; color: var(--texte-2); }
+.pont-rang.a-repondu .pr-nom { color: var(--vert); }
+.pont-rang.juste .pr-nom { color: var(--vert); }
+.pont-rang.tombe { opacity: .4; } .pont-rang.tombe .pr-info { color: var(--rouge); font-weight: bold; }
+.pont-rang.gagne .pr-info { color: var(--or); font-weight: bold; }
+.pont-rang.gagne .dalle.franchie { border-color: var(--or); background: rgba(233,185,73,.25); }
+
+/* =========================================================== TÉLÉPHONE · JEUX */
+.formes-tel { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+.forme-btn { background: var(--fond-2); border: 2px solid var(--trait); border-radius: 14px; padding: 10px; color: var(--texte); font-size: 17px; }
+.forme-btn:active { border-color: var(--rose); }
+.forme-tel { width: 100%; max-width: 160px; display: block; margin: 0 auto 6px; }
+.forme-tel .b-fond { fill: #c8913c; stroke: #8a5a1a; stroke-width: 2; }
+.forme-tel circle:not(.b-fond), .forme-tel polygon, .forme-tel path { fill: none; stroke: #5a3508; stroke-width: 3.5; stroke-linejoin: round; stroke-linecap: round; }
+.forme-tel.choisie { max-width: 200px; }
+.mises { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 16px 0; }
+.mise-btn { width: 64px; height: 64px; border-radius: 50%; border: none; font-size: 26px; font-weight: bold; color: #fff;
+  background: radial-gradient(circle at 35% 35%, #fff 0 8%, #7fb3ff 25%, #2a5fb0 70%); }
+.mise-btn:disabled { opacity: .5; }
+.note { font-size: 12px; color: var(--texte-2); }
+
+.tel .attente .gros.negatif { color: var(--rose); }

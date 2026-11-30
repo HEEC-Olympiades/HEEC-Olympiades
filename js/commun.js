@@ -124,21 +124,53 @@
     return res;
   };
 
-  /* Total des points : somme des résultats + ajustements manuels */
-  OLY.totaux = function (equipes, resultats) {
+  /* Total des points : ajustements manuels + questions du quiz libre + points des jeux */
+  OLY.totaux = function (equipes, resultats, jeux) {
     var t = {};
     Object.keys(equipes || {}).forEach(function (eid) { t[eid] = Number(equipes[eid].ajust) || 0; });
     Object.keys(resultats || {}).forEach(function (lid) {
-      var eqs = (resultats[lid] && resultats[lid].equipes) || {};
+      var r = resultats[lid] || {};
+      if (r.jeu) return;   // les questions jouées dans un jeu sont comptées par le jeu lui-même
+      var eqs = r.equipes || {};
       Object.keys(eqs).forEach(function (eid) { if (eid in t) t[eid] += Number(eqs[eid].points) || 0; });
     });
+    if (OLY.JEUX && jeux) {
+      Object.keys(OLY.JEUX).forEach(function (id) {
+        var J = OLY.JEUX[id], S = jeux[id];
+        if (!J.aScore || !S || !S.equipes) return;
+        var n = OLY.score100(id, S);
+        Object.keys(n).forEach(function (eid) { if (eid in t) t[eid] += n[eid]; });
+      });
+    }
     return t;
   };
 
-  OLY.classement = function (equipes, resultats) {
-    var t = OLY.totaux(equipes, resultats);
+  OLY.classement = function (equipes, resultats, jeux) {
+    var t = OLY.totaux(equipes, resultats, jeux);
     return OLY.listeEquipes(equipes).map(function (e) { return Object.assign(e, { total: t[e.id] || 0 }); })
       .sort(function (a, b) { return b.total - a.total || a.num - b.num; });
+  };
+
+  /* Horloge fiable même si l'onglet passe en arrière-plan
+     (les minuteries classiques sont fortement ralenties par le navigateur) */
+  OLY.horloge = function (fn, ms) {
+    try {
+      var code = "setInterval(function(){postMessage(0)}," + ms + ");";
+      var w = new Worker(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
+      var recu = false, repli = false;
+      w.onmessage = function () { recu = true; fn(); };
+      var secours = function () { if (!recu && !repli) { repli = true; try { w.terminate(); } catch (e) {} setInterval(fn, ms); } };
+      w.onerror = secours;
+      setTimeout(secours, 2000);
+      return;
+    } catch (e) { /* repli */ }
+    setInterval(fn, ms);
+  };
+
+  OLY.formatMinutes = function (ms) {
+    if (ms == null) return "—";
+    var s = Math.ceil(ms / 1000), m = Math.floor(s / 60);
+    return m + ":" + ("0" + (s % 60)).slice(-2);
   };
 
   /* Chrono partagé : temps restant selon l'heure du serveur */

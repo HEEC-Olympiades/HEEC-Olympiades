@@ -33,7 +33,24 @@
         <button class="btn" id="ouvrir-arene">Ouvrir l'écran arène</button>
         <span class="note" id="info-mode"></span>
       </div>
-      <div id="pilotage"></div>
+      <div class="onglets" id="onglets-jeux">
+        <button class="btn actif" data-jeu="quiz">Quiz libre</button>
+      </div>
+
+      <!-- ---------- Quiz libre ---------- -->
+      <div id="o-quiz">
+        <div id="pilotage"></div>
+      </div>
+
+      <!-- ---------- Jeux (contenu généré) ---------- -->
+      <div id="o-jeu" class="cache">
+        <div id="jeu-etat"></div>
+        <div id="jeu-reglages"></div>
+        <div class="note" id="jeu-info"></div>
+        <div id="jeu-participants"></div>
+        <div class="rangee" style="margin-top:10px" id="jeu-boutons"></div>
+        <div id="jeu-suivi"></div>
+      </div>
 
       <h3>Écran de l'arène</h3>
       <div class="rangee">
@@ -80,9 +97,11 @@
     </section>
   </div>
 
+  <script>window.OLY_SERVEUR_DEMO = true;</script>
   <script src="js/config.js"></script>
   <script src="js/db.js"></script>
   <script src="js/commun.js"></script>
+  <script src="js/jeux.js"></script>
   <script src="js/console.js"></script>
 </body>
 </html>

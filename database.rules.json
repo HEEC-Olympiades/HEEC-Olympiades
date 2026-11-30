@@ -58,6 +58,20 @@
           ".validate": "newData.val() == now && root.child('partie/lid').val() == $lid && root.child('partie/phase').val() == 'question' && now <= root.child('partie/debut').val() + root.child('partie/dureeMs').val() + 1500 && root.child('liaisons/' + $eid + '/' + root.child('prive/equipes/' + $eid + '/code').val()).val() == auth.uid"
         }
       }
+    },
+    "jeux": {
+      ".read": true,
+      ".write": "auth != null && auth.uid == root.child('admin').val()"
+    },
+    "actions": {
+      ".read": true,
+      ".write": "auth != null && auth.uid == root.child('admin').val()",
+      "$cle": {
+        "$eid": {
+          ".write": "auth != null && !data.exists() && newData.exists() && root.child('liaisons/' + $eid + '/' + root.child('prive/equipes/' + $eid + '/code').val()).val() == auth.uid",
+          ".validate": "root.child('partie/phase').val() == 'action' && root.child('partie/action/cle').val() == $cle && now <= root.child('partie/action/debut').val() + root.child('partie/action/dureeMs').val() + 1500"
+        }
+      }
     }
   }
 }

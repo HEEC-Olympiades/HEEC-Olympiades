@@ -63,6 +63,51 @@
     try { uidDemo = sessionStorage.getItem("oly_uid"); } catch (e) {}
     if (!uidDemo) { uidDemo = "demo-" + idUnique(); try { sessionStorage.setItem("oly_uid", uidDemo); } catch (e) {} }
 
+    /* Plusieurs onglets écrivent dans le même stockage : pour éviter que deux
+       écritures simultanées s'écrasent, l'onglet de la CONSOLE joue le rôle de
+       « serveur » et applique toutes les écritures une par une. */
+    var serveur = !!window.OLY_SERVEUR_DEMO, attentes = {};
+    function appliquer(op, path, val) {
+      var etat = charger();
+      if (op === "set") etat = ecrire(etat, path, resoudreTS(val));
+      else if (op === "remove") etat = ecrire(etat, path, null);
+      else if (op === "update") {
+        var base = decoupe(path).join("/");
+        Object.keys(val).forEach(function (k) { etat = ecrire(etat, (base ? base + "/" : "") + k, resoudreTS(val[k])); });
+      } else if (op === "setIfAbsent") {
+        if (lire(etat, path) !== null) return false;
+        etat = ecrire(etat, path, resoudreTS(val));
+      }
+      sauver(etat);
+      return true;
+    }
+    function executer(op, path, val) {
+      if (serveur) return Promise.resolve(appliquer(op, path, val));
+      var id = idUnique();
+      return new Promise(function (ok) {
+        attentes[id] = ok;
+        try { localStorage.setItem("oly_req_" + id, JSON.stringify({ op: op, path: path, val: val === undefined ? null : val })); }
+        catch (e) { delete attentes[id]; ok(appliquer(op, path, val)); return; }
+        setTimeout(function () {      /* console fermée : on écrit directement */
+          if (!attentes[id]) return;
+          delete attentes[id];
+          try { localStorage.removeItem("oly_req_" + id); } catch (e) {}
+          ok(appliquer(op, path, val));
+        }, 2500);
+      });
+    }
+    window.addEventListener("storage", function (e) {
+      if (!e.key || !e.newValue) return;
+      if (serveur && e.key.indexOf("oly_req_") === 0) {
+        var id = e.key.slice(8), r = JSON.parse(e.newValue), res = appliquer(r.op, r.path, r.val);
+        localStorage.removeItem(e.key);
+        localStorage.setItem("oly_rep_" + id, JSON.stringify({ res: res }));
+      } else if (e.key.indexOf("oly_rep_") === 0) {
+        var idr = e.key.slice(8);
+        if (attentes[idr]) { var f = attentes[idr]; delete attentes[idr]; f(JSON.parse(e.newValue).res); setTimeout(function () { localStorage.removeItem(e.key); }, 0); }
+      }
+    });
+
     return {
       mode: "demo",
       TS: TS,
@@ -76,18 +121,10 @@
         return function () { ecouteurs = ecouteurs.filter(function (x) { return x !== l; }); };
       },
       get: function (path) { return Promise.resolve(lire(charger(), path)); },
-      set: function (path, val) { sauver(ecrire(charger(), path, resoudreTS(val))); return Promise.resolve(); },
-      update: function (path, obj) {
-        var etat = charger(), base = decoupe(path).join("/");
-        Object.keys(obj).forEach(function (k) { etat = ecrire(etat, (base ? base + "/" : "") + k, resoudreTS(obj[k])); });
-        sauver(etat); return Promise.resolve();
-      },
-      remove: function (path) { sauver(ecrire(charger(), path, null)); return Promise.resolve(); },
-      setIfAbsent: function (path, val) {
-        var etat = charger();
-        if (lire(etat, path) !== null) return Promise.resolve(false);
-        sauver(ecrire(etat, path, resoudreTS(val))); return Promise.resolve(true);
-      },
+      set: function (path, val) { return executer("set", path, val); },
+      update: function (path, obj) { return executer("update", path, obj); },
+      remove: function (path) { return executer("remove", path, null); },
+      setIfAbsent: function (path, val) { return executer("setIfAbsent", path, val); },
       effacerTout: function () { localStorage.removeItem(CLE); notifier(); return Promise.resolve(); }
     };
   }
