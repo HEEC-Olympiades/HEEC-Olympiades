@@ -138,7 +138,8 @@
       Object.keys(OLY.JEUX).forEach(function (id) {
         var J = OLY.JEUX[id], S = jeux[id];
         if (!J.aScore || !S || !S.equipes) return;
-        var n = OLY.score100(id, S);
+        if (J.compteOption && !(S.config || {}).compte) return;
+        var n = OLY.scoreJeu(id, S);
         Object.keys(n).forEach(function (eid) { if (eid in t) t[eid] += n[eid]; });
       });
     }
@@ -149,6 +150,21 @@
     var t = OLY.totaux(equipes, resultats, jeux);
     return OLY.listeEquipes(equipes).map(function (e) { return Object.assign(e, { total: t[e.id] || 0 }); })
       .sort(function (a, b) { return b.total - a.total || a.num - b.num; });
+  };
+
+  /* En-tête à trois zones (gauche, centre, droite) : texte et/ou image */
+  OLY.zonesEntete = function (config) {
+    var r = OLY.reglages(config), e = (config && config.entete) || {};
+    var z = function (k, def) { var v = e[k] || {}; return { texte: v.texte != null && v.texte !== "" ? v.texte : def, image: v.image || "" }; };
+    return { gauche: z("gauche", ""), centre: z("centre", r.titre), droite: z("droite", r.sousTitre || "") };
+  };
+  OLY.htmlEntete = function (config) {
+    var Z = OLY.zonesEntete(config);
+    return ["gauche", "centre", "droite"].map(function (k) {
+      var v = Z[k];
+      return '<div class="ent-zone ent-' + k + '">' + (v.image ? '<img src="' + v.image + '" alt="">' : "") +
+        (v.texte ? '<div class="ent-texte">' + OLY.echap(v.texte).replace(/\n/g, "<br>") + '</div>' : "") + '</div>';
+    }).join("");
   };
 
   /* Horloge fiable même si l'onglet passe en arrière-plan

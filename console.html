@@ -31,19 +31,23 @@
       <h2>Pilotage</h2>
       <div class="rangee" style="margin-bottom:10px">
         <button class="btn" id="ouvrir-arene">Ouvrir l'écran arène</button>
+        <button class="btn" id="ouvrir-surveillance">🕵️ Surveillance</button>
+        <button class="btn btn-or" id="ouvrir-deroule">📋 Déroulé de la journée</button>
+        <button class="btn" id="pres-ouverture">🎬 Présentation générale</button>
         <span class="note" id="info-mode"></span>
       </div>
+      <div class="etape-courante" id="etape-courante"></div>
+      <div id="pres-barre" class="pres-barre cache"></div>
       <div class="onglets" id="onglets-jeux">
-        <button class="btn actif" data-jeu="quiz">Quiz libre</button>
       </div>
 
       <!-- ---------- Quiz libre ---------- -->
-      <div id="o-quiz">
+      <div id="o-quiz" class="cache">
         <div id="pilotage"></div>
       </div>
 
       <!-- ---------- Jeux (contenu généré) ---------- -->
-      <div id="o-jeu" class="cache">
+      <div id="o-jeu">
         <div id="jeu-etat"></div>
         <div id="jeu-reglages"></div>
         <div class="note" id="jeu-info"></div>
@@ -62,33 +66,106 @@
         <input id="message-texte" class="btn" style="flex:1;text-align:left" placeholder="Message à afficher (ex. Pause — reprise à 11h20)">
         <button class="btn" id="aff-message">Afficher</button>
       </div>
+      <div class="rangee" style="margin-top:8px">
+        <span class="note">Pause</span>
+        <input id="pause-min" type="number" min="1" max="120" value="15" class="btn btn-petit" style="width:64px"> <span class="note">min</span>
+        <input id="pause-raison" class="btn" style="flex:1;text-align:left" placeholder="Raison (ex. Pause café — fin de la phase 1)">
+        <label class="note"><input type="checkbox" id="pause-classement"> avec le classement</label>
+        <button class="btn btn-or" id="aff-pause">Afficher la pause</button>
+      </div>
+      <div class="rangee" style="margin-top:8px">
+        <button class="btn" id="aff-recompenses">🏅 Afficher le palmarès</button>
+      </div>
+      <h3>Son de l'arène</h3>
+      <div class="rangee">
+        <label class="note"><input type="checkbox" id="son-musique"> musique d'ambiance</label>
+        <select id="son-source" class="btn btn-petit"><option value="generee">musique générée</option><option value="fichier">fichier son/ambiance.mp3</option></select>
+        <label class="note">musique <input type="range" id="son-vm" min="0" max="1" step="0.05"></label>
+        <label class="note">effets <input type="range" id="son-ve" min="0" max="1" step="0.05"></label>
+        <button class="btn btn-petit" id="son-silence">🔇 Silence</button>
+      </div>
+      <p class="note">Sur l'arène, cliquez une fois sur « Activer le son » (les navigateurs l'exigent).</p>
     </section>
 
     <!-- ============ Colonne 3 : équipes et réglages ============ -->
     <section class="panneau">
       <div class="onglets">
         <button class="btn actif" data-onglet="o-equipes">Équipes</button>
+        <button class="btn" data-onglet="o-jokers">🃏 Jokers</button>
+        <button class="btn" data-onglet="o-pres">🎬 Présentations</button>
         <button class="btn" data-onglet="o-reglages">Réglages</button>
       </div>
 
       <div id="o-equipes">
         <div class="rangee" style="margin-bottom:8px">
-          <button class="btn btn-petit" id="creer-equipes">Créer / recréer les équipes</button>
+          <label class="note">Nombre d'équipes <input id="nb-equipes" type="number" min="2" max="40" style="width:56px" class="btn btn-petit"></label>
+          <button class="btn btn-petit btn-vert" id="creer-equipes">Créer / ajuster</button>
+          <button class="btn btn-petit" id="regenerer-codes">Nouveaux codes</button>
           <button class="btn btn-petit" id="imprimer-cartes">Imprimer les cartes</button>
         </div>
         <div id="tableau-equipes"></div>
+      </div>
+
+      <div id="o-jokers" class="cache">
+        <div class="pile">
+          <label class="note"><input type="checkbox" id="jk-actifs"> jokers activés (pioche à la fin de chaque jeu de la phase 1)</label>
+          <label class="champ">Jeu final (jokers interdits) <select id="jk-finale"></select></label>
+          <h3>Jokers en circulation</h3>
+          <div id="jk-liste"></div>
+          <h3>Attribuer un joker à la main</h3>
+          <div class="rangee"><select id="jk-eq" class="btn btn-petit"></select><select id="jk-type" class="btn btn-petit"></select>
+            <button class="btn btn-petit btn-or" id="jk-donner">Attribuer</button></div>
+          <h3>Probabilités de tirage (poids)</h3>
+          <div id="jk-poids" class="grille-poids"></div>
+          <button class="btn btn-petit" id="jk-poids-ok">Enregistrer les probabilités</button>
+        </div>
+      </div>
+
+      <div id="o-pres" class="cache">
+        <div class="pile">
+          <div class="rangee">
+            <select id="ed-cle" class="btn btn-petit"></select>
+            <button class="btn btn-petit" id="ed-voir">▶ Lancer sur l'arène</button>
+            <button class="btn btn-petit" id="ed-imprimer">🖨️ Fiche du présentateur</button>
+          </div>
+          <p class="note" id="ed-aide"></p>
+          <div id="ed-liste"></div>
+          <div class="rangee">
+            <button class="btn btn-petit" id="ed-ajouter">＋ Ajouter une diapositive</button>
+            <button class="btn btn-vert" id="ed-enregistrer">Enregistrer</button>
+            <button class="btn btn-petit" id="ed-origine">Revenir au texte d'origine</button>
+          </div>
+          <span class="note" id="ed-msg"></span>
+        </div>
       </div>
 
       <div id="o-reglages" class="cache">
         <div class="pile">
           <label class="champ">Titre <input id="r-titre"></label>
           <label class="champ">Sous-titre <input id="r-sous"></label>
-          <label class="champ">Nombre d'équipes <input id="r-nb" type="number" min="2" max="30"></label>
+          <label class="champ">Nombre d'équipes <input id="r-nb" type="number" min="2" max="40"></label>
           <label class="champ">Points par bonne réponse <input id="r-points" type="number" min="0"></label>
           <label class="champ">Bonus vitesse (1re, 2e, 3e…) <input id="r-bonus" placeholder="3, 2, 1"></label>
           <label class="champ">Nombre d'équipes qualifiées <input id="r-qualifies" type="number" min="1"></label>
           <button class="btn btn-vert" id="r-enregistrer">Enregistrer les réglages</button>
           <span class="note" id="r-msg"></span>
+          <h3>En-tête (arène et téléphones)</h3>
+          <div class="zones-entete">
+            <fieldset class="zone-entete"><legend>Gauche</legend>
+              <label class="champ">Texte <textarea data-zone="gauche" rows="2" placeholder="ex. HEEC Marrakech"></textarea></label>
+              <label class="champ">Image / logo <input type="file" accept="image/*" data-image="gauche"></label>
+              <div class="apercu-zone" id="ap-gauche"></div></fieldset>
+            <fieldset class="zone-entete"><legend>Centre</legend>
+              <label class="champ">Texte <textarea data-zone="centre" rows="2" placeholder="ex. Olympiades de la Finance"></textarea></label>
+              <label class="champ">Image / logo <input type="file" accept="image/*" data-image="centre"></label>
+              <div class="apercu-zone" id="ap-centre"></div></fieldset>
+            <fieldset class="zone-entete"><legend>Droite</legend>
+              <label class="champ">Texte <textarea data-zone="droite" rows="2" placeholder="ex. Master 1 — Édition 2026"></textarea></label>
+              <label class="champ">Image / logo <input type="file" accept="image/*" data-image="droite"></label>
+              <div class="apercu-zone" id="ap-droite"></div></fieldset>
+          </div>
+          <span class="note">Les textes sont enregistrés avec le bouton « Enregistrer les réglages ». Les images sont enregistrées dès leur choix.</span>
+          <button class="btn btn-vert" id="r-enregistrer-2">Enregistrer les réglages</button>
           <h3>Remise à zéro</h3>
           <button class="btn btn-danger" id="raz-partie">Nouvelle partie (scores et réponses à zéro)</button>
           <span class="note">Conserve les équipes, leurs codes et la banque de questions.</span>
@@ -97,11 +174,23 @@
     </section>
   </div>
 
+  <div id="deroule" class="deroule cache">
+    <div class="dr-haut">
+      <b>📋 Déroulé de la journée</b>
+      <span class="dr-prog"><span id="dr-barre"></span></span><span id="dr-compte" class="note"></span>
+      <button class="btn btn-petit" id="dr-edit">✏️ Modifier</button>
+      <button class="btn btn-petit" id="dr-fermer">✕</button>
+    </div>
+    <div id="dr-liste" class="dr-liste"></div>
+    <div class="dr-bas" id="dr-bas"></div>
+  </div>
   <script>window.OLY_SERVEUR_DEMO = true;</script>
   <script src="js/config.js"></script>
   <script src="js/db.js"></script>
   <script src="js/commun.js"></script>
   <script src="js/jeux.js"></script>
+  <script src="js/jokers.js"></script>
+  <script src="js/presentation.js"></script>
   <script src="js/console.js"></script>
 </body>
 </html>
