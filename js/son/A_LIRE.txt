@@ -1,0 +1,5 @@
+Musique d'ambiance (facultatif)
+Déposez ici un fichier nommé exactement : ambiance.mp3
+Puis, dans la console (Pilotage → Écran de l'arène → Son), choisissez la source « fichier son/ambiance.mp3 ».
+Sans fichier, l'arène utilise la musique générée automatiquement.
+Conseil : une musique instrumentale calme et tendue, en boucle, de moins de 5 Mo.

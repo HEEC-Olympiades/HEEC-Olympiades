@@ -1,0 +1,125 @@
+{
+  "rules": {
+    "admin": {
+      ".read": true,
+      ".write": "auth != null && ((!data.exists() && newData.val() == auth.uid) || data.val() == auth.uid)"
+    },
+    "config": {
+      ".read": true,
+      ".write": "auth != null && auth.uid == root.child('admin').val()"
+    },
+    "partie": {
+      ".read": true,
+      ".write": "auth != null && auth.uid == root.child('admin').val()"
+    },
+    "resultats": {
+      ".read": true,
+      ".write": "auth != null && auth.uid == root.child('admin').val()"
+    },
+    "prive": {
+      ".read": "auth != null && auth.uid == root.child('admin').val()",
+      ".write": "auth != null && auth.uid == root.child('admin').val()"
+    },
+    "equipes": {
+      ".read": true,
+      ".write": "auth != null && auth.uid == root.child('admin').val()",
+      "$eid": {
+        "vu": {
+          ".write": "auth != null && root.child('liaisons/' + $eid + '/' + root.child('prive/equipes/' + $eid + '/code').val()).val() == auth.uid",
+          ".validate": "newData.val() == now"
+        }
+      }
+    },
+    "liaisons": {
+      ".write": "auth != null && auth.uid == root.child('admin').val()",
+      "$eid": {
+        "$code": {
+          ".write": "auth != null && root.child('prive/equipes/' + $eid + '/code').val() == $code",
+          ".validate": "newData.val() == auth.uid"
+        }
+      }
+    },
+    "reponses": {
+      ".read": "auth != null && auth.uid == root.child('admin').val()",
+      ".write": "auth != null && auth.uid == root.child('admin').val()",
+      "$lid": {
+        "$eid": {
+          ".write": "auth != null && !data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['choix', 'at']) && newData.child('at').val() == now && root.child('partie/lid').val() == $lid && root.child('partie/phase').val() == 'question' && now <= root.child('partie/debut').val() + root.child('partie/dureeMs').val() + 1500 && root.child('liaisons/' + $eid + '/' + root.child('prive/equipes/' + $eid + '/code').val()).val() == auth.uid"
+        }
+      }
+    },
+    "repondu": {
+      ".read": true,
+      ".write": "auth != null && auth.uid == root.child('admin').val()",
+      "$lid": {
+        "$eid": {
+          ".write": "auth != null && !data.exists() && newData.exists()",
+          ".validate": "newData.val() == now && root.child('partie/lid').val() == $lid && root.child('partie/phase').val() == 'question' && now <= root.child('partie/debut').val() + root.child('partie/dureeMs').val() + 1500 && root.child('liaisons/' + $eid + '/' + root.child('prive/equipes/' + $eid + '/code').val()).val() == auth.uid"
+        }
+      }
+    },
+    "jeux": {
+      ".read": true,
+      ".write": "auth != null && auth.uid == root.child('admin').val()"
+    },
+    "actions": {
+      ".read": true,
+      ".write": "auth != null && auth.uid == root.child('admin').val()",
+      "$cle": {
+        "$eid": {
+          ".write": "auth != null && !data.exists() && newData.exists() && root.child('liaisons/' + $eid + '/' + root.child('prive/equipes/' + $eid + '/code').val()).val() == auth.uid",
+          ".validate": "root.child('partie/phase').val() == 'action' && root.child('partie/action/cle').val() == $cle && now <= root.child('partie/action/debut').val() + root.child('partie/action/dureeMs').val() + 1500"
+        }
+      }
+    },
+    "jokers": {
+      ".read": true,
+      ".write": "auth != null && auth.uid == root.child('admin').val()"
+    },
+    "effets": {
+      ".read": true,
+      ".write": "auth != null && auth.uid == root.child('admin').val()"
+    },
+    "annonces": {
+      ".read": true,
+      ".write": "auth != null && auth.uid == root.child('admin').val()"
+    },
+    "jokersUse": {
+      ".read": true,
+      ".write": "auth != null && auth.uid == root.child('admin').val()",
+      "$jid": {
+        "$k": {
+          ".write": "auth != null && !data.exists() && newData.exists() && root.child('jokers/' + $jid + '/etat').val() == 'dispo' && root.child('liaisons/' + root.child('jokers/' + $jid + '/eid').val() + '/' + root.child('prive/equipes/' + root.child('jokers/' + $jid + '/eid').val() + '/code').val()).val() == auth.uid",
+          ".validate": "newData.child('eid').val() == root.child('jokers/' + $jid + '/eid').val()"
+        }
+      }
+    },
+    "surveillance": {
+      ".read": "auth != null && auth.uid == root.child('admin').val()",
+      ".write": "auth != null && auth.uid == root.child('admin').val()",
+      "$eid": {
+        ".write": "auth != null && root.child('liaisons/' + $eid + '/' + root.child('prive/equipes/' + $eid + '/code').val()).val() == auth.uid",
+        "miroir": {
+          ".validate": "newData.isString() && newData.val().length < 40000"
+        },
+        "etat": {
+          ".validate": "newData.val() == 'dedans' || newData.val() == 'dehors'"
+        },
+        "sorties": {
+          ".validate": "newData.isNumber()"
+        },
+        "sortiesQ": {
+          ".validate": "newData.isNumber()"
+        },
+        "dehorsMs": {
+          ".validate": "newData.isNumber()"
+        }
+      }
+    },
+    "presentations": {
+      ".read": true,
+      ".write": "auth != null && auth.uid == root.child('admin').val()"
+    }
+  }
+}

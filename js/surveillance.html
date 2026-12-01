@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Surveillance — Olympiades de la Finance</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="ecran-surv">
+  <div id="blocage" class="accueil cache"></div>
+  <div id="surv" class="cache">
+    <header class="sv-haut">
+      <div class="sv-titre">🕵️ Surveillance des équipes</div>
+      <div class="sv-partie" id="sv-partie"></div>
+      <div class="sv-resume" id="sv-resume"></div>
+      <div class="sv-outils">
+        <label class="note"><input type="checkbox" id="sv-son"> 🔔 bip d'alerte</label>
+        <label class="note"><input type="checkbox" id="sv-ecrans" checked> écrans</label>
+        <label class="note">taille <select id="sv-taille" class="btn btn-petit"><option value="0.42" selected>petite</option><option value="0.52">moyenne</option><option value="0.65">grande</option></select></label>
+        <button class="btn btn-petit" id="sv-raz">Remettre les compteurs à zéro</button>
+      </div>
+    </header>
+    <main class="sv-grille" id="sv-grille"></main>
+    <section class="sv-journal">
+      <h2>Journal des sorties</h2>
+      <div id="sv-journal" class="note">Aucune sortie pour le moment.</div>
+    </section>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/commun.js"></script>
+  <script src="js/jeux.js"></script>
+  <script src="js/surveillance.js"></script>
+</body>
+</html>
