@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Équipes virtuelles — Olympiades de la Finance</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="ecran-bots">
+  <div id="blocage" class="accueil cache"></div>
+  <div id="bots" class="cache bt-page">
+    <header class="bt-haut">
+      <div class="sv-titre">🤖 Équipes virtuelles (tests et simulations)</div>
+      <div id="bt-partie" class="sv-partie"></div>
+      <button class="btn btn-vert" id="bt-demarrer">▶ Démarrer les équipes virtuelles</button>
+    </header>
+    <section class="carte bt-reglages">
+      <div class="grille-champs">
+        <label class="champ">Taux de bonnes réponses : <b id="bt-acc-val"></b>
+          <input type="range" id="bt-acc" min="0" max="100" step="5"></label>
+        <label class="champ">Temps de réponse minimum (s) <input type="number" id="bt-min" min="0" max="60"></label>
+        <label class="champ">Temps de réponse maximum (s) <input type="number" id="bt-max" min="1" max="120"></label>
+        <label class="champ">Questions sans réponse (%) <input type="number" id="bt-sans" min="0" max="100"></label>
+      </div>
+      <div class="rangee">
+        <label class="note"><input type="checkbox" id="bt-varie"> niveaux variés (des équipes fortes et des équipes faibles)</label>
+        <label class="note"><input type="checkbox" id="bt-jokers"> utiliser leurs jokers</label>
+        <label class="note"><input type="checkbox" id="bt-sorties"> simuler quelques sorties du jeu (pour tester la surveillance)</label>
+      </div>
+      <p class="note">Cochez les équipes à faire jouer par l'ordinateur. Laissez décochées celles que vous jouez avec un vrai téléphone.
+        ⚠️ Un téléphone connecté à une équipe virtuelle sera déconnecté au démarrage.</p>
+      <div class="rangee">
+        <button class="btn btn-petit" id="bt-toutes">Toutes</button>
+        <button class="btn btn-petit" id="bt-aucune">Aucune</button>
+        <button class="btn btn-petit" id="bt-sauf1">Toutes sauf la 001</button>
+      </div>
+    </section>
+    <table class="t bt-table">
+      <thead><tr><th>🤖</th><th>Équipe</th><th>Niveau</th><th>Total</th><th>Dernière action</th></tr></thead>
+      <tbody id="bt-liste"></tbody>
+    </table>
+    <p class="note">Gardez cet onglet ouvert pendant le test (il peut rester en arrière-plan). Les équipes virtuelles jouent tous les jeux :
+      réponses, formes des Biscuits, mises des Billes, cibles des Cartes, buzzer du Face-à-face, relais du Sablier, cible du joker Vol.</p>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/commun.js"></script>
+  <script src="js/jeux.js"></script>
+  <script src="js/jokers.js"></script>
+  <script src="js/bots.js"></script>
+</body>
+</html>

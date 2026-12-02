@@ -195,6 +195,7 @@
   };
   $("ouvrir-arene").onclick = function () { window.open("arene.html", "arene"); };
   $("ouvrir-surveillance").onclick = function () { window.open("surveillance.html", "surveillance"); };
+  $("ouvrir-bots").onclick = function () { window.open("bots.html", "bots"); };
 
   /* Chrono et clôture automatique (1,2 s de marge pour le réseau) */
   function tic() {

@@ -755,3 +755,11 @@ body.ecran-noir::after { content: ""; position: fixed; inset: 0; background: #00
 .dr-etape.courante { background: rgba(233,185,73,.14); outline: 2px solid var(--or); } .dr-ici { color: var(--or); font-weight: bold; font-size: 12px; }
 .dr-etape.edition input { flex: 1; text-align: left; }
 .dr-bas { padding: 10px 14px; border-top: 1px solid var(--trait); display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ÉQUIPES VIRTUELLES */
+.bt-page { padding: 16px 20px; max-width: 1100px; margin: 0 auto; }
+.bt-haut { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-bottom: 14px; }
+.bt-haut .btn { margin-left: auto; }
+.bt-reglages { margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px; }
+.bt-reglages .grille-champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 16px; }
+.bt-table { width: 100%; } .bt-off td { opacity: .55; }
