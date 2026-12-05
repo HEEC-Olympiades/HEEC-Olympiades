@@ -1,5 +1,18 @@
-Musique d'ambiance (facultatif)
-Déposez ici un fichier nommé exactement : ambiance.mp3
-Puis, dans la console (Pilotage → Écran de l'arène → Son), choisissez la source « fichier son/ambiance.mp3 ».
-Sans fichier, l'arène utilise la musique générée automatiquement.
-Conseil : une musique instrumentale calme et tendue, en boucle, de moins de 5 Mo.
+Musiques (facultatives) — à déposer dans ce dossier « son »
+
+1) Musique d'ambiance : ambiance.mp3
+   Dans la console (Pilotage → Son de l'arène), choisissez la source « fichier son/ambiance.mp3 ».
+   Sans fichier, l'arène joue une musique générée automatiquement.
+
+2) Boucle du jeu 1, 2, 3 Soleil : soleil.mp3
+   Jouée en boucle pendant chaque question (feu vert), arrêtée dès que le temps est écoulé
+   ou que toutes les équipes ont répondu, quand la poupée se retourne.
+
+3) Boucle du Carrousel : carrousel.mp3
+   Jouée en boucle pendant que le carrousel tourne et pendant chaque question.
+
+Les noms doivent être exactement ceux-ci (en minuscules). Sans fichier, l'arène joue
+une mélodie originale générée (comptine pour le Soleil, valse de boîte à musique pour le Carrousel).
+La musique d'ambiance se tait automatiquement pendant les boucles.
+Volume et activation des boucles : console → Son de l'arène → « boucles Soleil / Carrousel ».
+Conseil : fichiers de moins de 5 Mo. Vérifiez que vous avez le droit d'utiliser les musiques choisies.

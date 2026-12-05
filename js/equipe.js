@@ -38,7 +38,7 @@
     if (!moi) return Promise.resolve();
     var ecrire = function () { return db.set("equipes/" + moi.eid + "/vu", TS); };
     var p = db.mode === "demo" ? verifierLiaisonDemo(moi.eid).then(ecrire) : ecrire();
-    return p.catch(function () { deconnecter("Ce code d'équipe est maintenant utilisé sur un autre téléphone."); });
+    return p.catch(function () { deconnecter("Votre accès a été fermé (code changé par le jury ou utilisé sur un autre téléphone)."); });
   }
   function deconnecter(msg) {
     moi = null; ecrireLocal(CLE_LOCALE, null);
@@ -66,7 +66,7 @@
       (eqs.length === 0 ? '<p class="centre">Les équipes ne sont pas encore créées. Patientez…</p>' :
         '<label class="champ" style="margin-top:18px">Votre numéro d\'équipe' +
         '<select id="choix-equipe" style="font-size:20px;padding:12px">' +
-        eqs.map(function (e) { return '<option value="' + e.id + '"' + (e.id === prec ? " selected" : "") + '>' + OLY.num3(e.num) + " — " + E(e.nom || "Équipe " + e.num) + '</option>'; }).join("") +
+        eqs.map(function (e) { return '<option value="' + e.id + '"' + (e.id === prec ? " selected" : "") + '>' + OLY.numEq(e) + " — " + E(e.nom || "Équipe " + e.num) + '</option>'; }).join("") +
         '</select></label>' +
         '<input id="code" class="saisie-code" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="code">' +
         '<button class="btn-large btn-rose" id="entrer">Entrer dans l\'arène</button>');
@@ -116,7 +116,7 @@
     etoile: '<polygon points="50,20 57,40 78,40 61,52 67,74 50,61 33,74 39,52 22,40 43,40"/>',
     parapluie: '<path d="M22,54 A28,26 0 0,1 78,54 Q71,48 64,54 Q57,48 50,54 Q43,48 36,54 Q29,48 22,54 Z M50,54 L50,74 Q50,81 43,79"/>'
   };
-  function nomEq(eid) { var e = etat.equipes[eid] || {}; return OLY.num3(e.num || 0) + " " + (e.nom || ""); }
+  function nomEq(eid) { var e = etat.equipes[eid] || {}; return OLY.numEq(e) + " " + (e.nom || ""); }
   function vueAction(p, S, J) {
     var a = p.action, deja = etat.actions[moi.eid], h = entete() + '<div class="tel-chrono" id="tchrono"></div>';
     if (a.type === "cible") {
@@ -124,7 +124,7 @@
       if (deja) return h + '<div class="attente"><div class="gros" style="font-size:40px">' + (deja === "aucune" ? "Pas d'attaque" : "⚔ " + E(nomEq(deja))) + '</div><div class="centre">Cible enregistrée — la question arrive</div></div>';
       return h + '<div class="cibles">' + Object.keys(S.equipes).filter(function (e) { return e !== moi.eid; })
         .sort(function (x, y) { return ((etat.equipes[x] || {}).num || 0) - ((etat.equipes[y] || {}).num || 0); })
-        .map(function (e) { return '<button class="cible-btn" data-action="' + e + '"' + (actionEnCours ? " disabled" : "") + '><b>' + OLY.num3((etat.equipes[e] || {}).num || 0) + '</b><span>' + E((etat.equipes[e] || {}).nom || "") + '</span><i>' + ((S.equipes[e] || {}).points || 0) + ' pts</i></button>'; }).join("") +
+        .map(function (e) { return '<button class="cible-btn" data-action="' + e + '"' + (actionEnCours ? " disabled" : "") + '><b>' + OLY.numEq((etat.equipes[e] || {})) + '</b><span>' + E((etat.equipes[e] || {}).nom || "") + '</span><i>' + ((S.equipes[e] || {}).points || 0) + ' pts</i></button>'; }).join("") +
         '</div><button class="btn-large" style="margin-top:12px;background:var(--fond-3);color:var(--texte)" data-action="aucune">Ne pas attaquer</button>' +
         (actionErreur ? '<p class="centre ko">' + E(actionErreur) + '</p>' : "");
     }
@@ -147,7 +147,12 @@
     }
     if (a.type === "forme") {
       h += '<h1>Choisissez votre biscuit</h1>';
-      if (deja) return h + '<div class="attente"><svg class="forme-tel choisie" viewBox="0 0 100 100"><circle class="b-fond" cx="50" cy="50" r="46"/>' + (FORMES_TEL[deja] || "") + '</svg><div class="centre">Forme enregistrée. Bonne chance…</div></div>';
+      if (deja) {
+        var mx = Number((S.equipes[moi.eid] || {}).maxFissures) || 0;
+        return h + '<div class="attente"><svg class="forme-tel choisie" viewBox="0 0 100 100"><circle class="b-fond" cx="50" cy="50" r="46"/>' + (FORMES_TEL[deja] || "") + '</svg>' +
+          (mx ? '<div class="info-max"><div>Votre biscuit casse à la <b>' + mx + (mx === 1 ? "re" : "e") + ' mauvaise réponse</b>.</div><div class="gros">' + (mx - 1) + ' erreur' + (mx - 1 > 1 ? "s" : "") + ' permise' + (mx - 1 > 1 ? "s" : "") + '</div><div class="note">Une absence de réponse compte comme une erreur.</div></div>'
+              : '<div class="centre">Forme enregistrée…</div>') + '</div>';
+      }
       h += '<div class="formes-tel">' + J.FORMES.map(function (f) {
         return '<button class="forme-btn" data-action="' + f.id + '"' + (actionEnCours ? " disabled" : "") + '><svg class="forme-tel" viewBox="0 0 100 100"><circle class="b-fond" cx="50" cy="50" r="46"/>' + FORMES_TEL[f.id] + '</svg><span>' + E(f.nom) + '</span></button>';
       }).join("") + '</div><p class="centre note">Votre choix est définitif.</p>';
@@ -174,7 +179,7 @@
     if (db.mode === "demo") {
       controle = Promise.all([verifierLiaisonDemo(eid), db.get("actions/" + cle + "/" + eid), db.get("partie")]).then(function (r) {
         var pa = r[2];
-        if (r[1] != null || !pa || pa.phase !== "action" || pa.action.cle !== cle || db.now() > pa.action.debut + pa.action.dureeMs + 1500) throw new Error("refus");
+        if (r[1] != null || !pa || pa.phase !== "action" || pa.action.cle !== cle || (pa.action.dureeMs && db.now() > pa.action.debut + pa.action.dureeMs + 1500)) throw new Error("refus");
       });
     }
     controle.then(function () { return db.set("actions/" + cle + "/" + eid, v); })
@@ -195,19 +200,24 @@
     if (etat.repondu[moi.eid]) return h + '<p class="centre">Envoyé…</p>';
     return h + boutonsOptions(q) + '<button class="btn-large" style="margin-top:12px;background:var(--fond-3);color:var(--texte)" data-direct="PASSER">Passer ⏭</button>';
   }
+  function liste_(v) { return v ? (Array.isArray(v) ? v : Object.values(v)) : []; }
   function vueFaceQ(p, S) {
-    var q = p.question || {}, h = entete() + '<div class="tel-chrono" id="tchrono"></div><div class="tel-q-texte">' + E(q.texte || "") + '</div>';
-    if (p.repondant !== moi.eid) return h + '<div class="attente" style="flex:0"><div class="gros" style="font-size:34px">' + E(nomEq(p.repondant)) + ' répond…</div>' +
-      (p.chance === 1 ? '<div class="centre">Si elle se trompe, la main passe à vous !</div>' : "") + '</div>';
+    var q = p.question || {}, ordre = liste_(p.ordre), faux = liste_(p.faux), h = entete() + '<div class="tel-chrono" id="tchrono"></div><div class="tel-q-texte">' + E(q.texte || "") + '</div>';
+    if (faux.indexOf(moi.eid) >= 0) return h + '<div class="attente" style="flex:0"><div class="verdict faux">✘ Mauvaise réponse</div><div class="centre">La main passe à ' + E(nomEq(p.repondant)) + '.</div></div>';
+    if (p.repondant !== moi.eid) {
+      var k = ordre.indexOf(moi.eid);
+      return h + '<div class="attente" style="flex:0"><div class="gros" style="font-size:30px">' + E(nomEq(p.repondant)) + ' répond…</div>' +
+        (k > p.essai ? '<div class="centre">Vous êtes <b>' + (k + 1) + (k === 0 ? "er" : "e") + '</b> au buzzer : si elle se trompe, la main peut passer à vous.</div>' : k < 0 ? '<div class="centre">Vous n\'avez pas buzzé sur cette question.</div>' : "") + '</div>';
+    }
     if (etat.repondu[moi.eid]) return h + '<div class="attente" style="flex:0"><div class="gros" style="font-size:34px">Réponse envoyée</div></div>';
-    return h + '<p class="centre"><b>' + (p.chance === 2 ? "La main passe : à vous !" : "Vous avez la main !") + '</b></p>' + boutonsOptions(q);
+    return h + '<p class="centre"><b>' + (p.essai ? "La main passe : à vous !" : "Vous avez la main !") + '</b></p>' + boutonsOptions(q);
   }
   function vueFaceRev(p, S) {
     var q = p.question || {}, h = entete() + '<div class="attente">';
-    if (p.gagnantQ === moi.eid) h += '<div class="verdict juste">Point pour vous !</div>';
-    else if (p.gagnantQ) h += '<div class="verdict faux">Point pour l\'adversaire</div>';
+    if (p.gagnantQ === moi.eid) h += '<div class="verdict juste">✔ Point pour vous !</div>';
+    else if (p.gagnantQ) h += '<div class="verdict faux">Point pour ' + E(nomEq(p.gagnantQ)) + '</div>';
     else h += '<div class="verdict">Personne ne marque</div>';
-    return h + '<div class="centre">Bonne réponse : <b>' + E(p.reponse) + ' — ' + E((q.options || {})[p.reponse] || "") + '</b></div></div>';
+    return h + (p.reponse ? '<div class="centre">Bonne réponse : <b>' + E(p.reponse) + ' — ' + E((q.options || {})[p.reponse] || "") + '</b></div>' : "") + '</div>';
   }
 
   /* ------------------------------------------------------------- Rendus */
@@ -218,7 +228,11 @@
     if (S && S.equipes && S.equipes[moi.eid]) info = OLY.JEUX[p.jeu].entete(S, moi.eid, etat.equipes);
     var mesJk = OLY.jokersDe(etat.jokers, moi.eid), md = (p.mods || {});
     var etatsJk = (md.double && md.double[moi.eid] ? '<span class="jk-actif">✖️2 activé</span>' : "") + (md.passe && md.passe[moi.eid] ? '<span class="jk-actif">⏭️ passe activée</span>' : "");
-    return '<div class="tel-entete"><div class="num">' + OLY.num3(eq.num || 0) + '</div>' +
+    if (p.jeu === "biscuits" && S && S.equipes && S.equipes[moi.eid] && S.equipes[moi.eid].maxFissures && !S.equipes[moi.eid].casse && p.phase !== "action") {
+      var stB = S.equipes[moi.eid], resteB = Number(stB.maxFissures) - 1 - (Number(stB.fissures) || 0);
+      etatsJk += '<div class="bandeau-biscuit' + (resteB <= 0 ? " danger" : "") + '">🍪 ' + (resteB <= 0 ? "Attention : la prochaine erreur casse votre biscuit !" : "Encore " + resteB + " erreur" + (resteB > 1 ? "s" : "") + " permise" + (resteB > 1 ? "s" : "") + " avant la casse") + '</div>';
+    }
+    return '<div class="tel-entete"><div class="num">' + OLY.numEq(eq) + '</div>' +
       (mesJk.length ? '<button class="btn-jokers" data-tray="1">🃏 ' + mesJk.length + '</button>' : "") +
       '<div class="nom">' + E(eq.nom || "") + '<br><b>' + (info ? E(info) : total + ' pts') + '</b></div></div>' + etatsJk;
   }
@@ -231,13 +245,116 @@
     var l = OLY.diaposEnCours(p, etat.pres, etat.config), i = Math.max(0, Math.min(l.length - 1, Number(p.diapo) || 0)), d = l[i] || {};
     var tete = p.type === "regles" ? "📖 Règles — " + ((OLY.JEUX[p.jeuP] || {}).nom || "") : "🎬 Présentation";
     var eq = etat.equipes[moi.eid] || {}, corps;
-    if (d.type === "connexion") corps = '<div class="gros">✅ Connectés</div><div class="centre">Équipe ' + OLY.num3(eq.num || 0) + ' — gardez cette page ouverte jusqu\'à la fin.</div>';
+    if (d.type === "connexion") corps = '<div class="gros">✅ Connectés</div><div class="centre">Équipe ' + OLY.numEq(eq) + ' — gardez cette page ouverte jusqu\'à la fin.</div>';
     else if (d.type === "jokers") corps = '<div class="tp-titre">' + E(d.titre || "") + '</div><ul class="tp-liste">' + Object.keys(OLY.JOKERS).map(function (k) { return '<li>' + OLY.JOKERS[k].icone + ' <b>' + E(OLY.JOKERS[k].nom) + '</b> — ' + E(OLY.JOKERS[k].desc) + '</li>'; }).join("") + '</ul>';
     else corps = '<div class="tp-titre ' + (d.type === "eviter" ? "ko" : d.type === "faire" ? "ok" : "") + '">' + (d.type === "faire" ? "✅ " : d.type === "eviter" ? "⛔ " : "") + E(d.titre || "") + '</div>' +
       (d.sous ? '<div class="centre">' + E(d.sous) + '</div>' : "") +
       ((d.lignes || []).length && d.type !== "titre" && d.type !== "pret" ? '<ul class="tp-liste">' + d.lignes.map(function (x) { return '<li>' + E(x) + '</li>'; }).join("") + '</ul>' : "");
     return entete() + '<div class="tel-pres"><div class="tp-tete">' + E(tete) + ' <span class="note">' + (i + 1) + '/' + l.length + '</span></div>' + corps +
       '<div class="note centre" style="margin-top:14px">Regardez l\'écran de l\'arène et écoutez les explications.</div></div>';
+  }
+
+  var pontEnvoye = {};
+  function vuePontTel(S) {
+    var Q = (S.q || {})[moi.eid], st = S.equipes[moi.eid] || {}, l = OLY.JEUX.pont.limites(S);
+    if (!Q || !Q.question) return vueAttente("Pont de verre", "Préparez-vous…");
+    var h = entete(), d = Q.dernier, reste = l[st.dalle || 0] - (st.erreurs || 0);
+    h += '<div class="pont-tel"><div class="pt-dalles">' + l.map(function (x, i) { return '<i class="' + (i < st.dalle ? "ok" : i === st.dalle ? "ici" : "") + '"></i>'; }).join("") + '</div>';
+    if (d && d.res === "juste") h += '<div class="verdict juste">✔ Juste ! Dalle ' + (st.dalle) + ' franchie</div>';
+    else if (d) h += '<div class="verdict faux">' + (d.res === "temps" ? "⏱️ Temps écoulé : compte comme une erreur" : "✘ Faux !") + '</div>';
+    h += '<div class="pt-info">Dalle <b>' + ((st.dalle || 0) + 1) + ' / ' + l.length + '</b> · ' + (reste <= 1 ? '<span class="ko"><b>Attention : la prochaine erreur brise la dalle !</b></span>' : 'encore <b>' + (reste - 1) + '</b> erreur' + (reste - 1 > 1 ? "s" : "") + ' permise' + (reste - 1 > 1 ? "s" : "") + ' sur cette dalle') + '</div></div>';
+    var q = Q.question, envoye = pontEnvoye[Q.lid];
+    h += '<div class="tel-q-texte">' + E(q.texte || "") + '</div><div class="chrono-tel" id="tchrono"></div>';
+    if (envoye) return h + '<div class="attente"><div class="centre">Réponse <b>' + E(envoye) + '</b> envoyée…</div></div>';
+    return h + '<div class="tel-options">' + Object.keys(q.options || {}).map(function (L) {
+      return '<button class="tel-option" data-l="' + L + '" data-pont="' + L + '"><span class="lettre">' + L + '</span><span>' + E(q.options[L]) + '</span></button>';
+    }).join("") + '</div>';
+  }
+  function envoyerPont(L) {
+    var S = etat.jeux.pont || {}, Q = (S.q || {})[moi.eid];
+    if (!Q || pontEnvoye[Q.lid]) return;
+    pontEnvoye[Q.lid] = L; rendre(true);
+    OLY.vibrer && OLY.vibrer(30);
+    db.set("pontRep/" + moi.eid + "/" + Q.lid, { choix: L, at: TS }).catch(function () { delete pontEnvoye[Q.lid]; rendre(true); });
+  }
+
+  /* ---------- Carrousel « à son rythme » ---------- */
+  var carrEnvoye = {};
+  function vueCarrTel(S, p) {
+    var Q = (S.q || {})[moi.eid], J = OLY.JEUX.carrousel, m = J.mancheNum(S), libres = J.capacite(S, m) - J.assis(S, m).length;
+    if (!Q) return vueAttente("🎠 Le Carrousel", "Préparez-vous…");
+    var h = entete() + '<div class="pont-tel"><div class="pt-info">Manche ' + m + ' · <b>' + libres + '</b> place' + (libres > 1 ? "s" : "") + ' encore libre' + (libres > 1 ? "s" : "") + '</div></div>';
+    if (Q.attenteFin && !Q.question) return h + '<div class="attente"><div class="verdict faux">✘ Faux !</div><div class="centre">Pénalité : la question suivante arrive dans</div><div class="gros" id="tattente"></div></div>';
+    var d = Q.dernier;
+    if (d && d.res === "temps") h += '<div class="centre note">⏱️ Temps écoulé : nouvelle question</div>';
+    else if (d && d.res === "faux") h += '<div class="centre note">Nouvelle question : concentrez-vous !</div>';
+    var q = Q.question || {};
+    h += '<div class="tel-q-texte">' + E(q.texte || "") + '</div><div class="chrono-tel" id="tchrono"></div>';
+    if (carrEnvoye[Q.lid]) return h + '<div class="attente"><div class="centre">Réponse <b>' + E(carrEnvoye[Q.lid]) + '</b> envoyée…</div></div>';
+    return h + '<div class="tel-options">' + Object.keys(q.options || {}).map(function (L) {
+      return '<button class="tel-option" data-l="' + L + '" data-carr="' + L + '"><span class="lettre">' + L + '</span><span>' + E(q.options[L]) + '</span></button>';
+    }).join("") + '</div>';
+  }
+  function envoyerCarr(L) {
+    var S = etat.jeux.carrousel || {}, Q = (S.q || {})[moi.eid];
+    if (!Q || !Q.question || carrEnvoye[Q.lid]) return;
+    carrEnvoye[Q.lid] = L; rendre(true);
+    OLY.vibrer && OLY.vibrer(30);
+    db.set("carrRep/" + moi.eid + "/" + Q.lid, { choix: L, at: TS }).catch(function () { delete carrEnvoye[Q.lid]; rendre(true); });
+  }
+
+  /* ---------- Les Indices ---------- */
+  var indSaisie = { lid: null, texte: "" }, indConfirm = false, indEnvoye = {};
+  function vueIndicesTel(S, p) {
+    var C = S.courant || {}, st = S.equipes[moi.eid] || {}, J = OLY.JEUX.indices, adv = J.adversaire(S, moi.eid);
+    if (indSaisie.lid !== C.lid) { indSaisie = { lid: C.lid, texte: "" }; indConfirm = false; }
+    var nb = Object.keys(C.indices || {}).length, h = entete();
+    h += '<div class="ind-tel"><div class="ind-duel">' + (adv ? 'Duel contre <b>' + E(OLY.numEq(etat.equipes[adv] || {})) + '</b> · ' + ((S.equipes[adv] || {}).points || 0) + ' pts' : "") + '</div>';
+    h += '<div class="ind-titre">' + (p.prolong ? "⚖️ Mot décisif" : "Mot " + (p.numero || 1) + (p.total ? " / " + p.total : "")) + (C.module ? ' · ' + E(C.module) : "") + '</div><ol class="ind-liste">';
+    for (var i = 0; i < C.nbIndices; i++) h += i < nb ? '<li class="vu"><span>' + E(C.indices[i]) + '</span><b>' + J.pointsIndice(S, i + 1) + ' pts</b></li>' : '<li class="cache-i">Indice ' + (i + 1) + ' — ' + J.pointsIndice(S, i + 1) + ' pts</li>';
+    h += '</ol>' + (nb < C.nbIndices ? '<div class="note centre">Indice suivant dans <b id="tchrono"></b></div>' : '<div class="note centre">Dernier indice !</div>');
+    var deja = indEnvoye[C.lid] || ((C.valides || {})[moi.eid] ? "✓" : null);
+    if (deja) return h + '<div class="attente"><div class="verdict">Réponse envoyée</div><div class="centre">' + (deja !== "✓" ? '« <b>' + E(deja) + '</b> » — ' : "") + 'verdict à la révélation du mot.</div></div></div>';
+    if (indConfirm) return h + '<div class="ind-confirm"><div class="centre">Une seule tentative ! Envoyer « <b>' + E(indSaisie.texte) + '</b> » ? Une réponse fausse vaut 0 point.</div>' +
+      '<button class="btn-large btn-vert" id="ind-oui">Oui, j\'envoie</button><button class="btn-large" id="ind-non">Modifier</button></div></div>';
+    return h + '<div class="ind-saisie"><input id="ind-saisie" type="text" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Votre réponse…" value="' + E(indSaisie.texte) + '">' +
+      '<button class="btn-large btn-vert" id="ind-valider"' + (indSaisie.texte.trim() ? "" : " disabled") + '>Valider</button></div></div>';
+  }
+  function vueIndicesRevTel(S) {
+    var C = S.courant || {}, r = ((S.equipes[moi.eid] || {}).mots || {})[C.k] || {}, h = entete(), st = S.equipes[moi.eid] || {};
+    h += '<div class="attente"><div class="centre">Le mot était</div><div class="gros" style="color:var(--or)">' + E(C.mot || "") + '</div>';
+    if (r.sansReponse || !r.texte) h += '<div class="verdict faux">Pas de réponse</div>';
+    else if (r.ok) h += '<div class="verdict juste">TROUVÉ</div><div class="score-tel">+' + r.pts + ' pts · après l\'indice ' + r.niveau + '</div>';
+    else h += '<div class="verdict faux">RATÉ</div><div class="score-tel">« ' + E(r.texte) + ' » · 0 pt</div>';
+    return h + '<div class="centre">Total : <b>' + (st.points || 0) + ' pts</b> · ' + (st.trouves || 0) + ' mot(s) trouvé(s)</div></div>';
+  }
+  function envoyerIndice() {
+    var S = etat.jeux.indices || {}, C = S.courant || {}, t = indSaisie.texte.trim().slice(0, 60);
+    if (!t || indEnvoye[C.lid] || indSaisie.lid !== C.lid) return;
+    indEnvoye[C.lid] = t; indConfirm = false; rendre(true);
+    OLY.vibrer && OLY.vibrer([40, 30, 40]);
+    db.set("indicesRep/" + C.lid + "/" + moi.eid, { texte: t, at: TS }).catch(function () { delete indEnvoye[C.lid]; rendre(true); });
+  }
+
+  function vueEliminationTel(p) {
+    var st = OLY.etatElimination(p, db.now());
+    if (st.eteintes[moi.eid]) return vueAttente("Pas qualifiés pour la phase 2", "Ce n'est pas fini : une compétition de repêchage entre les équipes éliminées aura lieu bientôt. Gardez ce téléphone à portée de main !", true);
+    if (st.fini) return vueAttente("🎉 Qualifiés pour la phase 2 !", "Bravo ! Restez connectés : le tableau du tournoi arrive.");
+    return vueAttente("Résultats de la phase 1", "Les dalles des équipes éliminées s'éteignent une à une… Regardez l'écran !");
+  }
+  function vueTournoiTel() {
+    var T = (etat.config || {}).tournoi || {}, tours = OLY.toursTournoi(T), fin = OLY.finalistes(T), moiE = moi.eid, txt = "";
+    if (fin.indexOf(moiE) >= 0) return vueAttente("🏆 Finaliste !", "Votre équipe joue la grande finale à 3.");
+    for (var i = tours.length - 1; i >= 0 && !txt; i--) {
+      tours[i].matchs.forEach(function (m) {
+        if (txt || (m.a !== moiE && m.b !== moiE)) return;
+        var adv = m.a === moiE ? m.b : m.a, ea = etat.equipes[adv] || {};
+        if (m.v === moiE) txt = "Vous avez gagné votre face-à-face (" + OLY.nomTour(tours[i].matchs.length * 2) + ").";
+        else if (m.v) txt = "Éliminés en " + OLY.nomTour(tours[i].matchs.length * 2).toLowerCase() + ". Le repêchage vous attend !";
+        else txt = OLY.nomTour(tours[i].matchs.length * 2) + " : votre adversaire est " + OLY.numEq(ea) + " " + (ea.nom || "") + ".";
+      });
+    }
+    return vueAttente("Tableau du tournoi", txt || "Regardez l'écran de l'arène.");
   }
 
   function vueQuestion() {
@@ -248,7 +365,7 @@
     if (ef.gel && ef.gel[moi.eid] && !deja) return entete() + '<div class="attente gel"><div class="gros">❄️ GELÉS</div><div class="centre">Une équipe vous a lancé le joker Gel : vous ne pouvez pas répondre à cette question.</div></div>';
     if (ef.brouillard && ef.brouillard[moi.eid] && p.phase === "question" && db.now() < p.debut + 5000)
       return entete() + '<div class="attente brouillard"><div class="gros">🌫️</div><div class="centre">Brouillard ! La question apparaît dans quelques secondes…</div></div>';
-    var h = entete();
+    var h = entete() + blocSecu(p);
     h += '<div class="tel-chrono" id="tchrono"></div>';
     h += '<div class="q-meta" style="font-size:13px;margin:0"><span class="module">' + E(q.module || "") + '</span></div>';
     h += '<div class="tel-q-texte">' + E(q.texte || "") + '</div>';
@@ -268,6 +385,26 @@
     return h;
   }
 
+  /* L'Escalier : sécuriser sa marche, une seule fois */
+  var secuEnvoi = null, secuConfirm = false;
+  function blocSecu(p) {
+    if (p.jeu !== "escalier" || p.phase !== "question") return "";
+    var st = ((etat.jeux.escalier || {}).equipes || {})[moi.eid];
+    if (!st || st.statut !== "en_jeu") return "";
+    if (st.secu != null) return '<div class="secu-tel fait">🔒 Marche ' + st.secu + ' sécurisée</div>';
+    if (secuEnvoi === p.lid) return '<div class="secu-tel fait">🔒 Sécurisation envoyée…</div>';
+    if (!st.marche) return '<div class="secu-tel note">🔒 Sécurisation possible dès la 1re marche (une seule fois)</div>';
+    if (secuConfirm) return '<div class="secu-tel"><span>Sécuriser la marche <b>' + st.marche + '</b> ? Vous ne pourrez plus le faire ensuite.</span><button class="btn-large btn-vert" id="secu-oui">Oui, sécuriser</button><button class="btn-large" id="secu-non">Non</button></div>';
+    return '<div class="secu-tel"><button class="btn-large btn-or" id="secu-btn">🔒 Sécuriser la marche ' + st.marche + ' (1 seule fois)</button></div>';
+  }
+  function envoyerSecu() {
+    var p = etat.partie || {};
+    if (p.jeu !== "escalier" || p.phase !== "question" || secuEnvoi) return;
+    secuEnvoi = p.lid; secuConfirm = false; rendre(true);
+    OLY.vibrer && OLY.vibrer([60, 40, 60]);
+    db.set("escalierSecu/" + moi.eid, { lid: p.lid, at: TS }).catch(function () { secuEnvoi = null; rendre(true); });
+  }
+
   function vueRevelation() {
     var p = etat.partie, r = ((etat.resultats[p.lid] || {}).equipes || {})[moi.eid];
     var q = p.question || {};
@@ -276,11 +413,16 @@
     if (!r) h += '<div class="verdict faux">Pas de réponse</div>';
     else if (r.rejouee) h += '<div class="verdict">Dalle rejouée</div><div class="score-tel">Personne n\'a trouvé : on rejoue cette dalle.</div>';
     else if (r.correct) h += '<div class="verdict juste">JUSTE</div><div class="score-tel">' +
-      (p.jeu === "corde" ? (r.tire ? "Vous tirez la corde !" : "Votre adversaire a été plus rapide") : p.jeu === "pont" ? "Dalle franchie" : s(r.points)) +
+      (p.jeu === "corde" ? (r.tire ? "Vous tirez la corde !" : "Votre adversaire a été plus rapide") : p.jeu === "pont" ? "Dalle franchie" :
+       p.jeu === "carrousel" ? (r.salle ? "🚪 Vous entrez dans la salle " + r.salle + " : " + s(r.points) : "Trop tard : toutes les places sont prises") :
+       p.jeu === "escalier" ? (r.sommet ? "🏆 Sommet atteint !" : "⬆️ Marche " + r.marche) :
+       p.jeu === "battle" ? s(r.points) + (r.survivante ? " · 🏆 dernière équipe debout !" : "") : s(r.points)) +
       ' · ' + OLY.formatTemps(r.tempsMs) + (r.bonus ? ' · bonus vitesse +' + r.bonus : "") + (r.arrive ? " · ligne franchie !" : "") + '</div>';
     else h += '<div class="verdict faux">' + (r.sansReponse ? "Pas de réponse" : "FAUX") + '</div>' +
       (p.jeu === "biscuits" ? '<div class="score-tel">' + (r.casse ? "Votre biscuit se casse !" : "Votre biscuit se fissure…") + '</div>' :
        p.jeu === "pont" ? '<div class="score-tel">La vitre se brise…</div>' :
+       p.jeu === "escalier" ? '<div class="score-tel">' + (r.chute ? "💥 Chute ! Retour à la marche " + r.marche : r.neutre ? "Joker Passe : vous restez sur votre marche" : "⬇️ Marche " + r.marche) + '</div>' :
+       p.jeu === "battle" ? '<div class="score-tel">' + (r.elimine ? "⬛ Votre dalle s'éteint…" : r.sauve ? "😮 Toutes les équipes restantes se sont trompées : personne n'est éliminé !" : r.neutre ? "Joker Passe : pas de vie perdue" : "💔 Une vie en moins") + '</div>' :
        r.points ? '<div class="score-tel">' + s(r.points) + '</div>' : "");
     if (r && r.double) h += '<div class="centre jk-actif">✖️2 Joker Double appliqué !</div>';
     if (r && r.neutre) h += '<div class="centre jk-actif">⏭️ Joker Passe : aucune pénalité</div>';
@@ -299,12 +441,13 @@
     h += '<div class="carte-joker ' + (def.famille || "") + '"><div class="cj-ico">' + def.icone + '</div><div class="cj-nom">' + E(def.nom) + '</div><div class="cj-desc">' + E(def.desc) + '</div></div>';
     if (def.mode === "immediat" && def.cible) {
       var choisi = etat.actions[moi.eid];
-      if (choisi) return h + '<p class="centre">Cible : <b>' + E(nomEq(choisi)) + '</b></p>';
+      if (choisi || a.applique) return h + (choisi ? '<p class="centre">Cible : <b>' + E(nomEq(choisi)) + '</b></p>' : "") + (a.resultat ? '<p class="centre ok"><b>' + E(a.resultat) + '</b></p>' : "");
       return h + '<p class="centre"><b>Choisissez l\'équipe à qui voler des points :</b></p><div class="cibles">' + Object.keys(etat.equipes).filter(function (e) { return e !== moi.eid; })
         .sort(function (x, y) { return (etat.equipes[x].num || 0) - (etat.equipes[y].num || 0); })
-        .map(function (e) { return '<button class="cible-btn" data-action="' + e + '"><b>' + OLY.num3(etat.equipes[e].num || 0) + '</b><span>' + E(etat.equipes[e].nom || "") + '</span></button>'; }).join("") + '</div>';
+        .map(function (e) { return '<button class="cible-btn" data-action="' + e + '"><b>' + OLY.numEq(etat.equipes[e]) + '</b><span>' + E(etat.equipes[e].nom || "") + '</span></button>'; }).join("") + '</div>';
     }
-    return h + '<p class="centre">' + (def.mode === "immediat" ? "L'effet s'applique tout de suite." : def.mode === "auto" ? "Il se déclenchera automatiquement au bon moment." : "Utilisez-le quand vous voulez, avec le bouton 🃏 en haut de l'écran.") + '</p>';
+    var mj = OLY.modeJoker(j.type);
+    return h + '<p class="centre"><b>' + E(mj.famille) + '</b><br>' + E(mj.quand) + '</p>' + (a.resultat ? '<p class="centre ok"><b>' + E(a.resultat) + '</b></p>' : "");
   }
 
   function jokerUtilisable(j) {
@@ -325,7 +468,7 @@
       var def = OLY.JOKERS[j.type], u = jokerUtilisable(j);
       h += '<div class="tray-jk ' + (def.famille || "") + '"><div class="tj-ico">' + def.icone + '</div><div class="tj-txt"><b>' + E(def.nom) + (j.usages > 1 ? " ×" + j.usages : "") + '</b><span>' + E(def.desc) + '</span>' +
         (u.ok ? (def.cible ? (trayCible === j.id ? '<div class="cibles petites">' + Object.keys((etat.jeux[etat.partie.jeu] || {}).equipes || {}).filter(function (e) { return e !== moi.eid; })
-              .map(function (e) { return '<button class="cible-btn" data-utiliser="' + j.id + '" data-cible="' + e + '"><b>' + OLY.num3((etat.equipes[e] || {}).num || 0) + '</b></button>'; }).join("") + '</div>'
+              .map(function (e) { return '<button class="cible-btn" data-utiliser="' + j.id + '" data-cible="' + e + '"><b>' + OLY.numEq((etat.equipes[e] || {})) + '</b></button>'; }).join("") + '</div>'
               : '<button class="btn-large btn-rose petit" data-choisir="' + j.id + '">Choisir la cible</button>')
             : '<button class="btn-large btn-vert petit" data-utiliser="' + j.id + '">Utiliser maintenant</button>')
           : '<i>' + E(u.pourquoi || "") + '</i>') + '</div></div>';
@@ -349,28 +492,53 @@
     if (p.phase === "pause") p = Object.assign({}, p, { jeu: null });
     var S = p.jeu && etat.jeux[p.jeu], J = S && OLY.JEUX[p.jeu], stJ = J && J.statut(S, moi.eid, etat.equipes);
     if (J && !J.perso && S.equipes && !S.equipes[moi.eid]) stJ = { negatif: true, titre: "Hors jeu", texte: "Votre équipe ne participe pas à cette manche. Regardez l'arène." };
+    if (J && p.jeu === "pont" && S.equipes && !S.equipes[moi.eid]) stJ = { negatif: true, titre: "Hors jeu", texte: "Le repêchage réunit les équipes éliminées. Regardez l'arène !" };
     if (p.phase === "presentation") html = vuePresentationTel(p);
     else if (J && p.phase === "action" && p.action && p.action.type === "joker") html = vueJokerTirage(p);
     else if (J && p.phase === "compte") html = vueAttente("Attention…", J.nom + " commence !");
+    else if (J && p.jeu === "carrousel" && p.phase === "carrousel_tour") html = vueAttente("🎠 Manche " + (p.manche || 1) + " / " + (p.manches || 1), "Le carrousel tourne… " + (p.salles || "?") + " salles de " + (p.parSalle || "?") + " équipes. Dès que la question tombe : répondez juste et vite pour entrer dans une salle !");
+    else if (J && p.jeu === "carrousel" && p.phase === "carrousel_bilan") {
+      var plC = J.placeCourante(S, moi.eid);
+      html = vueAttente("Fin de la manche " + (p.manche || 1), plC ? "Votre équipe était dans la salle " + (plC.salle + 1) + " : +" + J.pointsSalle(S, plC.salle) + " points. Total : " + ((S.equipes[moi.eid] || {}).points || 0) + " pts." : "Votre équipe n'a pas trouvé de salle : 0 point sur cette manche.", !plC);
+    }
     else if (J && stJ && (p.phase !== "revelation" || !((etat.resultats[p.lid] || {}).equipes || {})[moi.eid])) html = vueAttente(stJ.titre, stJ.texte, stJ.negatif);
-    else if (J && p.phase === "depart") html = vueAttente(J.num ? "Jeu " + J.num : J.nom, (J.num ? J.nom + " — " : "") + "préparez-vous, regardez l'écran.");
+    else if (J && p.phase === "depart") html = vueAttente(OLY.titreJeu(p.jeu) || J.nom, (OLY.titreJeu(p.jeu) ? J.nom + " — " : "") + "préparez-vous, regardez l'écran.");
     else if (J && p.phase === "fin") html = vueAttente("Fin du jeu", J.nom + " est terminé." + (J.aScore && OLY.bonusFin(p.jeu, S)[moi.eid] ? " Vous avez fini le jeu : bonus de fin +" + OLY.bonusFin(p.jeu, S)[moi.eid] + " !" : "") + " Regardez l'écran.");
+    else if (J && p.jeu === "pont" && p.phase === "pont") html = vuePontTel(S);
+    else if (J && p.jeu === "carrousel" && p.phase === "carrousel_rythme") html = vueCarrTel(S, p);
+    else if (J && p.jeu === "indices" && !S.equipes[moi.eid]) html = vueAttente("Hors jeu", "Votre équipe ne joue pas ce tour. Regardez l'arène !", true);
+    else if (J && p.jeu === "indices" && p.phase === "indices") html = vueIndicesTel(S, p);
+    else if (J && p.jeu === "indices" && p.phase === "indices_rev") html = vueIndicesRevTel(S);
     else if (J && p.phase === "action") html = vueAction(p, S, J);
     else if (J && p.jeu === "sablier" && p.phase === "question") html = vueSablier(p, S);
     else if (J && p.jeu === "face" && p.phase === "question") html = vueFaceQ(p, S);
     else if (J && p.jeu === "face" && p.phase === "revelation") html = vueFaceRev(p, S);
-    else if (J && p.jeu === "face" && p.phase === "face_intro") html = vueAttente("Duel !", "Préparez-vous à buzzer. Regardez l'écran.");
-    else if (J && p.jeu === "face" && p.phase === "face_fin") html = vueAttente(p.vainqueur === moi.eid ? "Victoire !" : "Duel perdu", p.vainqueur === moi.eid ? "Vous remportez le duel." : "Bravo pour ce duel.", p.vainqueur !== moi.eid);
-    else if (J && p.jeu === "face" && p.phase === "face_attente") html = vueAttente("Pause", "Prochain duel dans un instant.");
+    else if (J && p.jeu === "face" && p.phase === "face_intro") html = vueAttente(p.mortSubite ? "⚖️ Mort subite" : "Manche " + (p.manche || 1), p.mortSubite ? "La première bonne réponse gagne la finale. Préparez-vous à buzzer !" : "Passez le téléphone à l'étudiant n°" + (p.manche || 1) + " de votre équipe. Préparez-vous à buzzer !");
+    else if (J && p.jeu === "face" && p.phase === "face_manche") html = vueAttente(p.mortSubite ? "Égalité !" : "Fin de la manche " + (p.manche || 1), p.mortSubite ? "Mort subite en préparation. Regardez l'écran." : "Préparez l'étudiant n°" + ((p.manche || 1) + 1) + ".");
     else if (p.phase === "question" || p.phase === "cloture") html = vueQuestion();
     else if (p.phase === "revelation") html = vueRevelation();
     else if (p.phase === "classement") html = vueAttente("Classement", "Regardez l'écran de l'arène.");
+    else if (p.phase === "elimination") html = vueEliminationTel(p);
+    else if (p.phase === "tournoi") html = vueTournoiTel();
     else if (p.phase === "message") html = vueAttente(p.message || "Pause", p.sousMessage || "");
     else if (p.phase === "pause") html = entete() + '<div class="attente"><div class="gros" style="color:var(--or)">PAUSE</div><div class="centre">' + E(p.raison || "") + '</div><div class="gros" style="font-size:40px" id="tpause"></div><div class="centre">Gardez ce téléphone connecté.</div></div>';
     else html = vueAttente("Prêts ?", "Vous êtes connectés. La partie va commencer.");
     if (trayOuvert) html += vueTray();
     if (html === dernierHTML && !force) return;
+    var focusInd = document.activeElement && document.activeElement.id === "ind-saisie";
     dernierHTML = html; app.innerHTML = html; envoyerMiroir();
+    var si = document.getElementById("ind-saisie");
+    if (si) {
+      if (focusInd) { si.focus(); try { si.setSelectionRange(si.value.length, si.value.length); } catch (e) {} }
+      si.oninput = function () { indSaisie.texte = si.value; var b = document.getElementById("ind-valider"); if (b) b.disabled = !si.value.trim(); };
+      si.onkeydown = function (ev) { if (ev.key === "Enter" && si.value.trim()) { indSaisie.texte = si.value; indConfirm = true; rendre(true); } };
+    }
+    var bv = document.getElementById("ind-valider"); if (bv) bv.onclick = function () { if (si && si.value.trim()) { indSaisie.texte = si.value; indConfirm = true; rendre(true); } };
+    var bo = document.getElementById("ind-oui"); if (bo) bo.onclick = envoyerIndice;
+    var sb = document.getElementById("secu-btn"); if (sb) sb.onclick = function () { secuConfirm = true; rendre(true); };
+    var so = document.getElementById("secu-oui"); if (so) so.onclick = envoyerSecu;
+    var sn = document.getElementById("secu-non"); if (sn) sn.onclick = function () { secuConfirm = false; rendre(true); };
+    var bn = document.getElementById("ind-non"); if (bn) bn.onclick = function () { indConfirm = false; rendre(true); setTimeout(function () { var x = document.getElementById("ind-saisie"); if (x) x.focus(); }, 30); };
     Array.prototype.forEach.call(app.querySelectorAll("[data-tray]"), function (b) {
       b.onclick = function () { trayOuvert = b.getAttribute("data-tray") === "1"; trayCible = null; trayMsg = ""; rendre(true); };
     });
@@ -381,7 +549,7 @@
       b.onclick = function () { utiliserJoker(b.getAttribute("data-utiliser"), b.getAttribute("data-cible")); };
     });
     Array.prototype.forEach.call(app.querySelectorAll(".tel-option"), function (b) {
-      b.onclick = function () { selection = b.getAttribute("data-l"); rendre(true); };
+      b.onclick = function () { if (b.getAttribute("data-pont")) return envoyerPont(b.getAttribute("data-pont")); if (b.getAttribute("data-carr")) return envoyerCarr(b.getAttribute("data-carr")); selection = b.getAttribute("data-l"); rendre(true); };
     });
     var v = document.getElementById("valider"); if (v) v.onclick = envoyer;
     Array.prototype.forEach.call(app.querySelectorAll("[data-direct]"), function (b) {
@@ -396,6 +564,20 @@
   function tic() {
     var el = document.getElementById("tchrono"), p = etat.partie;
     if (!p) return;
+    if (p.phase === "elimination" && moi) rendre();
+    if (p.phase === "pont" && moi && el) {
+      var Qp = ((etat.jeux.pont || {}).q || {})[moi.eid];
+      if (Qp && typeof Qp.debut === "number") el.textContent = Math.max(0, Math.ceil((Qp.debut + Qp.dureeMs - db.now()) / 1000)) + " s";
+    }
+    if (p.phase === "carrousel_rythme" && moi) {
+      var Qc = ((etat.jeux.carrousel || {}).q || {})[moi.eid], ta = document.getElementById("tattente");
+      if (Qc && el && typeof Qc.debut === "number") { var rc = Math.max(0, Qc.debut + Qc.dureeMs - db.now()); el.textContent = Math.ceil(rc / 1000) + " s"; el.className = "tel-chrono" + (rc < 5000 ? " urgent" : ""); }
+      if (Qc && ta && Qc.attenteFin) ta.textContent = Math.max(0, Math.ceil((Qc.attenteFin - db.now()) / 1000)) + " s";
+    }
+    if (p.phase === "indices" && el) {
+      var Ci = (etat.jeux.indices || {}).courant || {}, ri = Ci.reveles || {}, li = ri[Object.keys(ri).length - 1];
+      if (typeof li === "number") el.textContent = Math.max(0, Math.ceil((li + (Number(OLY.cfgJeu("indices", etat.jeux.indices).dureeIndice) || 60) * 1000 - db.now()) / 1000)) + " s";
+    }
     var r = p.phase === "question" ? OLY.restantMs(p) : 0;
     if (p.phase === "action" && p.action && p.action.debut) r = Math.max(0, p.action.debut + p.action.dureeMs - db.now());
     var tp = document.getElementById("tpause");
@@ -408,7 +590,7 @@
     var ts = document.getElementById("tsab");
     if (ts && p.sablier && p.sablier.fin) { var rs = Math.max(0, p.sablier.fin - db.now()); ts.textContent = "⏳ " + OLY.formatMinutes(rs); ts.className = "tel-chrono" + (rs < 15000 ? " urgent" : ""); }
     if (p.phase === "question" && p.effets && p.effets.brouillard && p.effets.brouillard[moi && moi.eid] && document.querySelector(".brouillard") && db.now() >= p.debut + 5000 && reRendu !== "b" + p.lid) { reRendu = "b" + p.lid; setTimeout(function () { rendre(true); }, 0); }
-    if (!el) return;
+    if (!el || p.phase === "pont" || p.phase === "indices" || p.phase === "carrousel_rythme") return;
     el.textContent = r > 0 ? Math.ceil(r / 1000) + " s" : "";
     el.className = "tel-chrono" + (r < 5000 ? " urgent" : "");
     if (r <= 0 && p.phase === "question" && p.jeu !== "face" && p.jeu !== "sablier" && !etat.repondu[moi && moi.eid] && document.querySelector(".tel-option") && reRendu !== "t" + p.lid) {
@@ -492,6 +674,19 @@
       etat.equipes = v || {};
       if (premier) {
         premier = false;
+        /* connexion par QR code : equipe.html?e=<équipe>&c=<code> */
+        var prm = new URLSearchParams(location.search), qe = prm.get("e"), qc = prm.get("c");
+        if (qe && qc) {
+          try { history.replaceState(null, "", location.pathname); } catch (e) {}
+          var dejaLa = lireLocal(CLE_LOCALE);
+          if (dejaLa && dejaLa.eid === qe && etat.equipes[qe]) { connecte(qe, dejaLa.code); return; }
+          if (etat.equipes[qe]) {
+            app.innerHTML = '<div class="attente"><div class="gros">⏳</div><div class="centre">Connexion de l\'équipe ' + E(OLY.numEq(etat.equipes[qe])) + '…</div></div>';
+            ecrireLocal("oly_derniere_equipe", qe);
+            rejoindre(qe, qc).then(function () { connecte(qe, qc); }).catch(function () { vueConnexion("Ce QR code ne correspond plus à votre équipe : saisissez le code de votre carte."); });
+            return;
+          }
+        }
         var sauve = lireLocal(CLE_LOCALE);
         if (sauve && etat.equipes[sauve.eid]) { connecte(sauve.eid, sauve.code); return; }
         vueConnexion();

@@ -12,7 +12,7 @@
   OLY.TYPES_DIAPO = [
     ["titre", "Titre (grand titre et logos)"], ["liste", "Liste à puces"], ["faire", "À faire ✅"], ["eviter", "À éviter ⛔"],
     ["deroule", "Déroulé (horaire | étape)"], ["connexion", "Connexion (QR code)"], ["jokers", "Jokers (cartes)"],
-    ["image", "Image en grand"], ["pret", "Prêts ? (écran final)"]
+    ["image", "Image en grand"], ["ecoles", "Écoles participantes (logos)"], ["pret", "Prêts ? (écran final)"]
   ];
 
   /* ------------------------------------------------ présentation générale */
@@ -20,19 +20,24 @@
     return [
       { type: "titre", titre: "{titre}", sous: "{sousTitre}", lignes: ["Bienvenue à toutes les équipes !"],
         notes: "Souhaiter la bienvenue. Présenter les organisateurs, le jury et les professeurs. Remercier la direction." },
+      { type: "ecoles", titre: "Les écoles en compétition", lignes: [], notes: "Présenter les 4 écoles et leurs équipes. Saluer les professeurs accompagnateurs." },
       { type: "deroule", titre: "Déroulé de la matinée", lignes: [
         "10h00 | Accueil, connexion des équipes et présentation",
-        "10h15 | Phase 1 — les jeux à points",
-        "11h45 | Pause — classement et annonce des qualifiés",
-        "12h00 | Phase 2 — les épreuves éliminatoires",
-        "12h45 | La finale",
+        "10h15 | Phase 1 — 4 jeux à points : 1, 2, 3 Soleil · Battle royale · Billes · Carrousel",
+        "11h30 | Classement final et salle des dalles : 16 équipes qualifiées",
+        "11h45 | Phase 2 — le tournoi : 16 → 8 (Tir à la corde) → 4 (Les Indices) → 2 (L'Escalier)",
+        "12h30 | Repêchage au Pont de verre",
+        "12h45 | La finale à 3 au buzzer",
         "13h00 | Palmarès et remise des prix"],
-        notes: "Insister : la phase 1 qualifie pour la phase 2. Chaque jeu de la phase 1 compte sur 100 points." },
+        notes: "Les horaires sont indicatifs. Insister : la phase 1 décide des 16 équipes qualifiées, mais les équipes éliminées auront une seconde chance au repêchage." },
       { type: "liste", titre: "Le principe", lignes: [
-        "📱 Chaque équipe joue avec un seul téléphone",
+        "👥 {nbEquipes} équipes de {joueurs} étudiants, un seul téléphone par équipe",
         "⚡ Toutes les équipes répondent en même temps : la vitesse compte",
-        "🏆 Phase 1 : chaque jeu est noté sur 100, avec un bonus pour les équipes qui finissent le jeu",
-        "⚔️ Phase 2 : les équipes sont éliminées jusqu'à la dernière",
+        "🏆 Phase 1 : 4 jeux, chacun noté sur 100, avec un bonus pour les équipes qui finissent le jeu",
+        "⬛ À la fin de la phase 1, les dalles des 8 dernières équipes s'éteignent",
+        "⚔️ Phase 2 : face-à-face à élimination directe, comme un tournoi",
+        "🔁 Repêchage : toutes les équipes éliminées jouent au Pont de verre ; la meilleure rejoint la finale",
+        "🔔 Finale à 3 au buzzer, une manche par étudiant",
         "🃏 La 1re équipe de chaque jeu de la phase 1 pioche un joker"],
         notes: "Les règles de chaque jeu seront expliquées juste avant le jeu." },
       { type: "connexion", titre: "Connectez-vous maintenant", lignes: [
@@ -80,7 +85,7 @@
     { type: "pret", titre: "Prêts ?", sous: "Gardez le téléphone en main", lignes: [] }
   ];
   R.soleil = [
-    { type: "titre", titre: "Jeu {num} — 1, 2, 3 Soleil", sous: "Franchissez la ligne avant les autres", lignes: [] },
+    { type: "titre", titre: "{titreJeu} — 1, 2, 3 Soleil", sous: "Franchissez la ligne avant les autres", lignes: [] },
     { type: "liste", titre: "Comment jouer", lignes: [
       "🟢 Feu vert : la question s'affiche, répondez sur le téléphone",
       "🔴 Feu rouge : les réponses sont fermées et les coureurs bougent",
@@ -97,14 +102,15 @@
     { type: "pret", titre: "Prêts ?", sous: "1, 2, 3… Soleil !", lignes: [] }
   ];
   R.biscuits = [
-    { type: "titre", titre: "Jeu {num} — Les Biscuits", sous: "Ne cassez pas votre biscuit", lignes: [] },
+    { type: "titre", titre: "{titreJeu} — Les Biscuits", sous: "Ne cassez pas votre biscuit", lignes: [] },
     { type: "liste", titre: "Le choix de la forme", lignes: [
       "🍪 Au départ, chaque équipe choisit une forme : cercle, triangle, étoile ou parapluie",
       "⏱️ Vous avez {dureeChoix} secondes pour choisir",
-      "🤫 Chaque forme résiste plus ou moins… à vous de deviner laquelle"] },
+      "🤫 Chaque forme résiste plus ou moins aux erreurs… à vous de deviner",
+      "📱 Une fois la forme choisie, votre téléphone vous dit combien d'erreurs elle supporte"] },
     { type: "liste", titre: "Comment jouer", lignes: [
       "📱 La question s'affiche uniquement sur votre téléphone",
-      "✅ Bonne réponse : +{pointsBonne} points (+ bonus pour les plus rapides)",
+      "✅ Bonne réponse : +{pointsBonne} points (+ bonus pour les plus rapides) et un morceau du biscuit est découpé",
       "❌ Mauvaise réponse ou pas de réponse : une fissure",
       "💥 Trop de fissures : le biscuit casse et l'équipe s'arrête (elle garde ses points)"] },
     { type: "liste", titre: "La fin du jeu", lignes: [
@@ -113,20 +119,104 @@
     { type: "pret", titre: "Prêts ?", sous: "Choisissez bien votre forme", lignes: [] }
   ];
   R.billes = [
-    { type: "titre", titre: "Jeu {num} — Les Billes", sous: "Misez, répondez, remportez la mise", lignes: [] },
+    { type: "titre", titre: "{titreJeu} — Les Billes", sous: "Misez, répondez, remportez la mise", lignes: [] },
     { type: "liste", titre: "Comment jouer", lignes: [
       "🔮 Chaque équipe commence avec {billesDepart} billes",
-      "🎲 Avant chaque question, misez de 1 à {miseMax} billes ({dureeMise} s pour miser)",
-      "✅ Bonne réponse : vous gagnez votre mise (+ bonus pour les plus rapides)",
-      "❌ Mauvaise réponse ou pas de réponse : vous perdez votre mise"] },
-    { type: "liste", titre: "À savoir", lignes: [
-      "🆘 À 0 bille, vous continuez avec une mise de secours d'une bille, sans risque",
+      "🎲 Avant chaque question, vous ne voyez que le thème : misez de 1 à {miseMax} billes ({dureeMise} s pour miser)",
+      "📱 Puis la question s'affiche : répondez sur le téléphone",
+      "🏆 Votre score dans ce jeu = le nombre de billes qu'il vous reste à la fin"] },
+    { type: "liste", titre: "Gagner ou perdre des billes", lignes: [
+      "✅ Bonne réponse : vous récupérez votre mise ET vous gagnez autant de billes en plus",
+      "⚡ Les équipes les plus rapides gagnent en plus un bonus de billes : {bonusVitesse}",
+      "❌ Mauvaise réponse ou pas de réponse : vous perdez les billes misées",
+      "🤔 Plus vous êtes sûrs de vous, plus vous pouvez miser gros… et plus vous risquez gros"] },
+    { type: "liste", titre: "Exemples", lignes: [
+      "Vous avez 10 billes et vous misez 3 : bonne réponse → 13 billes (+ bonus de vitesse éventuel)",
+      "Vous avez 10 billes et vous misez 3 : mauvaise réponse → 7 billes",
+      "Vous avez 10 billes et vous misez 5 : mauvaise réponse → 5 billes",
+      "🆘 À 0 bille, vous n'êtes pas éliminés : vous jouez avec une mise de secours d'une bille, sans risque de perte"] },
+    { type: "liste", titre: "La fin du jeu", lignes: [
       "⏱️ {nbQuestions} questions au maximum · {tempsMaxMin} min de jeu",
-      "{?bonusFin}🏁 Bonus de fin : +{bonusFin} si vous avez encore des billes à la fin"] },
+      "{?bonusFin}🏁 Bonus de fin : +{bonusFin} si vous avez encore des billes à la fin",
+      "⚖️ En cas d'égalité de billes : l'équipe qui a le plus de bonnes réponses, puis la plus rapide, passe devant"] },
     { type: "pret", titre: "Prêts ?", sous: "Faites vos jeux", lignes: [] }
   ];
+  R.battle = [
+    { type: "titre", titre: "{titreJeu} — Battle royale", sous: "Une seule équipe restera debout", lignes: [] },
+    { type: "liste", titre: "Comment jouer", lignes: [
+      "📱 Toutes les équipes encore en vie répondent à la même question",
+      "❤️ Chaque équipe a {maxErreurs} vies",
+      "💔 Mauvaise réponse ou pas de réponse : une vie en moins",
+      "⬛ Plus de vie : votre dalle s'éteint, vous êtes éliminés du jeu"] },
+    { type: "liste", titre: "Les points", lignes: [
+      "✅ Bonne réponse : +{pointsBonne} points (bonus aux plus rapides : {bonusVitesse})",
+      "🏆 Bonus de survie : jusqu'à +{bonusSurvie} pour la dernière équipe debout, et d'autant plus que vous tenez longtemps",
+      "😮 Si toutes les équipes encore en vie se trompent en même temps, personne n'est éliminé",
+      "{?bonusFin}🏁 Bonus de fin : +{bonusFin} pour les équipes encore en vie à la fin",
+      "⏱️ {tempsMaxMin} min au plus : à la fin du temps, les équipes encore en vie sont départagées par leurs vies et leurs points"] },
+    { type: "pret", titre: "Prêts ?", sous: "Que la dernière équipe gagne", lignes: [] }
+  ];
+  R.escalier = [
+    { type: "titre", titre: "{titreJeu} — L'Escalier", sous: "Demi-finales : le premier au sommet va en finale", lignes: [] },
+    { type: "liste", titre: "Deux escaliers, deux duels", lignes: [
+      "⚔️ Sur chaque escalier, deux équipes s'affrontent, selon le tableau du tournoi",
+      "📱 Les 4 équipes répondent à la même question, de plus en plus difficile",
+      "⬆️ Bonne réponse : +1 marche",
+      "⬇️ Mauvaise réponse ou pas de réponse : −{recul} marche"] },
+    { type: "liste", titre: "Attention à la chute", lignes: [
+      "💥 À la {erreursChute}e erreur, l'équipe chute : retour au pied de l'escalier… ou à sa marche sécurisée",
+      "🔄 Après une chute, le compteur d'erreurs repart à zéro",
+      "🔒 Une seule fois dans le jeu, vous pouvez sécuriser votre marche (bouton sur le téléphone, pendant une question)",
+      "🛡️ Une marche sécurisée est un plancher : vous ne redescendrez jamais en dessous"] },
+    { type: "liste", titre: "La victoire", lignes: [
+      "🏁 La première équipe à atteindre la marche {marches} se qualifie pour la finale ; l'autre est éliminée… et ira au repêchage",
+      "⚡ Si les deux équipes atteignent le sommet sur la même question, la plus rapide gagne",
+      "⏱️ Au bout de {tempsMaxMin} min, l'équipe la plus haute gagne (égalité : le moins d'erreurs)"] },
+    { type: "pret", titre: "Prêts ?", sous: "Montez… sans tomber", lignes: [] }
+  ];
+  R.carrousel = [
+    { type: "titre", titre: "{titreJeu} — Le Carrousel", sous: "Trouvez une salle avant que les portes se ferment", lignes: [] },
+    { type: "liste", titre: "Comment jouer", lignes: [
+      "🎠 Le carrousel tourne… puis les questions tombent, pour toutes les équipes en même temps",
+      "🚪 {sallesTxt}, de {groupesTxt} équipes chacune",
+      "{!rythme}⚡ Les premières bonnes réponses entrent dans la salle 1, puis la salle 2, et ainsi de suite",
+      "{!rythme}🔒 Une salle pleine se ferme : la question suivante est réservée aux équipes encore dehors",
+      "{?rythme}🏃 Chaque équipe reçoit ses propres questions et avance à son rythme",
+      "{?rythme}⚡ Bonne réponse : votre équipe entre aussitôt dans la première salle libre",
+      "{?rythme}🔒 Une salle pleine se ferme ; la suivante s'ouvre"] },
+    { type: "liste", titre: "Les points", lignes: [
+      "🏆 Points selon la salle : {pointsSalles}",
+      "{!rythme}❌ Mauvaise réponse : vous restez dehors et vous retentez votre chance à la question suivante",
+      "{?rythme}⏳ Mauvaise réponse : {penalite} s d'attente avant la question suivante — ne répondez pas au hasard !",
+      "⛔ Sans salle quand toutes les portes sont fermées (ou à la fin du chrono) : 0 point pour la manche",
+      "⚖️ Égalité : le plus de bonnes réponses, puis la plus rapide, passe devant"] },
+    { type: "liste", titre: "Le temps", lignes: [
+      "🔁 {manches} manches, avec moins de salles à chaque manche",
+      "⏱️ {dureeQ} s par question · {dureeMancheMin} min au plus par manche · {tempsMaxMin} min pour tout le jeu",
+      "{?bonusFin}🏁 Bonus de fin : +{bonusFin} si votre équipe trouve une salle à chaque manche"] },
+    { type: "pret", titre: "Prêts ?", sous: "Le carrousel va tourner", lignes: [] }
+  ];
+  R.indices = [
+    { type: "titre", titre: "{titreJeu} — Les Indices", sous: "Quarts de finale : devinez le mot avant votre adversaire", lignes: [] },
+    { type: "liste", titre: "Comment jouer", lignes: [
+      "⚔️ Duels selon le tableau du tournoi, mais toutes les équipes jouent en même temps, sur les mêmes mots",
+      "💡 Un mot à deviner (un métier, un concept, un outil…) : un premier indice s'affiche",
+      "⏱️ Toutes les {dureeIndice} s, un nouvel indice apparaît ({nbIndices} au plus)",
+      "📱 Tapez votre réponse sur le téléphone et validez quand vous êtes sûrs"] },
+    { type: "liste", titre: "Une seule tentative !", lignes: [
+      "🎯 Plus vous validez tôt, plus vous marquez : {pointsIndices}",
+      "❌ Réponse fausse : 0 point pour ce mot, et plus de seconde chance",
+      "✍️ Les accents, majuscules et petites fautes de frappe sont tolérés ; le jury tranche en cas de doute",
+      "➡️ Le mot est révélé dès que toutes les équipes ont validé, ou après le dernier indice"] },
+    { type: "liste", titre: "La victoire", lignes: [
+      "🔤 {nbMots} mots au total",
+      "🏆 Dans chaque duel, l'équipe qui a le plus de points se qualifie",
+      "⚖️ Égalité : le plus de mots trouvés, puis le temps le plus court ; sinon, mot décisif",
+      "➡️ La perdante est éliminée… mais ira au repêchage"] },
+    { type: "pret", titre: "Prêts ?", sous: "Premier indice…", lignes: [] }
+  ];
   R.cartes = [
-    { type: "titre", titre: "Jeu {num} — Duel des cartes", sous: "Attaquez une équipe à chaque question", lignes: [] },
+    { type: "titre", titre: "{titreJeu} — Duel des cartes", sous: "Attaquez une équipe à chaque question", lignes: [] },
     { type: "liste", titre: "Comment jouer", lignes: [
       "🎯 Avant chaque question, choisissez l'équipe que vous attaquez ({dureeCible} s)",
       "✅ Bonne réponse : +{pointsBonne} points",
@@ -139,33 +229,38 @@
     { type: "pret", titre: "Prêts ?", sous: "Choisissez bien vos cibles", lignes: [] }
   ];
   R.corde = [
-    { type: "titre", titre: "Jeu {num} — Tir à la corde", sous: "Duel éliminatoire", lignes: [] },
-    { type: "liste", titre: "Les duels", lignes: [
-      "⚔️ Les équipes s'affrontent deux par deux : la 1re contre la dernière, la 2e contre l'avant-dernière…",
+    { type: "titre", titre: "{titreJeu} — Tir à la corde", sous: "Le premier tour du tournoi", lignes: [] },
+    { type: "liste", titre: "Les face-à-face", lignes: [
+      "⚔️ Les équipes s'affrontent deux par deux, selon le tableau du tournoi",
       "📱 Les deux équipes répondent à la même question",
       "💪 Une seule équipe a juste : elle tire la corde d'un cran",
       "⚡ Les deux ont juste : la plus rapide tire"] },
     { type: "liste", titre: "La victoire", lignes: [
-      "🏆 La première équipe qui amène la corde à {crans} crans de son côté gagne le duel",
+      "🏆 La première équipe qui amène la corde à {crans} cran(s) de son côté gagne son face-à-face",
       "⌛ Après {maxQuestions} questions, l'équipe qui a la corde de son côté l'emporte (égalité : mort subite)",
-      "❌ L'équipe perdante est éliminée"] },
+      "➡️ La gagnante avance dans le tableau ; la perdante est éliminée… mais ira au repêchage"] },
     { type: "pret", titre: "Prêts ?", sous: "Tirez fort !", lignes: [] }
   ];
   R.pont = [
-    { type: "titre", titre: "Jeu {num} — Le Pont de verre", sous: "Traversez sans tomber", lignes: [] },
-    { type: "liste", titre: "Comment jouer", lignes: [
-      "🌉 Le pont compte {dalles} dalles de verre",
-      "✅ Chaque bonne réponse vous fait avancer d'une dalle",
-      "💥 Mauvaise réponse ou pas de réponse : la vitre se brise, l'équipe tombe",
-      "🔁 Si toutes les équipes se trompent, la dalle est rejouée"] },
+    { type: "titre", titre: "{titreJeu} — Le Pont de verre", sous: "Toutes les équipes éliminées ont une seconde chance", lignes: [] },
+    { type: "liste", titre: "Chacun à son rythme", lignes: [
+      "📱 Chaque équipe reçoit ses propres questions sur son téléphone",
+      "⚡ Pas besoin d'attendre les autres : répondez, puis la question suivante arrive aussitôt",
+      "✅ Bonne réponse : vous avancez d'une dalle",
+      "❌ Mauvaise réponse : une nouvelle question, mais sur la même dalle"] },
+    { type: "liste", titre: "Attention à la vitre", lignes: [
+      "🪟 Chaque dalle se brise après un certain nombre d'erreurs : {limites}",
+      "🔄 En arrivant sur une nouvelle dalle, le compteur d'erreurs repart à zéro",
+      "⏱️ Pas de réponse en {dureeQ} secondes : cela compte comme une erreur",
+      "💥 Dalle brisée : l'équipe tombe"] },
     { type: "liste", titre: "La victoire", lignes: [
-      "🏆 La dernière équipe sur le pont, ou la première à le traverser, gagne",
-      "{?departageTemps}⏱️ Si plusieurs équipes traversent, la plus rapide l'emporte (temps de réponse cumulé)",
-      "{!departageTemps}⚔️ Si plusieurs équipes traversent, elles continuent à répondre jusqu'à ce qu'il n'en reste qu'une"] },
+      "🏁 La première équipe qui traverse le pont fait tomber toutes les autres",
+      "🔔 Elle rejoint les deux finalistes pour la grande finale",
+      "⌛ Si personne ne traverse en {tempsMaxMin} min, l'équipe allée le plus loin est repêchée"] },
     { type: "pret", titre: "Prêts ?", sous: "Regardez bien où vous mettez les pieds", lignes: [] }
   ];
   R.sablier = [
-    { type: "titre", titre: "Jeu {num} — Le Sablier", sous: "Le relais contre la montre", lignes: [] },
+    { type: "titre", titre: "{titreJeu} — Le Sablier", sous: "Le relais contre la montre", lignes: [] },
     { type: "liste", titre: "Comment jouer", lignes: [
       "🧍 Une équipe joue à la fois, sur son téléphone",
       "🔁 Les {membres} membres se relaient : {dureeMembre} secondes chacun",
@@ -180,19 +275,25 @@
     { type: "pret", titre: "Prêts ?", sous: "Préparez l'ordre de passage de vos membres", lignes: [] }
   ];
   R.face = [
-    { type: "titre", titre: "Jeu {num} — Le Face-à-face", sous: "Le duel au buzzer", lignes: [] },
+    { type: "titre", titre: "{titreJeu} — La finale au buzzer", sous: "3 équipes, {manches} manches, un étudiant par manche", lignes: [] },
     { type: "liste", titre: "Comment jouer", lignes: [
-      "⚔️ Deux équipes s'affrontent en duel",
+      "👤 À chaque manche, un étudiant de chaque équipe tient le téléphone : n°1, puis n°2, puis n°3",
       "📖 La question s'affiche : {lecture} secondes de lecture, puis le buzzer s'active",
-      "🔴 La première équipe qui buzze répond ({dureeReponse} s)",
-      "🔁 Mauvaise réponse : la main passe à l'autre équipe"] },
+      "🔴 Le plus rapide à buzzer répond le premier ({dureeReponse} s)",
+      "✅ Juste : il marque {points} point(s) et on passe à la question suivante"] },
+    { type: "liste", titre: "Si c'est faux", lignes: [
+      "❌ L'écran indique seulement que c'est faux, sans dévoiler la réponse choisie",
+      "➡️ La main passe au 2e plus rapide, puis au 3e",
+      "🤐 Seules les équipes qui ont buzzé peuvent répondre",
+      "{?reveler}💡 Si personne ne trouve, la bonne réponse est affichée"] },
     { type: "liste", titre: "La victoire", lignes: [
-      "{?pointsMode}🏆 La première équipe à {cible} points gagne le duel",
-      "{!pointsMode}🏆 Le duel se joue en {cible} questions (mort subite en cas d'égalité)",
-      "❌ L'équipe perdante est éliminée",
-      "🎯 Le tournoi continue jusqu'à ce qu'il reste {objectif} équipe(s)"] },
+      "🔢 {qParManche} questions par manche, {manches} manches",
+      "➕ Les points de toutes les manches s'additionnent",
+      "🏆 L'équipe qui a le plus de points remporte les Olympiades",
+      "⚖️ En cas d'égalité : mort subite, la première bonne réponse gagne"] },
     { type: "pret", titre: "Prêts ?", sous: "La main sur le buzzer", lignes: [] }
   ];
+
   var NOTES = {
     titre: "Annoncer le jeu et son objectif en une phrase. Préciser si c'est un jeu à points (phase 1) ou éliminatoire (phase 2).",
     liste: "Lire chaque point en le montrant à l'écran. Donner un exemple concret pour la règle la plus importante.",
@@ -207,20 +308,31 @@
 
 
   /* -------------------------------------------- valeurs des accolades */
-  function fmt(v) {
+  function fmt(v, k) {
+    if (k === "limites") { var l = Array.isArray(v) ? v : String(v || "").split(/[,; ]+/).filter(Boolean); return l.map(function (x, i) { return "dalle " + (i + 1) + " : " + x; }).join(" · "); }
     if (Array.isArray(v)) return v.map(function (x, i) { return "+" + x; }).join(" / ");
     return v == null ? "" : String(v);
   }
   OLY.valeursJeu = function (id, cfg, extra) {
     var J = OLY.JEUX[id] || {}, v = Object.assign({}, cfg || {}, extra || {});
-    v.nom = J.nom || ""; v.num = J.num || "";
+    v.nom = J.nom || ""; v.num = J.num || ""; v.titreJeu = OLY.titreJeu(id);
     v.pointsMode = (cfg || {}).mode !== "questions";
     v.departageTemps = (cfg || {}).departage !== "mort_subite";
     if (!Number(v.nbParticipants)) v.nbParticipants = v.nbEquipes || "toutes les";
+    function lst(x) { return Array.isArray(x) ? x : String(x == null ? "" : x).split(/[,; ]+/).filter(Boolean); }
+    if (id === "carrousel") {
+      v.rythme = v.mode === "rythme";
+      var sl = lst(v.salles), gl = lst(v.groupes), n = Number(v.manches) || 1, ts = [], tg = [];
+      for (var m = 0; m < n; m++) { ts.push(sl[Math.min(m, sl.length - 1)]); tg.push(gl[Math.min(m, gl.length - 1)]); }
+      v.sallesTxt = ts.every(function (x) { return x === ts[0]; }) ? ts[0] + " salles à chaque manche" : ts.join(", ") + " salles selon la manche";
+      v.groupesTxt = tg.every(function (x) { return x === tg[0]; }) ? String(tg[0]) : tg.join(", ");
+      v.pointsSalles = lst(v.points).map(function (x, i) { return "salle " + (i + 1) + " : +" + x; }).join(" · ");
+    }
+    if (id === "indices") v.pointsIndices = lst(v.points).slice(0, Number(v.nbIndices) || 5).map(function (x, i) { return "indice " + (i + 1) + " : " + x + " pts"; }).join(" · ");
     return v;
   };
   function remplir(txt, vals) {
-    return String(txt == null ? "" : txt).replace(/\{(\w+)\}/g, function (m, k) { return k in vals ? fmt(vals[k]) : m; });
+    return String(txt == null ? "" : txt).replace(/\{(\w+)\}/g, function (m, k) { return k in vals ? fmt(vals[k], k) : m; });
   }
   function ligneVisible(l, vals) {
     var m = String(l).match(/^\{([?!])(\w+)\}/);
@@ -247,7 +359,7 @@
   OLY.diaposEnCours = function (partie, pres, config) {
     if (!partie || partie.phase !== "presentation") return [];
     var cle = partie.type === "regles" ? partie.jeuP : "ouverture", r = OLY.reglages(config);
-    var vals = Object.assign({ titre: r.titre || "", sousTitre: r.sousTitre || "", nbEquipes: r.nbEquipes }, partie.vals || {});
+    var vals = Object.assign({ titre: r.titre || "", sousTitre: r.sousTitre || "", nbEquipes: r.nbEquipes, joueurs: (config || {}).joueurs || 3 }, partie.vals || {});
     return OLY.listeDiapos(pres, cle).filter(function (d) { return !d.masque; }).map(function (d) { return OLY.preparerDiapo(d, vals); });
   };
 
@@ -278,7 +390,14 @@
       h = '<div class="dp dp-couverture">' + (logos && !ctx.jeu ? '<div class="dp-logos">' + logos + '</div>' : "") +
         (ctx.jeu && SCHEMAS[ctx.jeu] ? '<div class="dp-schema">' + SCHEMAS[ctx.jeu] + '</div>' : "") + img +
         '<h1 class="dp-grand">' + E(d.titre) + '</h1>' + (d.sous ? '<div class="dp-sous">' + E(d.sous) + '</div>' : "") +
-        lignes.map(function (l) { return '<div class="dp-sous petit">' + E(l) + '</div>'; }).join("") + '</div>';
+        lignes.map(function (l) { return '<div class="dp-sous petit">' + E(l) + '</div>'; }).join("") +
+        (!ctx.jeu && (ctx.ecoles || []).some(function (e) { return e.logo; }) ? '<div class="dp-bandeau-logos">' + ctx.ecoles.filter(function (e) { return e.logo; }).map(function (e) { return '<img src="' + e.logo + '" alt="">'; }).join("") + '</div>' : "") + '</div>';
+    } else if (d.type === "ecoles") {
+      var ec = ctx.ecoles || [];
+      h = '<div class="dp">' + titre + '<div class="dp-ecoles">' + ec.map(function (e, i) {
+        return '<div class="dp-ecole" style="animation-delay:' + (0.2 + i * 0.35).toFixed(2) + 's">' + (e.logo ? '<div class="dp-ecole-logo"><img src="' + e.logo + '" alt=""></div>' : "") +
+          '<div class="dp-ecole-nom">' + E(e.nom) + '</div><div class="dp-ecole-eq">' + (e.n ? E(e.prefixe + "001 → " + e.prefixe + ("00" + e.n).slice(-3)) : "") + '</div></div>';
+      }).join("") + '</div>' + (lignes.length ? '<div class="dp-pied-liste">' + lignes.map(E).join(" · ") + '</div>' : "") + '</div>';
     } else if (d.type === "deroule") {
       h = '<div class="dp">' + titre + '<div class="dp-frise">' + lignes.map(function (l, i) {
         var p = String(l).split(/\s*\|\s*/);

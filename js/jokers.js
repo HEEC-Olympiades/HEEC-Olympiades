@@ -34,9 +34,16 @@
   OLY.JOKERS_VALEURS = { vol: 15, seisme: 5, bonus: 10 };
 
   /* Jeux où les jokers « à la demande » s'utilisent (toutes les équipes répondent en même temps) */
-  OLY.JEUX_JOKER_DEMANDE = ["libre", "soleil", "biscuits", "billes", "cartes", "corde"];
+  OLY.JEUX_JOKER_DEMANDE = ["libre", "soleil", "battle", "biscuits", "billes", "carrousel", "cartes", "corde", "escalier"];
 
-  OLY.jeuFinal = function (config) { return (config && config.finale) || "pont"; };
+  OLY.jeuFinal = function (config) { return (config && config.finale) || "face"; };
+  /* Explication « quand / comment » affichée lors du tirage */
+  OLY.modeJoker = function (type) {
+    var d = OLY.JOKERS[type] || {};
+    if (d.mode === "immediat") return { famille: "Effet immédiat", quand: d.cible ? "L'équipe choisit sa cible sur son téléphone, puis l'effet s'applique tout de suite au classement général." : "L'effet s'applique tout de suite au classement général." };
+    if (d.mode === "auto") return { famille: "Protection automatique", quand: "Rien à faire : il se déclenche tout seul au bon moment" + (type === "immunite" ? " (lors d'une élimination)." : " (quand une équipe vous attaque avec un joker).") };
+    return { famille: "À utiliser plus tard", quand: "Pendant une question, avant de répondre : bouton doré 🃏 en haut du téléphone" + (d.cible ? ", puis choix de l'équipe visée" : "") + "." + (d.usages > 1 ? " Utilisable " + d.usages + " fois." : " Utilisable une fois.") + " Valable en phase 1 et en phase 2, sauf en finale." };
+  };
 
   /* Tirage pondéré, sans remettre un joker déjà sorti (tant qu'il en reste) */
   OLY.tirerJoker = function (dejaTires, poids) {

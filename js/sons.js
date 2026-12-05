@@ -1,13 +1,16 @@
 /* =========================================================================
    SONS — tout est synthétisé dans le navigateur (aucun fichier, libre de droits)
    Musique d'ambiance : générée, ou fichier son/ambiance.mp3 si vous l'ajoutez.
+   Boucles de jeu (1,2,3 Soleil / Carrousel) : fichiers son/soleil.mp3 et
+   son/carrousel.mp3 si vous les ajoutez, sinon mélodies originales générées.
    ========================================================================= */
 (function () {
   "use strict";
   var OLY = window.OLY;
   var ctx = null, maitre = null, busEffets = null, busMusique = null, actif = false;
-  var reglages = { musique: true, source: "generee", volMusique: 0.35, volEffets: 0.8, silence: false };
+  var reglages = { musique: true, source: "generee", volMusique: 0.35, volEffets: 0.8, silence: false, boucles: true, volBoucle: 0.6 };
   var musique = null, audioFichier = null, attenuee = false;
+  var busBoucle = null, boucle = null, boucleVoulue = null, fichiersAbsents = {};
 
   function init() {
     if (ctx) return true;
@@ -17,6 +20,7 @@
     maitre = ctx.createGain(); maitre.connect(ctx.destination);
     busEffets = ctx.createGain(); busEffets.connect(maitre);
     busMusique = ctx.createGain(); busMusique.connect(maitre);
+    busBoucle = ctx.createGain(); busBoucle.connect(maitre);
     appliquerVolumes();
     return true;
   }
@@ -25,9 +29,12 @@
     var t = ctx.currentTime;
     maitre.gain.setTargetAtTime(reglages.silence ? 0 : 1, t, 0.05);
     busEffets.gain.setTargetAtTime(reglages.volEffets, t, 0.05);
-    var vm = reglages.musique ? reglages.volMusique * (attenuee ? 0.3 : 1) : 0;
+    var vm = reglages.musique && !boucle ? reglages.volMusique * (attenuee ? 0.3 : 1) : 0;
     busMusique.gain.setTargetAtTime(vm, t, 0.4);
-    if (audioFichier) audioFichier.volume = reglages.silence || !reglages.musique ? 0 : Math.min(1, reglages.volMusique * (attenuee ? 0.3 : 1));
+    if (audioFichier) audioFichier.volume = reglages.silence || !reglages.musique || boucle ? 0 : Math.min(1, reglages.volMusique * (attenuee ? 0.3 : 1));
+    var vb = reglages.boucles === false ? 0 : Number(reglages.volBoucle == null ? 0.6 : reglages.volBoucle);
+    busBoucle.gain.setTargetAtTime(vb, t, 0.15);
+    if (boucle && boucle.audio) boucle.audio.volume = reglages.silence ? 0 : Math.min(1, vb);
   }
 
   /* ---------- briques ---------- */
@@ -69,7 +76,9 @@
     roue: function () { osc("square", 900, 0, 0.03, 0.12); },
     gel: function () { for (var i = 0; i < 5; i++) osc("sine", 2000 - i * 200, i * 0.06, 0.4, 0.1); bruit(0, 0.4, 0.2, "highpass", 5000); },
     depart: function () { osc("square", 880, 0, 0.12, 0.2); },
-    go: function () { osc("square", 1320, 0, 0.5, 0.25); }
+    go: function () { osc("square", 1320, 0, 0.5, 0.25); },
+    porte: function () { bruit(0, 0.25, 0.6, "lowpass", 260, 90); osc("sine", 70, 0, 0.3, 0.3, 45); bruit(0.02, 0.06, 0.25, "bandpass", 2500); },
+    poupee: function () { bruit(0, 0.7, 0.25, "bandpass", 500, 180); osc("sine", 300, 0.55, 0.6, 0.2, 150); osc("square", 74, 0.6, 0.5, 0.08); }
   };
 
   /* ---------- musique générée : nappe sombre + pulsation + arpège ---------- */
@@ -106,6 +115,67 @@
     }, 300);
     musique = { arreter: function () { clearInterval(minuteur); noeuds.forEach(function (n) { try { n.stop(); } catch (e) {} }); } };
   }
+  /* ---------- boucles de jeu : mélodies ORIGINALES (fallback si pas de fichier) ---------- */
+  function hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  function noteBoite(m, t, vol, duree) {   /* timbre « boîte à musique » */
+    [[1, 1], [2.01, 0.35], [3.98, 0.12]].forEach(function (h) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine"; o.frequency.value = hz(m) * h[0];
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * h[1], t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + duree);
+      o.connect(g); g.connect(busBoucle); o.start(t); o.stop(t + duree + 0.05);
+    });
+  }
+  function noteXylo(m, t, vol) {
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "triangle"; o.frequency.value = hz(m);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+    o.connect(g); g.connect(busBoucle); o.start(t); o.stop(t + 0.4);
+  }
+  var PARTITIONS = {
+    /* comptine pentatonique (do majeur), croches à 0,22 s */
+    soleil: { pas: 0.22, voix: function (i, t) {
+      var mel = [67, 64, 67, 69, 67, 64, 0, 0, 67, 64, 67, 69, 67, 64, 0, 0, 72, 69, 67, 64, 62, 64, 67, 0, 62, 62, 64, 67, 64, 60, 0, 0];
+      var m = mel[i % mel.length]; if (m) noteXylo(m, t, 0.22);
+      if (i % 4 === 0) noteXylo(48, t, 0.12);
+      if (i % 2 === 1) { var o = ctx.createOscillator(), g = ctx.createGain(); o.type = "square"; o.frequency.value = 2400;
+        g.gain.setValueAtTime(0.03, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03); o.connect(g); g.connect(busBoucle); o.start(t); o.stop(t + 0.05); }
+    } },
+    /* valse de boîte à musique en la mineur, 3 temps par mesure à 0,34 s */
+    carrousel: { pas: 0.34, voix: function (i, t) {
+      var mel = [76, 81, 84, 83, 81, 76, 77, 81, 77, 76, 0, 71, 72, 76, 81, 79, 77, 76, 74, 76, 77, 76, 0, 0,
+                 76, 81, 84, 86, 84, 83, 81, 77, 74, 76, 80, 83, 81, 79, 77, 76, 74, 71, 72, 71, 68, 69, 0, 0];
+      var basses = [45, 45, 50, 52, 45, 53, 50, 52, 45, 50, 53, 52, 45, 52, 52, 45];
+      var mineur = { 45: 1, 50: 1 }, mesure = Math.floor(i / 3) % basses.length, temps = i % 3, b = basses[mesure];
+      var m = mel[i % mel.length]; if (m) noteBoite(m, t, 0.16, 1.4);
+      if (temps === 0) noteBoite(b, t, 0.14, 1.0);
+      else { noteBoite(b + 12 + (mineur[b] ? 3 : 4), t, 0.05, 0.5); noteBoite(b + 19, t, 0.05, 0.5); }
+    } }
+  };
+  function boucleGeneree(nom) {
+    var P = PARTITIONS[nom] || PARTITIONS.soleil, i = 0, prochain = ctx.currentTime + 0.1;
+    var minuteur = setInterval(function () {
+      if (!ctx) return;
+      while (prochain < ctx.currentTime + 0.25) { try { P.voix(i, prochain); } catch (e) {} i++; prochain += P.pas; }
+    }, 60);
+    return { nom: nom, arreter: function () { clearInterval(minuteur); } };
+  }
+  function lancerBoucle(nom) {
+    arreterBoucle();
+    if (!actif || !ctx || reglages.boucles === false) return;
+    if (!fichiersAbsents[nom]) {
+      var a = new Audio("son/" + nom + ".mp3"); a.loop = true;
+      boucle = { nom: nom, audio: a, arreter: function () { a.onerror = null; a.pause(); a.removeAttribute("src"); } };
+      a.onerror = function () { fichiersAbsents[nom] = 1; if (boucle && boucle.audio === a) { boucle = null; if (boucleVoulue === nom) lancerBoucle(nom); } };
+      appliquerVolumes();
+      a.play().catch(function () {});
+    } else {
+      boucle = boucleGeneree(nom); appliquerVolumes();
+    }
+  }
+  function arreterBoucle() { if (boucle) { try { boucle.arreter(); } catch (e) {} boucle = null; appliquerVolumes(); } }
+
   function demarrerMusique() {
     if (!actif) return;
     if (reglages.source === "fichier") {
@@ -125,15 +195,27 @@
     activer: function () {
       if (!init()) return false;
       if (ctx.state === "suspended") ctx.resume();
-      actif = true; demarrerMusique(); return true;
+      actif = true; demarrerMusique(); if (boucleVoulue) lancerBoucle(boucleVoulue); return true;
     },
     actif: function () { return actif; },
     jouer: function (nom) { if (actif && ctx && EFFETS[nom] && !reglages.silence) { try { EFFETS[nom](); } catch (e) {} } },
+    /* Boucle de jeu : jouée tant qu'on ne l'arrête pas (la musique d'ambiance se tait pendant ce temps) */
+    boucle: function (nom) {
+      boucleVoulue = nom || null;
+      if (!nom) { arreterBoucle(); return; }
+      if (boucle && boucle.nom === nom) return;
+      lancerBoucle(nom);
+    },
+    stopBoucle: function () { boucleVoulue = null; arreterBoucle(); },
     attenuer: function (oui) { if (attenuee !== !!oui) { attenuee = !!oui; appliquerVolumes(); } },
     regler: function (r) {
       var ancienne = reglages.source;
       reglages = Object.assign({}, reglages, r || {});
-      if (actif) { if (ancienne !== reglages.source) demarrerMusique(); appliquerVolumes(); }
+      if (actif) {
+        if (ancienne !== reglages.source) demarrerMusique();
+        if (reglages.boucles === false) arreterBoucle(); else if (boucleVoulue && !boucle) lancerBoucle(boucleVoulue);
+        appliquerVolumes();
+      }
     }
   };
 

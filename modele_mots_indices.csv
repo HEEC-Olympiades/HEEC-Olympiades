@@ -1,0 +1,15 @@
+id;mot;variantes;module;indice1;indice2;indice3;indice4;indice5
+1;Acheteur;Responsable achats/Responsable des achats/Purchasing manager;Fonction achats;Je négocie tous les jours;Je travaille main dans la main avec des fournisseurs;Mon triptyque : coût, qualité, délai;Je lance les appels d'offres;Je signe les bons de commande
+2;Incoterm;Incoterms/Incoterms 2020;Achats internationaux;Ce sont des règles internationales;Elles sont publiées par la Chambre de commerce internationale;Elles répartissent les frais et les risques du transport;Leur dernière version date de 2020;EXW, FOB et DDP en font partie
+3;Appel d'offres;Appel d offres/AO/Consultation;Processus achats;C'est une mise en concurrence;Plusieurs candidats y répondent;Il s'appuie sur un cahier des charges;Il fixe une date limite de dépôt;Les marchés publics l'imposent
+4;Cahier des charges;CDC;Processus achats;C'est un document;Il exprime un besoin;Il peut être fonctionnel ou technique;On le remet aux fournisseurs consultés;On le rédige avant toute consultation
+5;Sourcing;Sourçage/Recherche de fournisseurs;Stratégie achats;C'est une recherche;On explore les marchés amont;On cherche de nouveaux partenaires;On construit ainsi un panel;Identifier et qualifier des fournisseurs
+6;Stock de sécurité;Stock tampon;Gestion des stocks;C'est une quantité;Il sert de protection;Il absorbe les aléas de la demande ou du délai;Il évite la rupture;Il dort dans l'entrepôt… au cas où
+7;Juste-à-temps;Juste a temps/JAT/Just in time/JIT;Logistique;C'est une méthode;Elle est née chez Toyota;Son idéal : zéro stock;Livrer la bonne quantité au bon moment;Elle fonctionne en flux tirés
+8;Rupture de stock;Rupture;Gestion des stocks;C'est un problème;Le client repart déçu;La commande ne peut pas être servie;Le stock tombe à zéro;Le stock de sécurité sert à l'éviter
+9;Fournisseur;Supplier;Fonction achats;C'est un partenaire;Il se situe en amont de la chaîne;On l'évalue chaque année;Il fait partie d'un panel;Il reçoit le bon de commande
+10;Bon de commande;BC/Purchase order/Commande;Processus achats;C'est un document;Il engage juridiquement l'entreprise;Il précise quantité, prix et délai;Il est émis par l'acheteur;Il précède la livraison et la facture
+11;Matrice de Kraljic;Kraljic/Matrice Kraljic;Stratégie achats;C'est un outil;Il compte quatre cases;Il croise risque d'approvisionnement et impact financier;Achats stratégiques, leviers, critiques et simples;Peter, 1983
+12;Quantité économique de commande;Quantité économique/QEC/EOQ/Formule de Wilson/Wilson;Gestion des stocks;C'est un calcul;Il arbitre coût de passation et coût de possession;Il contient une racine carrée;C'est une formule très célèbre;Wilson
+13;Coût total de possession;TCO/Total cost of ownership/Coût global;Stratégie achats;C'est un coût;Il va bien au-delà du prix d'achat;Il inclut maintenance, énergie et fin de vie;On l'utilise pour comparer des offres;Trois lettres en anglais : T, C, O
+14;Négociation;Négocier;Fonction achats;C'est un échange;Il y a deux parties;On prépare sa marge de manœuvre;On parle de BATNA ou de MESORE;Gagnant-gagnant, si possible

@@ -18,6 +18,10 @@
           <input type="file" id="fichier-csv" accept=".csv,text/csv">
         </label>
         <div id="import-msg" class="note"></div>
+        <label class="champ">Banque de mots — jeu des Indices (CSV : id ; mot ; variantes ; module ; indice1 ; indice2 ; …)
+          <input type="file" id="fichier-mots" accept=".csv,text/csv">
+        </label>
+        <div class="note"><span id="info-mots">aucun mot</span> · <span id="import-mots-msg"></span></div>
         <div class="rangee">
           <select id="filtre-module" class="btn btn-petit"><option value="">Tous les modules</option></select>
           <label class="note"><input type="checkbox" id="masquer-jouees"> masquer les jouées</label>
@@ -39,6 +43,7 @@
       </div>
       <div class="etape-courante" id="etape-courante"></div>
       <div id="pres-barre" class="pres-barre cache"></div>
+      <div id="joker-barre" class="joker-barre cache"></div>
       <div class="onglets" id="onglets-jeux">
       </div>
 
@@ -77,34 +82,87 @@
       <div class="rangee" style="margin-top:8px">
         <button class="btn" id="aff-recompenses">🏅 Afficher le palmarès</button>
       </div>
+      <h3>Fin de la phase 1 → phase 2</h3>
+      <div class="rangee">
+        <button class="btn btn-or" id="aff-final-p1">🏁 Classement final de la phase 1</button>
+      </div>
+      <div class="rangee" style="margin-top:8px">
+        <span class="note">Salle des dalles : équipes restantes</span>
+        <input id="elim-restantes" type="number" min="2" max="40" class="btn btn-petit" style="width:60px">
+        <span class="note">une dalle toutes les</span>
+        <input id="elim-intervalle" type="number" min="0.5" max="10" step="0.5" value="1.5" class="btn btn-petit" style="width:60px"><span class="note">s</span>
+        <button class="btn" id="elim-allumer">💡 Afficher les dalles</button>
+        <button class="btn btn-danger" id="elim-eteindre">⬛ Éteindre une à une</button>
+      </div>
+      <p class="note" id="elim-info"></p>
+      <div class="rangee" style="margin-top:8px">
+        <textarea id="msg-chance" class="btn" rows="2" style="flex:1;text-align:left"></textarea>
+        <button class="btn" id="aff-chance">💬 Afficher « seconde chance »</button>
+      </div>
+      <div class="rangee" style="margin-top:8px">
+        <button class="btn" id="aff-lobby2">📱 Salle d'attente de la phase 2</button>
+        <button class="btn" id="aff-tournoi">🏆 Tableau du tournoi</button>
+      </div>
       <h3>Son de l'arène</h3>
       <div class="rangee">
         <label class="note"><input type="checkbox" id="son-musique"> musique d'ambiance</label>
         <select id="son-source" class="btn btn-petit"><option value="generee">musique générée</option><option value="fichier">fichier son/ambiance.mp3</option></select>
         <label class="note">musique <input type="range" id="son-vm" min="0" max="1" step="0.05"></label>
         <label class="note">effets <input type="range" id="son-ve" min="0" max="1" step="0.05"></label>
+        <label class="note"><input type="checkbox" id="son-boucles"> boucles Soleil / Carrousel</label>
+        <label class="note">boucles <input type="range" id="son-vb" min="0" max="1" step="0.05"></label>
         <button class="btn btn-petit" id="son-silence">🔇 Silence</button>
       </div>
-      <p class="note">Sur l'arène, cliquez une fois sur « Activer le son » (les navigateurs l'exigent).</p>
+      <p class="note">Sur l'arène, cliquez une fois sur « Activer le son » (les navigateurs l'exigent). Boucles : déposez <code>son/soleil.mp3</code> et <code>son/carrousel.mp3</code> sur le site pour utiliser vos propres musiques ; sinon des mélodies originales sont générées.</p>
     </section>
 
     <!-- ============ Colonne 3 : équipes et réglages ============ -->
     <section class="panneau">
       <div class="onglets">
         <button class="btn actif" data-onglet="o-equipes">Équipes</button>
+        <button class="btn" data-onglet="o-tournoi">🏆 Tournoi</button>
         <button class="btn" data-onglet="o-jokers">🃏 Jokers</button>
         <button class="btn" data-onglet="o-pres">🎬 Présentations</button>
         <button class="btn" data-onglet="o-reglages">Réglages</button>
       </div>
 
       <div id="o-equipes">
+        <details class="bloc-ecoles" open>
+          <summary><b>Équipes par école</b></summary>
+          <p class="note">Une ligne par école : <b>Nom de l'école | Préfixe | Nombre d'équipes</b> (ex. « HEEC Marrakech | HEEC | 6 » donne HEEC001 à HEEC006).</p>
+          <textarea id="ecoles" rows="4" class="btn" style="width:100%;text-align:left" placeholder="FEG Marrakech | FEGM | 6"></textarea>
+          <div class="rangee" style="margin:6px 0">
+            <label class="note">Joueurs par équipe <input id="nb-joueurs" type="number" min="1" max="8" style="width:50px" class="btn btn-petit"></label>
+            <button class="btn btn-petit btn-vert" id="creer-ecoles">Créer / ajuster les équipes par école</button>
+          </div>
+        </details>
+        <div class="rangee" style="margin:8px 0">
+          <label class="note">ou nombre d'équipes <input id="nb-equipes" type="number" min="2" max="40" style="width:56px" class="btn btn-petit"></label>
+          <button class="btn btn-petit" id="creer-equipes">Créer / ajuster</button>
+          <button class="btn btn-petit" id="regenerer-codes">Nouveaux codes (toutes)</button>
+        </div>
         <div class="rangee" style="margin-bottom:8px">
-          <label class="note">Nombre d'équipes <input id="nb-equipes" type="number" min="2" max="40" style="width:56px" class="btn btn-petit"></label>
-          <button class="btn btn-petit btn-vert" id="creer-equipes">Créer / ajuster</button>
-          <button class="btn btn-petit" id="regenerer-codes">Nouveaux codes</button>
-          <button class="btn btn-petit" id="imprimer-cartes">Imprimer les cartes</button>
+          <span class="note">Sélection :</span>
+          <button class="btn btn-petit" id="sel-toutes">toutes</button>
+          <button class="btn btn-petit" id="sel-aucune">aucune</button>
+          <button class="btn btn-petit" id="sel-eliminees">éliminées</button>
+          <button class="btn btn-petit btn-danger" id="deconnecter-sel">🔌 Déconnecter + nouveau code</button>
+          <button class="btn btn-petit" id="imprimer-cartes">🖨️ Imprimer les cartes (QR)</button>
+          <button class="btn btn-petit" id="imprimer-etiquettes">🏷️ Étiquettes des boîtes</button>
         </div>
         <div id="tableau-equipes"></div>
+      </div>
+
+      <div id="o-tournoi" class="cache">
+        <div class="pile">
+          <p class="note">Le tournoi part des équipes restantes après la salle des dalles. Chaque tour élimine la moitié des équipes ; les 2 dernières, plus l'équipe repêchée au Pont de verre, forment la finale à 3.</p>
+          <div class="rangee">
+            <button class="btn btn-petit" id="tr-depuis-classement">Reprendre les N premières du classement</button>
+            <button class="btn btn-petit btn-danger" id="tr-raz">Effacer le tournoi</button>
+            <button class="btn btn-petit" id="tr-afficher">📺 Afficher sur l'arène</button>
+          </div>
+          <div id="tr-contenu"></div>
+        </div>
       </div>
 
       <div id="o-jokers" class="cache">
@@ -192,6 +250,7 @@
   <script src="js/jeux.js"></script>
   <script src="js/jokers.js"></script>
   <script src="js/presentation.js"></script>
+  <script src="js/tournoi.js"></script>
   <script src="js/console.js"></script>
 </body>
 </html>

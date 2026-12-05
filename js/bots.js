@@ -9,7 +9,7 @@
   var db = OLY.db, E = OLY.echap, TS = db.TS;
   var $ = function (id) { return document.getElementById(id); };
   var CLE = "oly_bots_reglages";
-  var etat = { equipes: {}, partie: {}, jeux: {}, config: null, questions: {}, codes: {}, repondu: {}, jokers: {}, resultats: {} };
+  var etat = { equipes: {}, partie: {}, jeux: {}, config: null, questions: {}, mots: {}, codes: {}, repondu: {}, jokers: {}, resultats: {} };
   var R = Object.assign({ acc: 65, min: 2, max: 12, sans: 5, varie: true, jokers: true, sorties: false, actives: null, marche: false }, lire(CLE) || {});
   var plan = {}, journal = {}, stopRepondu = null, lidEcoute = null, dernierVu = 0;
 
@@ -19,7 +19,7 @@
   function pioche(l) { return l[Math.floor(Math.random() * l.length)]; }
   function eqs() { return OLY.listeEquipes(etat.equipes); }
   function actif(eid) { return R.marche && R.actives && R.actives[eid]; }
-  function nomEq(eid) { var e = etat.equipes[eid] || {}; return OLY.num3(e.num || 0) + " " + (e.nom || ""); }
+  function nomEq(eid) { var e = etat.equipes[eid] || {}; return OLY.numEq(e) + " " + (e.nom || ""); }
   function noter(eid, txt) { journal[eid] = txt; }
 
   /* Niveau de chaque équipe : identique, ou réparti de −20 à +20 points */
@@ -128,6 +128,43 @@
           });
         }
       }
+      /* 4 bis. Pont de verre : chaque équipe répond à son rythme */
+      if (p.phase === "pont" && p.jeu === "pont" && S && S.equipes && S.equipes[eid] && !S.equipes[eid].statut) {
+        var Qp = (S.q || {})[eid], qp = Qp && etat.questions[Qp.qid];
+        if (Qp && qp && typeof Qp.debut === "number") planifier(eid, "pq:" + Qp.lid, Math.max(0, Qp.debut + delaiReponse(Qp.dureeMs) - now), function () {
+          if (Math.random() * 100 < (Number(R.sans) || 0)) { noter(eid, "Pas de réponse (pont)"); return; }
+          var ch = choisirReponse(qp, eid);
+          db.set("pontRep/" + eid + "/" + Qp.lid, { choix: ch, at: TS }).then(function () { noter(eid, "Pont : réponse " + ch); }).catch(function () {});
+        });
+      }
+      /* 4 bis a. L'Escalier : sécuriser parfois sa marche */
+      if (p.phase === "question" && p.jeu === "escalier" && S && S.equipes && S.equipes[eid] && S.equipes[eid].statut === "en_jeu" && S.equipes[eid].secu == null && (S.equipes[eid].marche || 0) >= 3) {
+        planifier(eid, "secu:" + p.lid, hasard(1000, 4000), function () {
+          if (Math.random() < 0.35) db.set("escalierSecu/" + eid, { lid: p.lid, at: TS }).then(function () { noter(eid, "Escalier : sécurise sa marche"); }).catch(function () {});
+        });
+      }
+      /* 4 bis b. Carrousel « à son rythme » */
+      if (p.phase === "carrousel_rythme" && p.jeu === "carrousel" && S && S.equipes && S.equipes[eid]) {
+        var Qc = (S.q || {})[eid], qc = Qc && etat.questions[Qc.qid];
+        if (Qc && qc && Qc.question && typeof Qc.debut === "number") planifier(eid, "cq:" + Qc.lid, Math.max(0, Qc.debut + delaiReponse(Qc.dureeMs) - now), function () {
+          if (Math.random() * 100 < (Number(R.sans) || 0)) { noter(eid, "Pas de réponse (carrousel)"); return; }
+          var ch = choisirReponse(qc, eid);
+          db.set("carrRep/" + eid + "/" + Qc.lid, { choix: ch, at: TS }).then(function () { noter(eid, "Carrousel : réponse " + ch); }).catch(function () {});
+        });
+      }
+      /* 4 ter. Les Indices : valider après un nombre d'indices au hasard */
+      if (p.phase === "indices" && p.jeu === "indices" && S && S.equipes && S.equipes[eid] && !S.equipes[eid].exempt) {
+        var Ci = S.courant || {}, m0 = (Ci.reveles || {})[0], mi = etat.mots[(S.file || [])[Ci.k]];
+        if (Ci.lid && typeof m0 === "number" && mi) {
+          var di = (Number(OLY.cfgJeu("indices", S).dureeIndice) || 60) * 1000, niv = Math.min(Ci.nbIndices || 1, 1 + Math.floor(Math.random() * Math.random() * (Ci.nbIndices || 1)));
+          planifier(eid, "ind:" + Ci.lid, Math.max(0, m0 + (niv - 1) * di + hasard(2000, Math.min(di - 500, 9000)) - now), function () {
+            if (Math.random() * 100 < (Number(R.sans) || 0)) { noter(eid, "Indices : pas de réponse"); return; }
+            var ok = Math.random() * 100 < (Number(R.acc) || 70);
+            var txt = ok ? (Math.random() < 0.3 ? mi.mot.toLowerCase() + "s" : mi.mot) : ["je ne sais pas", "fournisseur", "stock", "logistique"][Math.floor(Math.random() * 4)];
+            db.set("indicesRep/" + Ci.lid + "/" + eid, { texte: txt, at: TS }).then(function () { noter(eid, "Indices : « " + txt + " »"); }).catch(function () {});
+          });
+        }
+      }
       /* 5. Joker Vol : choisir la cible */
       if (p.phase === "action" && p.action && p.action.type === "joker" && p.action.joker && p.action.joker.eid === eid) {
         var def = OLY.JOKERS[p.action.joker.type] || {};
@@ -213,7 +250,7 @@
     $("bt-liste").innerHTML = l.map(function (e) {
       var on = R.actives && R.actives[e.id];
       return '<tr class="' + (on ? "" : "bt-off") + '"><td><input type="checkbox" data-bot="' + e.id + '"' + (on ? " checked" : "") + (R.marche ? " disabled" : "") + '></td>' +
-        '<td><b>' + OLY.num3(e.num) + '</b> ' + E(e.nom || "") + (on ? "" : ' <span class="note">(téléphone réel)</span>') + '</td>' +
+        '<td><b>' + OLY.numEq(e) + '</b> ' + E(e.nom || "") + (on ? "" : ' <span class="note">(téléphone réel)</span>') + '</td>' +
         '<td>' + (on ? niveau(e.id) + " %" : "—") + '</td><td>' + (tot[e.id] || 0) + '</td><td>' + E(on ? (journal[e.id] || (R.marche ? "En attente…" : "—")) : "") + '</td></tr>';
     }).join("");
     Array.prototype.forEach.call(document.querySelectorAll("[data-bot]"), function (c) {
@@ -257,6 +294,7 @@
     });
     db.on("prive/equipes", function (v) { etat.codes = v || {}; });
     db.on("prive/questions", function (v) { etat.questions = v || {}; });
+    db.on("prive/mots", function (v) { etat.mots = v || {}; });
     db.on("jeux", function (v) { etat.jeux = v || {}; });
     db.on("jokers", function (v) { etat.jokers = v || {}; });
     db.on("resultats", function (v) { etat.resultats = v || {}; });

@@ -6,7 +6,7 @@
   var db = OLY.db, E = OLY.echap, TS = db.TS;
   var $ = function (id) { return document.getElementById(id); };
 
-  var etat = { config: null, equipes: {}, codes: {}, partie: null, questions: {}, jouees: {}, resultats: {}, reponses: {}, jeux: {}, priveJeux: {}, jokers: {}, jokersUse: {}, effets: {} };
+  var etat = { config: null, equipes: {}, codes: {}, partie: null, questions: {}, jouees: {}, resultats: {}, reponses: {}, jeux: {}, priveJeux: {}, jokers: {}, jokersUse: {}, effets: {}, mots: {}, indicesRep: {}, carrRep: {}, escalierSecu: {} };
   var stopActionsC = null, cleActionsC = null;
   var selection = null, clotureEnvoyee = null, stopReponses = null, lidEcoute = null, cleTableau = "";
 
@@ -56,6 +56,21 @@
     };
     lecteur.readAsText(f, "UTF-8");
   };
+  $("fichier-mots").onchange = function (ev) {
+    var f = ev.target.files[0];
+    if (!f) return;
+    var lecteur = new FileReader();
+    lecteur.onload = function () {
+      var r = OLY.motsDepuisCSV(String(lecteur.result)), n = Object.keys(r.mots).length, msg = $("import-mots-msg");
+      if (!n) { msg.innerHTML = '<span class="erreurs">' + E(r.erreurs.join("\n")) + '</span>'; return; }
+      if (Object.keys(etat.mots || {}).length && !confirm("Remplacer les " + Object.keys(etat.mots).length + " mots actuels par les " + n + " mots du fichier ?")) return;
+      db.set("prive/mots", r.mots).then(function () {
+        msg.innerHTML = '<span class="ok">' + n + ' mots importés.</span>' + (r.erreurs.length ? '<div class="erreurs">' + E(r.erreurs.join("\n")) + '</div>' : "");
+      });
+      ev.target.value = "";
+    };
+    lecteur.readAsText(f, "UTF-8");
+  };
   $("filtre-module").onchange = rendreQuestions;
   $("masquer-jouees").onchange = rendreQuestions;
 
@@ -82,7 +97,7 @@
       var r = rep[e.id], s = res[e.id];
       var t = r ? OLY.formatTemps(r.at - p.debut) : "";
       var verdict = s ? (s.correct ? '<span class="ok">juste +' + s.points + '</span>' : '<span class="ko">faux</span>') : "";
-      return '<tr><td>' + OLY.num3(e.num) + '</td><td>' + E(e.nom || "") + '</td><td>' + (r ? E(r.choix) : '<span class="note">—</span>') +
+      return '<tr><td>' + OLY.numEq(e) + '</td><td>' + E(e.nom || "") + '</td><td>' + (r ? E(r.choix) : '<span class="note">—</span>') +
         '</td><td>' + t + '</td><td>' + verdict + '</td></tr>';
     }).join("");
     return '<h3>Réponses reçues : ' + n + ' / ' + eqs.length + '</h3><table class="t"><tr><th>N°</th><th>Équipe</th><th>Choix</th><th>Temps</th><th></th></tr>' + lignes + '</table>';
@@ -219,22 +234,45 @@
 
   /* Créer ou ajuster le nombre d'équipes : les équipes existantes gardent leur nom,
      leur code et leur téléphone ; on ajoute ou on retire seulement la différence. */
-  $("creer-equipes").onclick = function () {
-    var n = Math.max(2, Math.min(40, Number($("nb-equipes").value) || R().nbEquipes)), existantes = etat.equipes || {};
-    var ids = Object.keys(existantes), maj = {}, pris = {};
+  function appliquerEquipes(liste) {
+    /* liste = [{ nom, sigle, ecole }] dans l'ordre des numéros */
+    var n = liste.length, existantes = etat.equipes || {}, maj = {}, pris = {};
     Object.keys(etat.codes || {}).forEach(function (id) { pris[(etat.codes[id] || {}).code] = true; });
-    var retirees = ids.filter(function (id) { return (existantes[id].num || 0) > n; });
-    if (retirees.length && !confirm("Retirer " + retirees.length + " équipe(s) (n° " + retirees.map(function (id) { return OLY.num3(existantes[id].num); }).join(", ") + ") ? Leurs points seront supprimés.")) return;
-    for (var i = 1; i <= n; i++) {
-      var id = OLY.idEquipe(i);
-      if (existantes[id]) continue;
-      maj["equipes/" + id] = { num: i, nom: "Équipe " + i, ajust: 0 };
-      maj["prive/equipes/" + id] = { code: codeAleatoire(pris) };
-    }
+    var retirees = Object.keys(existantes).filter(function (id) { return (existantes[id].num || 0) > n; });
+    if (retirees.length && !confirm("Retirer " + retirees.length + " équipe(s) (" + retirees.map(function (id) { return OLY.numEq(existantes[id]); }).join(", ") + ") ? Leurs points seront supprimés.")) return;
+    liste.forEach(function (x, k) {
+      var i = k + 1, id = OLY.idEquipe(i), ex = existantes[id];
+      if (ex) {
+        maj["equipes/" + id + "/sigle"] = x.sigle || null; maj["equipes/" + id + "/ecole"] = x.ecole || null;
+        if (x.forcerNom || !ex.nom) maj["equipes/" + id + "/nom"] = x.nom;
+      } else {
+        maj["equipes/" + id] = { num: i, nom: x.nom, sigle: x.sigle || null, ecole: x.ecole || null, ajust: 0 };
+        maj["prive/equipes/" + id] = { code: codeAleatoire(pris) };
+      }
+    });
     retirees.forEach(function (id) { maj["equipes/" + id] = null; maj["prive/equipes/" + id] = null; maj["liaisons/" + id] = null; });
     maj["config/nbEquipes"] = n;
     db.update("", maj);
+  }
+  $("creer-equipes").onclick = function () {
+    var n = Math.max(2, Math.min(40, Number($("nb-equipes").value) || R().nbEquipes)), l = [];
+    for (var i = 1; i <= n; i++) l.push({ nom: "Équipe " + i, sigle: null, ecole: null });
+    appliquerEquipes(l);
   };
+  function lireEcoles(txt) {
+    return String(txt || "").split(/\n/).map(function (l) { return l.split("|").map(function (x) { return x.trim(); }); })
+      .filter(function (c) { return c[0]; })
+      .map(function (c) { return { nom: c[0], prefixe: (c[1] || c[0].replace(/[^A-Za-z]/g, "").slice(0, 4)).toUpperCase().replace(/\s+/g, ""), n: Math.max(0, Math.min(20, Number(c[2]) || 0)) }; });
+  }
+  $("creer-ecoles").onclick = function () {
+    var ec = lireEcoles($("ecoles").value), l = [];
+    if (!ec.length) { alert("Saisissez au moins une école (une ligne : Nom | Préfixe | Nombre d'équipes)."); return; }
+    ec.forEach(function (e) { for (var k = 1; k <= e.n; k++) l.push({ nom: e.nom, sigle: e.prefixe + OLY.num3(k), ecole: e.nom, forcerNom: true }); });
+    if (l.length < 2) { alert("Il faut au moins 2 équipes."); return; }
+    db.update("config", { ecoles: $("ecoles").value, joueurs: Math.max(1, Number($("nb-joueurs").value) || 3) });
+    appliquerEquipes(l);
+  };
+  $("nb-joueurs").onchange = function () { db.set("config/joueurs", Math.max(1, Number(this.value) || 3)); };
   $("regenerer-codes").onclick = function () {
     if (!confirm("Générer de nouveaux codes pour toutes les équipes ? Tous les téléphones devront se reconnecter avec leur nouvelle carte.")) return;
     var maj = { liaisons: null }, pris = {};
@@ -242,26 +280,67 @@
     db.update("", maj);
   };
 
+  /* Sélection d'équipes (déconnexion, impression) */
+  var selEq = {};
+  function idsSelection() { return OLY.listeEquipes(etat.equipes).filter(function (e) { return selEq[e.id]; }).map(function (e) { return e.id; }); }
+  function deconnecterEquipes(ids) {
+    var maj = {}, pris = {};
+    Object.keys(etat.codes || {}).forEach(function (id) { pris[(etat.codes[id] || {}).code] = true; });
+    ids.forEach(function (id) { maj["prive/equipes/" + id + "/code"] = codeAleatoire(pris); maj["liaisons/" + id] = null; maj["equipes/" + id + "/vu"] = null; });
+    return db.update("", maj);
+  }
+  OLY.deconnecterEquipes = deconnecterEquipes;
+  $("sel-toutes").onclick = function () { OLY.listeEquipes(etat.equipes).forEach(function (e) { selEq[e.id] = true; }); cleTableau = ""; rendreEquipes(); };
+  $("sel-aucune").onclick = function () { selEq = {}; cleTableau = ""; rendreEquipes(); };
+  $("sel-eliminees").onclick = function () {
+    var el = (etat.config || {}).elim || {};
+    selEq = {}; Object.keys(el).forEach(function (id) { if (el[id]) selEq[id] = true; });
+    cleTableau = ""; rendreEquipes();
+  };
+  $("deconnecter-sel").onclick = function () {
+    var ids = idsSelection();
+    if (!ids.length) { alert("Sélectionnez d'abord les équipes (cases à gauche du tableau)."); return; }
+    if (!confirm("Déconnecter " + ids.length + " équipe(s) et changer leur code ?\n" + ids.map(function (id) { return OLY.numEq(etat.equipes[id]); }).join(", ") +
+      "\n\nLeur téléphone est déconnecté et l'ancien code ne fonctionne plus. Pour les faire revenir plus tard, imprimez leurs nouvelles cartes.")) return;
+    deconnecterEquipes(ids);
+  };
+
   function rendreEquipes() {
-    var eqs = OLY.listeEquipes(etat.equipes);
+    var eqs = OLY.listeEquipes(etat.equipes), cfg = etat.config || {}, el = cfg.elim || {};
     if (document.activeElement !== $("nb-equipes") && eqs.length) $("nb-equipes").value = eqs.length;
-    var cle = JSON.stringify(eqs.map(function (e) { return [e.id, e.num, e.nom, (etat.codes[e.id] || {}).code]; }));
+    if (document.activeElement !== $("ecoles")) {
+      var txtE = cfg.ecoles != null ? cfg.ecoles : "FEG Marrakech | FEGM | 6\nFEG El Kelâa | FEGK | 6\nENCG Marrakech | ENCG | 6\nHEEC Marrakech | HEEC | 6";
+      if ($("ecoles").value !== txtE) $("ecoles").value = txtE;
+    }
+    if (document.activeElement !== $("nb-joueurs")) $("nb-joueurs").value = Number(cfg.joueurs) || 3;
+    var cle = JSON.stringify([eqs.map(function (e) { return [e.id, e.num, e.nom, e.sigle, e.ecole, (etat.codes[e.id] || {}).code]; }), selEq, el]);
     if (cle !== cleTableau) {
       cleTableau = cle;
-      if (!eqs.length) { $("tableau-equipes").innerHTML = '<p class="note">Aucune équipe. Réglez le nombre d\'équipes puis cliquez sur « Créer ».</p>'; return; }
-      $("tableau-equipes").innerHTML = '<table class="t"><tr><th></th><th>N°</th><th>Nom</th><th>Code</th><th>Ajust.</th><th>Total</th></tr>' +
+      if (!eqs.length) { $("tableau-equipes").innerHTML = '<p class="note">Aucune équipe. Créez-les par école ou avec le nombre d\'équipes.</p>'; return; }
+      $("tableau-equipes").innerHTML = '<table class="t"><tr><th></th><th></th><th>Équipe</th><th>Nom</th><th>Code</th><th>Ajust.</th><th>Total</th><th></th></tr>' +
         eqs.map(function (e) {
-          return '<tr><td><span class="pastille" id="p-' + e.id + '"></span></td><td>' + OLY.num3(e.num) + '</td>' +
+          return '<tr class="' + (el[e.id] ? "ligne-elim" : "") + '"><td><input type="checkbox" data-sel="' + e.id + '"' + (selEq[e.id] ? " checked" : "") + '></td>' +
+            '<td><span class="pastille" id="p-' + e.id + '"></span></td><td><b>' + E(OLY.numEq(e)) + '</b>' + (el[e.id] ? ' <span class="note ko">éliminée</span>' : "") + '</td>' +
             '<td><input data-nom="' + e.id + '" value="' + E(e.nom || "") + '"></td>' +
             '<td><b>' + E((etat.codes[e.id] || {}).code || "—") + '</b></td>' +
             '<td style="width:58px"><input type="number" data-ajust="' + e.id + '" value="' + (Number(e.ajust) || 0) + '"></td>' +
-            '<td><b id="t-' + e.id + '"></b></td></tr>';
-        }).join("") + '</table><p class="note">Pastille verte = téléphone connecté. « Ajust. » = points ajoutés ou retirés à la main.</p>';
+            '<td><b id="t-' + e.id + '"></b></td>' +
+            '<td><button class="btn btn-petit" title="Déconnecter et changer le code" data-kick="' + e.id + '">🔌</button></td></tr>';
+        }).join("") + '</table><p class="note">Pastille verte = téléphone connecté. « Ajust. » = points ajoutés ou retirés à la main. 🔌 = déconnecter le téléphone et changer le code.</p>';
       Array.prototype.forEach.call(document.querySelectorAll("[data-nom]"), function (inp) {
         inp.onchange = function () { db.set("equipes/" + inp.getAttribute("data-nom") + "/nom", inp.value.trim() || null); };
       });
       Array.prototype.forEach.call(document.querySelectorAll("[data-ajust]"), function (inp) {
         inp.onchange = function () { db.set("equipes/" + inp.getAttribute("data-ajust") + "/ajust", Number(inp.value) || 0); };
+      });
+      Array.prototype.forEach.call(document.querySelectorAll("[data-sel]"), function (c) {
+        c.onchange = function () { selEq[c.getAttribute("data-sel")] = c.checked; };
+      });
+      Array.prototype.forEach.call(document.querySelectorAll("[data-kick]"), function (b) {
+        b.onclick = function () {
+          var id = b.getAttribute("data-kick");
+          if (confirm("Déconnecter " + OLY.numEq(etat.equipes[id]) + " et changer son code ?")) deconnecterEquipes([id]);
+        };
       });
     }
     majDynamique();
@@ -278,20 +357,48 @@
   }
   setInterval(majDynamique, 2000);
 
-  $("imprimer-cartes").onclick = function () {
-    var url = location.href.split("#")[0].split("?")[0].replace(/console\.html$/i, "equipe.html");
-    var cartes = OLY.listeEquipes(etat.equipes).map(function (e) {
-      return '<div class="carte"><div class="n">' + OLY.num3(e.num) + '</div><div class="nom">' + E(e.nom || "") + '</div>' +
-        '<div class="code">Code : <b>' + E((etat.codes[e.id] || {}).code || "") + '</b></div><div class="url">' + E(url) + '</div></div>';
-    }).join("");
-    var w = window.open("", "cartes");
-    w.document.write('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Cartes des équipes</title><style>' +
-      'body{font-family:Cambria,Georgia,serif;margin:20px}.g{display:grid;grid-template-columns:1fr 1fr;gap:14px}' +
-      '.carte{border:2px solid #111;border-radius:12px;padding:18px;text-align:center;page-break-inside:avoid}' +
-      '.n{font-size:54px;font-weight:bold;letter-spacing:.06em;color:#c2185b}.nom{font-size:18px;margin:4px 0 10px}' +
-      '.code{font-size:22px}.url{font-size:11px;color:#555;margin-top:8px;word-break:break-all}</style></head><body>' +
-      '<h2>' + E(R().titre) + ' — cartes des équipes</h2><div class="g">' + cartes + '</div><script>window.print()<\/script></body></html>');
+  /* Cartes d'équipe (avec QR code de connexion) et étiquettes des boîtes à téléphones — 4 par page A4 */
+  function fenetreImpression(titre, corps, css, avecQR) {
+    var w = window.open("", "impression" + Date.now());
+    w.document.write('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>' + E(titre) + '</title>' +
+      (avecQR ? '<script src="' + E(absolu("js/lib/qrcode.js")) + '"><\/script>' : "") +
+      '<style>@page{size:A4;margin:10mm}body{font-family:Cambria,Georgia,serif;margin:0;color:#111}' +
+      '.g{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:136mm;gap:5mm}' + css + '</style></head><body>' + corps +
+      '<script>function go(){' + (avecQR ? 'document.querySelectorAll("[data-qr]").forEach(function(el){var q=qrcode(0,"M");q.addData(el.getAttribute("data-qr"));q.make();el.innerHTML=q.createSvgTag({cellSize:4,margin:2});});' : "") +
+      'setTimeout(function(){window.print();},700);}if(document.readyState==="complete")go();else window.addEventListener("load",go);<\/script></body></html>');
     w.document.close();
+  }
+  function equipesAImprimer() { var ids = idsSelection(); return OLY.listeEquipes(etat.equipes).filter(function (e) { return !ids.length || selEq[e.id]; }); }
+  function absolu(chemin) { try { return new URL(chemin, location.href).href; } catch (e) { return chemin; } }
+  $("imprimer-cartes").onclick = function () {
+    var url = location.href.split("#")[0].split("?")[0].replace(/console\.html$/i, "equipe.html"), titre = R().titre;
+    var cartes = equipesAImprimer().map(function (e) {
+      var code = (etat.codes[e.id] || {}).code || "", logo = OLY.logoEquipe(e);
+      return '<div class="carte">' + (logo ? '<img class="logo" src="' + E(absolu(logo)) + '">' : '<div class="logo"></div>') +
+        '<div class="t">' + E(titre) + '</div><div class="n">' + E(OLY.numEq(e)) + '</div><div class="nom">' + E(e.nom || "") + '</div>' +
+        '<div class="qr" data-qr="' + E(url + "?e=" + encodeURIComponent(e.id) + "&c=" + encodeURIComponent(code)) + '"></div>' +
+        '<div class="scan">Scannez avec <b>un seul</b> téléphone de l\'équipe</div>' +
+        '<div class="code">ou code : <b>' + E(code) + '</b></div><div class="url">' + E(url) + '</div>' +
+        '<div class="secret">Carte confidentielle — ne la montrez pas aux autres équipes</div></div>';
+    }).join("");
+    fenetreImpression("Cartes des équipes", '<div class="g">' + cartes + '</div>',
+      '.carte{border:2px solid #155EA6;border-radius:14px;padding:8mm 6mm;text-align:center;display:flex;flex-direction:column;align-items:center;gap:2mm;page-break-inside:avoid;box-sizing:border-box}' +
+      '.logo{height:16mm;max-width:60mm;object-fit:contain}.t{font-size:11pt;color:#155EA6;letter-spacing:.05em;text-transform:uppercase}' +
+      '.n{font-size:34pt;font-weight:bold;letter-spacing:.06em;color:#155EA6}.nom{font-size:13pt;margin-top:-1mm}' +
+      '.qr{margin:2mm 0;padding:2mm;background:#fff}.scan{font-size:11pt}.code{font-size:16pt}.code b{letter-spacing:.15em;font-size:20pt}' +
+      '.url{font-size:7.5pt;color:#555;word-break:break-all}.secret{font-size:8pt;color:#b00020;margin-top:auto;border-top:1px dashed #bbb;padding-top:2mm;width:100%}', true);
+  };
+  $("imprimer-etiquettes").onclick = function () {
+    var etiq = equipesAImprimer().map(function (e) {
+      var logo = OLY.logoEquipe(e);
+      return '<div class="etq">' + (logo ? '<img class="logo" src="' + E(absolu(logo)) + '">' : "") +
+        '<div class="n">' + E(OLY.numEq(e)) + '</div><div class="nom">' + E(e.nom || "") + '</div>' +
+        '<div class="msg">📵 Téléphones de l\'équipe<br>à récupérer à la fin de la matinée</div></div>';
+    }).join("");
+    fenetreImpression("Étiquettes des boîtes", '<div class="g">' + etiq + '</div>',
+      '.etq{border:3px dashed #155EA6;border-radius:14px;padding:8mm;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4mm;page-break-inside:avoid;box-sizing:border-box}' +
+      '.logo{height:24mm;max-width:70mm;object-fit:contain}.n{font-size:54pt;font-weight:bold;letter-spacing:.05em;color:#155EA6}' +
+      '.nom{font-size:16pt}.msg{font-size:14pt;color:#333;border-top:2px solid #F7B512;padding-top:4mm}', false);
   };
 
   /* ============================================================ Réglages */
@@ -401,13 +508,13 @@
   })();
 
   /* ---------- réglages ---------- */
-  function modules() {
+  function modules(id) {
     var m = [];
-    OLY.listeQuestions(etat.questions).forEach(function (q) { if (q.module && m.indexOf(q.module) < 0) m.push(q.module); });
+    OLY.listeQuestions(id && JEUX[id] && JEUX[id].banque === "mots" ? etat.mots : etat.questions).forEach(function (q) { if (q.module && m.indexOf(q.module) < 0) m.push(q.module); });
     return m;
   }
   function rendreChamps(id, verrou) {
-    var J = JEUX[id], c = cfgJ(id), pv = priveJ(id), mods = modules();
+    var J = JEUX[id], c = cfgJ(id), pv = priveJ(id), mods = modules(id);
     var cle = id + "|" + verrou + "|" + mods.join(",") + "|" + JSON.stringify(SJ(id) && SJ(id).config) + JSON.stringify(pv);
     if (cle === cleChamps) return;
     cleChamps = cle;
@@ -446,14 +553,22 @@
     return { cfg: cfg, prive: pv };
   }
   function questionsPour(id, c) {
-    var l = OLY.listeQuestions(etat.questions).filter(function (q) {
+    var l = OLY.listeQuestions(JEUX[id] && JEUX[id].banque === "mots" ? etat.mots : etat.questions).filter(function (q) {
       return (!c.module || q.module === c.module) && (!c.exclureJouees || !etat.jouees[q.id]) && (id !== "pont" || c.types !== "vf" || q.type === "vf");
     });
     if (c.ordre === "hasard") for (var i = l.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = l[i]; l[i] = l[j]; l[j] = t; }
+    if (c.croissante) l = l.map(function (q, i) { return { q: q, i: i }; }).sort(function (a, b) { return ((Number(a.q.niveau) || 1) - (Number(b.q.niveau) || 1)) || (a.i - b.i); }).map(function (x) { return x.q; });
     return l;
   }
   function infoJeu(id) {
     var J = JEUX[id], c = lireChamps(id).cfg, dispo = questionsPour(id, c).length;
+    if (id === "indices") {
+      var nIq = Number(c.nbParticipants) || 2, mIq = Math.round(Math.min(c.nbMots, dispo) * (c.dureeIndice * Math.min(c.nbIndices, 5) * 0.6 + c.pause + 3) / 60);
+      $("jeu-info").innerHTML = "Mots disponibles : <b>" + dispo + "</b>" + (dispo ? "" : ' · <span class="ko">importez la banque de mots (colonne de gauche)</span>') +
+        " · " + Math.floor(nIq / 2) + " duel(s) joués en même temps · durée estimée <b>≈ " + mIq + " min</b> (plafond " + c.tempsMaxMin + " min)" +
+        (dispo < c.nbMots ? ' · <span class="ko">pas assez de mots</span>' : "");
+      return;
+    }
     if (id === "sablier" || id === "face") {
       var nEq = Number(c.nbParticipants) || 2, m;
       if (id === "sablier") m = Math.round(nEq * c.membres * (c.dureeMembre + 15) / 60);
@@ -478,13 +593,8 @@
   /* ---------- participants (phase 2) ---------- */
   function participantsDefaut(id, n) {
     var cl = OLY.classement(etat.equipes, etat.resultats, etat.jeux).map(function (e) { return e.id; });
-    if (id === "pont") {
-      var C = SJ("corde");
-      if (C && C.etat === "termine") {
-        var q = cl.filter(function (e) { return C.equipes[e] && C.equipes[e].statut === "qualifie"; });
-        if (q.length >= 2) return { ordre: cl, choisis: q };
-      }
-    }
+    var pt = participantsTournoi(id);
+    if (pt) return { ordre: cl, choisis: cl.filter(function (e) { return pt.indexOf(e) >= 0; }) };
     var choisis = cl.slice(0, n), sv = (etat.config || {}).sauvees || {};
     if (JEUX[id].phase === 2) Object.keys(sv).forEach(function (e) { if (sv[e] && choisis.indexOf(e) < 0 && cl.indexOf(e) >= 0) choisis.push(e); });
     return { ordre: cl, choisis: choisis };
@@ -494,7 +604,7 @@
     if (!J.avecParticipants) { zone.innerHTML = ""; return; }
     var S = SJ(id);
     if (verrou && S) {
-      zone.innerHTML = '<p class="note">Équipes en jeu : ' + Object.keys(S.equipes || {}).map(function (e) { return OLY.num3((etat.equipes[e] || {}).num || 0); }).join(", ") + '</p>';
+      zone.innerHTML = '<p class="note">Équipes en jeu : ' + Object.keys(S.equipes || {}).map(function (e) { return OLY.numEq((etat.equipes[e] || {})); }).join(", ") + '</p>';
       cleParticipants = ""; return;
     }
     var nEl = $("jeu-reglages").querySelector('[data-champ="nbParticipants"]'), n = Number(nEl && nEl.value);
@@ -506,7 +616,7 @@
       d.ordre.map(function (eid, i) {
         var e = etat.equipes[eid] || {};
         return '<label class="note" style="min-width:150px"><input type="checkbox" data-part="' + eid + '"' + (d.choisis.indexOf(eid) >= 0 ? " checked" : "") + '> ' +
-          (i + 1) + '. ' + OLY.num3(e.num || 0) + ' ' + E(e.nom || "") + '</label>';
+          (i + 1) + '. ' + OLY.numEq(e) + ' ' + E(e.nom || "") + '</label>';
       }).join("") + '</div>';
   }
   function participantsChoisis() {
@@ -525,7 +635,7 @@
     if (!Object.keys(etat.equipes).length) { alert("Créez d'abord les équipes."); return; }
     if (S && S.etat === "termine" && !confirm("Préparer une nouvelle manche efface les résultats actuels de « " + J.nom + " ». Continuer ?")) return;
     var lu = lireChamps(id), c = lu.cfg, l = questionsPour(id, c);
-    if (!l.length) { alert("Aucune question disponible avec ces critères."); return; }
+    if (!l.length) { alert(J.banque === "mots" ? "Aucun mot disponible : importez la banque de mots (colonne de gauche, « Banque de mots — jeu des Indices »)." : "Aucune question disponible avec ces critères."); return; }
     var n = J.phase === 1 ? c.nbQuestions : Math.min(l.length, J.perso ? 400 : 100);
     if (J.phase === 1 && l.length < n) {
       if (!confirm("Seulement " + l.length + " questions disponibles. Jouer avec " + l.length + " questions ?")) return;
@@ -534,9 +644,14 @@
     c.nbQuestions = n;
     var eids = J.avecParticipants ? participantsChoisis() : OLY.listeEquipes(etat.equipes).map(function (e) { return e.id; });
     if (eids.length < 2) { alert("Il faut au moins 2 équipes en jeu."); return; }
+    if (J.duels) eids = ordreDuels(eids);
     var maj = {};
     maj["jeux/" + id] = Object.assign({ config: c, etat: "prepare", file: l.slice(0, n).map(function (q) { return q.id; }), index: 0, auto: true }, J.init(eids, c));
     if (J.PRIVE) maj["prive/jeux/" + id] = lu.prive;
+    else maj["prive/jeux/" + id] = null;
+    if (id === "indices") maj.indicesRep = null;
+    if (id === "carrousel") maj.carrRep = null;
+    if (id === "escalier") maj.escalierSecu = null;
     maj.partie = { phase: "depart", jeu: id };
     db.update("", maj);
   }
@@ -557,7 +672,7 @@
     var J = JEUX[id], S = SJ(id), c = cfgJ(id), file = S.file || [], maj = extra || {};
     var q = etat.questions[file[i]];
     if (!q) { if (i + 1 < file.length) return lancerJeu(id, i + 1, maj); maj["jeux/" + id + "/index"] = file.length; return db.update("", maj); }
-    maj.partie = { phase: "question", jeu: id, lid: OLY.idUnique(), qid: q.id, numero: i + 1, total: J.phase === 1 ? file.length : null,
+    maj.partie = { phase: "question", jeu: id, lid: OLY.idUnique(), qid: q.id, numero: i + 1, total: J.phase === 1 && !J.reserve ? file.length : null,
       debut: TS, dureeMs: Math.round((c.dureeFichier ? q.duree : c.dureeQ) * 1000),
       question: { module: q.module || "", niveau: q.niveau || 1, type: q.type, texte: q.texte, options: q.options } };
     maj["jeux/" + id + "/index"] = i + 1;
@@ -590,7 +705,7 @@
     var p = etat.partie, id = p.jeu, J = JEUX[id], a = p.action;
     envoyes["act:" + a.cle] = 1;
     db.get("actions/" + a.cle).then(function (acts) {
-      var rel = J.appliquerAction(SJ(id), a.type, acts || {}), maj = {};
+      var rel = J.appliquerAction(SJ(id), a.type, acts || {}, priveJ(id)), maj = {};
       Object.keys(rel).forEach(function (k) { maj["jeux/" + id + "/" + k] = rel[k]; });
       lancerJeu(id, a.index, maj);
     });
@@ -619,7 +734,7 @@
   }
   function tempsEcoule(id) {
     var S = SJ(id), c = cfgJ(id);
-    return JEUX[id].phase === 1 && S && S.debut && c.tempsMaxMin && db.now() > S.debut + c.tempsMaxMin * 60000;
+    return (JEUX[id].phase === 1 || JEUX[id].limiteTemps) && S && S.debut && c.tempsMaxMin && db.now() > S.debut + c.tempsMaxMin * 60000;
   }
   function suivanteJeu(id) {
     var J = JEUX[id], S = SJ(id);
@@ -655,7 +770,20 @@
       return;
     }
     if (MOTEURS[id]) return MOTEURS[id].tick(p, S);
+    if (id === "escalier") traiterSecu(p, S);
     var now = db.now();
+    if (p.phase === "action" && p.action && p.action.type === "forme") {
+      var acF = etat.actionsCourantes || {}, pvF = priveJ(id), mF = {};
+      Object.keys(acF).forEach(function (eid) {
+        var f = acF[eid];
+        if (S.equipes[eid] && pvF[f] != null && !envoyes["mf:" + p.action.cle + eid]) {
+          envoyes["mf:" + p.action.cle + eid] = 1;
+          mF["jeux/" + id + "/equipes/" + eid + "/maxFissures"] = Number(pvF[f]) || 2;
+          mF["jeux/" + id + "/equipes/" + eid + "/formeChoisie"] = f;
+        }
+      });
+      if (Object.keys(mF).length) db.update("", mF);
+    }
     if (p.phase === "action" && p.action && p.action.debut && now > p.action.debut + p.action.dureeMs + 1200 && !envoyes["act:" + p.action.cle]) fermerAction();
     if (p.phase === "cloture" && !envoyes["rev:" + p.lid]) revelerJeu();
     if (p.phase === "revelation" && S.auto && p.reveleA && !envoyes["next:" + p.lid] && now > p.reveleA + cfgJ(id).pause * 1000) {
@@ -663,6 +791,20 @@
     }
   }
   OLY.horloge(function () { moteurJeux(); majChronoJeu(); }, 250);
+
+  /* L'Escalier : une équipe sécurise sa marche (une seule fois, pendant une question) */
+  function traiterSecu(p, S) {
+    var dem = etat.escalierSecu || {}, maj = {};
+    Object.keys(dem).forEach(function (eid) {
+      var st = (S.equipes || {})[eid], d = dem[eid];
+      if (!st || st.secu != null || st.statut !== "en_jeu" || envoyes["secu:" + S.debut + eid]) return;
+      envoyes["secu:" + S.debut + eid] = 1;
+      maj["jeux/escalier/equipes/" + eid + "/secu"] = Number(st.marche) || 0;
+      maj["jeux/escalier/equipes/" + eid + "/secuQ"] = d.lid || null;
+      annoncer(maj, "🔒 " + nomEq(eid) + " sécurise la marche " + (Number(st.marche) || 0));
+    });
+    if (Object.keys(maj).length) db.update("", maj);
+  }
 
   function majChronoJeu() {
     var p = etat.partie, el = $("j-chrono"), eg = $("j-chrono-jeu");
@@ -696,6 +838,374 @@
   }
 
   /* ---------------------------------------------------------- 7. LE SABLIER */
+  /* ---------- Pont de verre : chaque équipe avance à son rythme ---------- */
+  MOTEURS.pont = {
+    demarrer: function () {
+      var S = SJ("pont"), maj = {}, self = this, eqs = Object.keys(S.equipes);
+      maj["jeux/pont/etat"] = "en_cours"; maj["jeux/pont/debut"] = TS;
+      eqs.forEach(function (eid) { self.question(maj, S, eid, S.equipes[eid]); });
+      maj.partie = { phase: "pont", jeu: "pont", debut: TS };
+      db.update("", maj);
+    },
+    question: function (maj, S, eid, st) {
+      var file = S.file || [], n = file.length, eqs = Object.keys(S.equipes).sort(), i = eqs.indexOf(eid), pas = Math.max(1, Math.floor(n / Math.max(1, eqs.length)));
+      if (!n) return;
+      var qid = null;
+      for (var k = 0; k < n && !qid; k++) { var c = file[(i * pas + (st.nbQ || 0) + k) % n]; if (etat.questions[c]) qid = c; }
+      if (!qid) return;
+      maj["jeux/pont/q/" + eid] = { lid: OLY.idUnique(), qid: qid, question: qPub(etat.questions[qid]), debut: TS, dureeMs: (Number(cfgJ("pont").dureeQ) || 30) * 1000, dalle: st.dalle || 0, dernier: st.dernier || null };
+      maj["prive/jouees/" + qid] = "pont";
+    },
+    tick: function (p, S) {
+      if (p.phase !== "pont" || S.etat !== "en_cours") return;
+      var now = db.now(), J = JEUX.pont, lim = J.limites(S), rep = etat.pontRep || {}, maj = {}, self = this, sts = {}, change = false, gagnant = S.gagnant || null;
+      Object.keys(S.equipes).forEach(function (e) { sts[e] = Object.assign({}, S.equipes[e]); });
+      var tMax = (Number(cfgJ("pont").tempsMaxMin) || 0) * 60000;
+      Object.keys(S.equipes).forEach(function (eid) {
+        var st = sts[eid], Q = (S.q || {})[eid];
+        if (gagnant || st.statut || !Q || typeof Q.debut !== "number") return;
+        var r = (rep[eid] || {})[Q.lid], expire = now > Q.debut + Q.dureeMs + 1500;
+        if ((!r && !expire) || envoyes["pq:" + Q.lid]) return;
+        envoyes["pq:" + Q.lid] = 1; change = true;
+        var q = etat.questions[Q.qid] || {}, juste = !!(r && r.choix === q.reponse);
+        st.nbQ = (st.nbQ || 0) + 1;
+        st.temps = (st.temps || 0) + (r ? Math.max(0, r.at - Q.debut) : Q.dureeMs);
+        if (juste) {
+          st.dalle = (st.dalle || 0) + 1; st.erreurs = 0; st.dernier = { res: "juste", t: now };
+          if (st.dalle >= lim.length) { st.statut = "gagnant"; gagnant = eid; annoncer(maj, "🌉 " + nomEq(eid) + " traverse le pont de verre !"); }
+        } else {
+          st.erreurs = (st.erreurs || 0) + 1; st.erreursTot = (st.erreursTot || 0) + 1; st.dernier = { res: r ? "faux" : "temps", t: now };
+          if (st.erreurs >= lim[st.dalle]) { st.statut = "tombe"; st.casseA = now; annoncer(maj, "💥 La dalle " + (st.dalle + 1) + " se brise sous " + nomEq(eid) + " !"); }
+        }
+        if (!st.statut) self.question(maj, S, eid, st);
+      });
+      var actifs = Object.keys(sts).filter(function (e) { return !sts[e].statut; });
+      var finTemps = tMax && S.debut && now > S.debut + tMax;
+      if (!gagnant && (actifs.length === 0 || finTemps) && !envoyes["pontfin:" + S.debut]) {
+        /* personne n'a traversé : l'équipe allée le plus loin est repêchée */
+        var Sx = Object.assign({}, S, { equipes: sts, gagnant: null });
+        gagnant = J.classement(Sx)[0]; change = true;
+        annoncer(maj, "🌉 " + nomEq(gagnant) + " est allée le plus loin sur le pont : elle est repêchée !");
+      }
+      if (gagnant && !envoyes["pontfin:" + S.debut]) {
+        envoyes["pontfin:" + S.debut] = 1;
+        Object.keys(sts).forEach(function (e) {
+          if (e === gagnant) sts[e].statut = "gagnant";
+          else if (!sts[e].statut) { sts[e].statut = "tombe"; sts[e].tombePar = gagnant; sts[e].casseA = now; }
+          maj["jeux/pont/equipes/" + e] = sts[e];
+        });
+        maj["jeux/pont/gagnant"] = gagnant;
+        return terminerJeu("pont", maj);
+      }
+      if (!change) return;
+      Object.keys(sts).forEach(function (e) { if (JSON.stringify(sts[e]) !== JSON.stringify(S.equipes[e])) maj["jeux/pont/equipes/" + e] = sts[e]; });
+      db.update("", maj);
+    },
+    boutons: function () { return ""; },
+    brancher: function () {}
+  };
+
+  /* ---------- Le Carrousel : manches, salles qui se remplissent puis se ferment ---------- */
+  MOTEURS.carrousel = {
+    tour: function (maj, m) {
+      var S = SJ("carrousel"), J = JEUX.carrousel, c = cfgJ("carrousel");
+      maj["jeux/carrousel/manche"] = { num: m, salles: J.nbSalles(S, m), parSalle: J.parSalle(S, m) };
+      maj.partie = { phase: "carrousel_tour", jeu: "carrousel", manche: m, manches: Number(c.manches) || 1, debut: TS, dureeMs: (Number(c.tour) || 8) * 1000,
+                     salles: J.nbSalles(S, m), parSalle: J.parSalle(S, m) };
+    },
+    demarrer: function () {
+      var maj = {};
+      maj["jeux/carrousel/etat"] = "en_cours"; maj["jeux/carrousel/debut"] = TS; maj["jeux/carrousel/auto"] = true;
+      this.tour(maj, 1);
+      db.update("", maj);
+    },
+    rythme: function () { return cfgJ("carrousel").mode === "rythme"; },
+    /* mode « à son rythme » : question propre à chaque équipe (après une éventuelle attente) */
+    questionR: function (maj, S, eid, apresMs, dernier) {
+      var file = S.file || [], L = file.length, eqs = Object.keys(S.equipes).sort(), i = eqs.indexOf(eid), pas = Math.max(1, Math.floor(L / Math.max(1, eqs.length)));
+      var n = (Number((S.equipes[eid] || {}).nq) || 0) + 1, qid = null;
+      for (var k = 0; k < L && !qid; k++) { var c = file[(i * pas + n + k) % L]; if (etat.questions[c]) qid = c; }
+      if (!qid) return;
+      var Q = { lid: OLY.idUnique(), qid: qid, dernier: dernier || null };
+      if (apresMs > 0) Q.attenteFin = db.now() + apresMs;
+      else { Q.question = qPub(etat.questions[qid]); Q.debut = TS; Q.dureeMs = (Number(cfgJ("carrousel").dureeQ) || 20) * 1000; }
+      maj["jeux/carrousel/q/" + eid] = Q;
+      maj["jeux/carrousel/equipes/" + eid + "/nq"] = n;
+      maj["prive/jouees/" + qid] = "carrousel";
+    },
+    tickRythme: function (p, S) {
+      var J = JEUX.carrousel, c = cfgJ("carrousel"), self = this, now = db.now(), m = J.mancheNum(S), M = S.manche || {};
+      var Y = J.parSalle(S, m), sal = J.salles(S, m), ordre = J.assis(S, m).length, cap = J.capacite(S, m), rep = etat.carrRep || {}, maj = {}, change = false, arrivees = [];
+      var pen = Math.max(0, Number(c.penalite) || 0) * 1000;
+      J.actifs(S).forEach(function (eid) {
+        var Q = (S.q || {})[eid];
+        if (!Q) return;
+        if (Q.attenteFin && !Q.question) {
+          if (now >= Q.attenteFin && !envoyes["cra:" + Q.lid]) {
+            envoyes["cra:" + Q.lid] = 1; change = true;
+            var b = "jeux/carrousel/q/" + eid + "/";
+            maj[b + "question"] = qPub(etat.questions[Q.qid] || { options: {} }); maj[b + "debut"] = TS; maj[b + "dureeMs"] = (Number(c.dureeQ) || 20) * 1000; maj[b + "attenteFin"] = null;
+          }
+          return;
+        }
+        if (typeof Q.debut !== "number" || envoyes["crq:" + Q.lid]) return;
+        var r = (rep[eid] || {})[Q.lid];
+        if (r && typeof r.at === "number") arrivees.push({ eid: eid, Q: Q, r: r });
+        else if (now > Q.debut + Q.dureeMs + 1500) { envoyes["crq:" + Q.lid] = 1; change = true; self.questionR(maj, S, eid, 0, { res: "temps" }); }
+      });
+      arrivees.sort(function (a, b) { return a.r.at - b.r.at; }).forEach(function (x) {
+        envoyes["crq:" + x.Q.lid] = 1; change = true;
+        var q = etat.questions[x.Q.qid] || {}, st = S.equipes[x.eid] || {};
+        if (x.r.choix === q.reponse) {
+          var k = -1;
+          for (var i = 0; i < sal.length; i++) if (sal[i].length < Y) { k = i; break; }
+          if (k < 0) { maj["jeux/carrousel/q/" + x.eid] = null; return; }
+          sal[k].push(x.eid); ordre++;
+          var e = "jeux/carrousel/equipes/" + x.eid + "/";
+          maj[e + "places/" + m] = { salle: k, ordre: ordre, t: Math.max(0, x.r.at - (M.debut || x.r.at)) };
+          maj[e + "points"] = (Number(st.points) || 0) + J.pointsSalle(S, k);
+          maj[e + "justes"] = (Number(st.justes) || 0) + 1;
+          maj[e + "tempsJustes"] = (Number(st.tempsJustes) || 0) + Math.max(0, x.r.at - x.Q.debut);
+          maj["jeux/carrousel/q/" + x.eid] = null;
+        } else self.questionR(maj, S, x.eid, pen, { res: "faux" });
+      });
+      var finie = ordre >= cap || (M.debut && now > M.debut + (Number(c.dureeMancheMin) || 7) * 60000) || tempsEcoule("carrousel");
+      if (finie) return this.bilan(S, maj);
+      if (change) db.update("", maj);
+    },
+    bilan: function (S, extra) {
+      var maj = extra || {}, m = JEUX.carrousel.mancheNum(S);
+      if (envoyes["cbil:" + S.debut + m]) return;
+      envoyes["cbil:" + S.debut + m] = 1;
+      maj["jeux/carrousel/q"] = null;
+      Object.keys(maj).forEach(function (k) { if (k.indexOf("jeux/carrousel/q/") === 0) delete maj[k]; });
+      maj["jeux/carrousel/manche/fermee"] = true; maj["jeux/carrousel/manche/finA"] = TS;
+      maj["jeux/carrousel/manchesJouees"] = m;
+      maj.partie = { phase: "carrousel_bilan", jeu: "carrousel", manche: m, manches: Number(cfgJ("carrousel").manches) || 1, debut: TS, dureeMs: 9000 };
+      db.update("", maj);
+    },
+    finManche: function (S) {
+      var c = cfgJ("carrousel"), M = S.manche || {};
+      return JEUX.carrousel.mancheFinie(S) || (M.debut && db.now() > M.debut + (Number(c.dureeMancheMin) || 7) * 60000) ||
+        (S.index || 0) >= (S.file || []).length || tempsEcoule("carrousel");
+    },
+    tick: function (p, S) {
+      var id = "carrousel", now = db.now(), c = cfgJ(id), J = JEUX[id], M = S.manche || {};
+      if (p.phase === "carrousel_tour") {
+        if (p.debut && now > p.debut + p.dureeMs && !envoyes["ctour:" + p.debut]) {
+          envoyes["ctour:" + p.debut] = 1;
+          var maj = {}; maj["jeux/carrousel/manche/debut"] = TS;
+          if (this.rythme()) {
+            var selfR = this;
+            J.actifs(S).forEach(function (eid) { selfR.questionR(maj, S, eid, 0, null); });
+            maj.partie = { phase: "carrousel_rythme", jeu: id, manche: J.mancheNum(S), manches: Number(c.manches) || 1, debut: TS, penalite: Number(c.penalite) || 0 };
+            return db.update("", maj);
+          }
+          if ((S.index || 0) >= (S.file || []).length) return this.bilan(S);
+          lancerJeu(id, S.index || 0, maj);
+        }
+        return;
+      }
+      if (p.phase === "carrousel_rythme") return this.tickRythme(p, S);
+      if (p.phase === "question") {
+        var act = J.actifs(S), rep = etat.reponses || {};
+        if (p.debut && clotureEnvoyee !== p.lid && act.length && act.every(function (e) { return rep[e]; })) { clotureEnvoyee = p.lid; db.set("partie/phase", "cloture"); }
+        return;
+      }
+      if (p.phase === "cloture" && !envoyes["rev:" + p.lid]) return revelerJeu();
+      if (p.phase === "revelation" && p.reveleA && S.auto && !envoyes["next:" + p.lid] && now > p.reveleA + (Number(c.pause) || 4) * 1000) {
+        if (!(etat.resultats[p.lid])) return;   /* attendre que les places soient écrites */
+        envoyes["next:" + p.lid] = 1;
+        if (this.finManche(S)) return this.bilan(S);
+        return lancerJeu(id, S.index || 0);
+      }
+      if (p.phase === "carrousel_bilan" && p.debut && now > p.debut + p.dureeMs && !envoyes["cbfin:" + p.debut]) {
+        envoyes["cbfin:" + p.debut] = 1;
+        var m = J.mancheNum(S);
+        if (m < (Number(c.manches) || 1) && !tempsEcoule(id) && (this.rythme() || (S.index || 0) < (S.file || []).length)) { var mj = {}; this.tour(mj, m + 1); return db.update("", mj); }
+        return terminerJeu(id);
+      }
+    },
+    boutons: function (S, p) {
+      if (S.etat !== "en_cours" || p.jeu !== "carrousel") return "";
+      var b = "";
+      if (p.phase === "question") b += '<button class="btn btn-or" id="cr-reveler">Révéler maintenant</button>';
+      if (p.phase === "question" || p.phase === "revelation" || p.phase === "cloture" || p.phase === "carrousel_rythme") b += '<button class="btn btn-rose" id="cr-clore">🚪 Clore la manche</button>';
+      if (p.phase === "carrousel_rythme") return b;
+      b += S.auto ? '<button class="btn" id="cr-pause">⏸ Pause après cette question</button>' : '<button class="btn btn-vert" id="cr-reprendre">▶ Reprendre</button>';
+      return b;
+    },
+    brancher: function (S, p) {
+      var self = this;
+      if ($("cr-reveler")) $("cr-reveler").onclick = function () { clotureEnvoyee = p.lid; db.set("partie/phase", "cloture"); };
+      if ($("cr-clore")) $("cr-clore").onclick = function () {
+        if (!confirm("Clore la manche maintenant ? Les équipes sans salle n'auront pas de point sur cette manche.")) return;
+        if (p.lid) { envoyes["next:" + p.lid] = 1; envoyes["rev:" + p.lid] = 1; clotureEnvoyee = p.lid; }
+        self.bilan(SJ("carrousel"));
+      };
+      if ($("cr-pause")) $("cr-pause").onclick = function () { db.set("jeux/carrousel/auto", false); };
+      if ($("cr-reprendre")) $("cr-reprendre").onclick = function () { db.set("jeux/carrousel/auto", true); if (p.lid) delete envoyes["next:" + p.lid]; };
+    }
+  };
+
+
+  /* ---------- Les Indices : un mot, des indices dévoilés un à un, une tentative par équipe ---------- */
+  MOTEURS.indices = {
+    mot: function (maj, S, k) {
+      var id = (S.file || [])[k], m = etat.mots[id], c = cfgJ("indices");
+      if (!m) return false;
+      var nbI = Math.max(1, Math.min(Number(c.nbIndices) || 5, m.indices.length));
+      maj["jeux/indices/courant"] = { k: k, lid: OLY.idUnique(), nbIndices: nbI, indices: { 0: m.indices[0] }, reveles: { 0: TS }, module: m.module || "", valides: null, mot: null, fin: null };
+      maj["jeux/indices/index"] = k + 1;
+      maj["prive/jouees/" + id] = "indices";
+      maj.partie = { phase: "indices", jeu: "indices", numero: (Number(S.joues) || 0) + 1, total: S.prolong ? null : (Number(c.nbMots) || null), debut: TS, prolong: !!S.prolong || null };
+      return true;
+    },
+    demarrer: function () {
+      var S = SJ("indices"), maj = {};
+      maj["jeux/indices/etat"] = "en_cours"; maj["jeux/indices/debut"] = TS; maj["jeux/indices/joues"] = 0;
+      if (!this.mot(maj, S, 0)) { alert("Mot introuvable dans la banque."); return; }
+      db.update("", maj);
+    },
+    motCourant: function (S) { var C = S.courant || {}; return etat.mots[(S.file || [])[C.k]] || null; },
+    niveauA: function (C, at) {
+      var n = 0; Object.keys(C.reveles || {}).forEach(function (i) { var t = C.reveles[i]; if (typeof t === "number" && t <= at) n = Math.max(n, Number(i) + 1); });
+      return Math.max(1, n);
+    },
+    privees: function (S) { var C = S.courant || {}; return ((priveJ("indices").rep || {})[C.k]) || {}; },
+    tick: function (p, S) {
+      var now = db.now(), C = S.courant || {}, c = cfgJ("indices"), J = JEUX.indices, self = this;
+      if (p.phase === "indices") {
+        if (typeof (C.reveles || {})[0] !== "number") return;
+        var reps = (etat.indicesRep || {})[C.lid] || {}, pv = this.privees(S), m = this.motCourant(S), maj = {}, n = 0;
+        J.actifs(S).forEach(function (eid) {
+          var r = reps[eid];
+          if (!r || typeof r.at !== "number" || pv[eid] || envoyes["ir:" + C.lid + eid]) return;
+          envoyes["ir:" + C.lid + eid] = 1; n++;
+          var niv = self.niveauA(C, r.at), ok = !!(m && OLY.motCorrespond(r.texte, m));
+          maj["prive/jeux/indices/rep/" + C.k + "/" + eid] = { texte: String(r.texte || "").slice(0, 60), niveau: niv, ok: ok, auto: ok, pts: ok ? J.pointsIndice(S, niv) : 0, t: Math.max(0, r.at - C.reveles[0]) };
+          maj["jeux/indices/courant/valides/" + eid] = niv;
+        });
+        if (n) return db.update("", maj);
+        var valides = Object.keys(C.valides || {}).length, act = J.actifs(S).length;
+        var nbRev = Object.keys(C.reveles || {}).length, dernier = C.reveles[nbRev - 1];
+        if (valides >= act) return this.reveler(S);
+        if (typeof dernier === "number" && now > dernier + (Number(c.dureeIndice) || 60) * 1000) {
+          if (nbRev < C.nbIndices) return this.indiceSuivant(S);
+          return this.reveler(S);
+        }
+        return;
+      }
+      if (p.phase === "indices_rev" && p.debut && now > p.debut + (Number(c.pause) || 7) * 1000 && !envoyes["inext:" + C.lid] && S.auto !== false) {
+        envoyes["inext:" + C.lid] = 1;
+        return this.suite(S);
+      }
+    },
+    indiceSuivant: function (S) {
+      var C = S.courant || {}, m = this.motCourant(S), i = Object.keys(C.reveles || {}).length;
+      if (!m || i >= C.nbIndices || envoyes["ii:" + C.lid + i]) return;
+      envoyes["ii:" + C.lid + i] = 1;
+      var maj = {}; maj["jeux/indices/courant/indices/" + i] = m.indices[i]; maj["jeux/indices/courant/reveles/" + i] = TS;
+      db.update("", maj);
+    },
+    reveler: function (S) {
+      var C = S.courant || {}, m = this.motCourant(S), pv = this.privees(S), J = JEUX.indices, maj = {};
+      if (envoyes["irev:" + C.lid]) return;
+      envoyes["irev:" + C.lid] = 1;
+      maj["jeux/indices/courant/mot"] = m ? m.mot : "?"; maj["jeux/indices/courant/fin"] = TS;
+      J.actifs(S).forEach(function (eid) {
+        var r = pv[eid] || { texte: "", niveau: 0, ok: false, pts: 0, sansReponse: true };
+        maj["jeux/indices/equipes/" + eid + "/mots/" + C.k] = r;
+      });
+      maj["jeux/indices/joues"] = (Number(S.joues) || 0) + 1;
+      Object.assign(maj, this.totaux(S, C.k, pv));
+      maj.partie = Object.assign({}, etat.partie, { phase: "indices_rev", debut: TS });
+      db.update("", maj);
+    },
+    /* recalcule points / mots trouvés / temps de chaque équipe (après correction du jury éventuelle) */
+    totaux: function (S, kCourant, pvCourant) {
+      var maj = {};
+      JEUX.indices.actifs(S).forEach(function (eid) {
+        var mots = Object.assign({}, (S.equipes[eid] || {}).mots || {});
+        if (kCourant != null) mots[kCourant] = (pvCourant || {})[eid] || { ok: false, pts: 0 };
+        var pts = 0, tr = 0, tps = 0;
+        Object.keys(mots).forEach(function (k) { var r = mots[k] || {}; if (r.ok) { pts += Number(r.pts) || 0; tr++; tps += Number(r.t) || 0; } });
+        maj["jeux/indices/equipes/" + eid + "/points"] = pts; maj["jeux/indices/equipes/" + eid + "/trouves"] = tr; maj["jeux/indices/equipes/" + eid + "/temps"] = tps;
+      });
+      return maj;
+    },
+    suite: function (S) {
+      var c = cfgJ("indices"), J = JEUX.indices, joues = Number(S.joues) || 0, maj = {};
+      var reste = (S.index || 0) < (S.file || []).length, temps = S.debut && c.tempsMaxMin && db.now() > S.debut + c.tempsMaxMin * 60000;
+      var egalites = Object.keys(S.duels || {}).filter(function (k) { return !J.vainqueurDuel(S, S.duels[k]); });
+      if (joues < (Number(c.nbMots) || 1) && reste && !temps) { if (this.mot(maj, S, S.index || 0)) return db.update("", maj); }
+      if (egalites.length && reste && (Number(S.prolongations) || 0) < 3) {
+        maj["jeux/indices/prolong"] = true; maj["jeux/indices/prolongations"] = (Number(S.prolongations) || 0) + 1;
+        annoncer(maj, "⚖️ Égalité dans " + egalites.length + " duel" + (egalites.length > 1 ? "s" : "") + " : mot décisif !");
+        S = Object.assign({}, S, { prolong: true });
+        if (this.mot(maj, S, S.index || 0)) return db.update("", maj);
+      }
+      return this.finir(S);
+    },
+    finir: function (S) {
+      var J = JEUX.indices, maj = {};
+      Object.keys(S.duels || {}).forEach(function (k) {
+        var d = S.duels[k], v = J.vainqueurDuel(S, d);
+        if (!v) v = Math.random() < 0.5 ? d.a : d.b;   /* égalité parfaite après 3 mots décisifs : tirage au sort */
+        maj["jeux/indices/duels/" + k + "/vainqueur"] = v;
+        maj["jeux/indices/equipes/" + d.a + "/statut"] = v === d.a ? "qualifie" : "elimine";
+        maj["jeux/indices/equipes/" + d.b + "/statut"] = v === d.b ? "qualifie" : "elimine";
+      });
+      terminerJeu("indices", maj);
+    },
+    juger: function (eid, ok) {
+      var S = SJ("indices"), C = S.courant || {}, p = etat.partie || {}, J = JEUX.indices, maj = {};
+      if (p.phase === "indices") {
+        var r = this.privees(S)[eid]; if (!r) return;
+        maj["prive/jeux/indices/rep/" + C.k + "/" + eid + "/ok"] = ok;
+        maj["prive/jeux/indices/rep/" + C.k + "/" + eid + "/pts"] = ok ? J.pointsIndice(S, r.niveau) : 0;
+      } else {
+        var rr = (((S.equipes[eid] || {}).mots) || {})[C.k]; if (!rr || rr.sansReponse) return;
+        var nouv = Object.assign({}, rr, { ok: ok, pts: ok ? J.pointsIndice(S, rr.niveau) : 0, jury: true });
+        maj["jeux/indices/equipes/" + eid + "/mots/" + C.k] = nouv;
+        var S2 = JSON.parse(JSON.stringify(S)); S2.equipes[eid].mots[C.k] = nouv;
+        Object.assign(maj, this.totaux(S2));
+      }
+      db.update("", maj);
+    },
+    boutons: function (S, p) {
+      if (S.etat !== "en_cours" || p.jeu !== "indices") return "";
+      var C = S.courant || {}, m = this.motCourant(S), J = JEUX.indices, nbRev = Object.keys(C.reveles || {}).length, self = this;
+      var src = p.phase === "indices" ? this.privees(S) : null;
+      var lignes = J.actifs(S).map(function (eid) {
+        var r = src ? src[eid] : ((S.equipes[eid] || {}).mots || {})[C.k];
+        var e = etat.equipes[eid] || {}, txt = !r ? '<span class="note">—</span>' : r.sansReponse ? '<span class="note">pas de réponse</span>' : '« ' + E(r.texte) + ' » <span class="note">(indice ' + r.niveau + ')</span>';
+        var etatR = !r || r.sansReponse ? "" : r.ok ? '<span class="ok">✔ ' + r.pts + ' pts</span>' : '<span class="ko">✘ 0</span>';
+        var btn = r && !r.sansReponse ? ' <button class="btn btn-petit" data-juger="' + eid + '" data-ok="' + (r.ok ? 0 : 1) + '">' + (r.ok ? "Refuser" : "Accepter") + '</button>' : "";
+        return '<tr><td>' + OLY.numEq(e) + '</td><td>' + E(e.nom || "") + '</td><td>' + txt + '</td><td>' + etatR + btn + '</td></tr>';
+      }).join("");
+      return '<div class="bloc-indices"><div><b>Mot ' + (Number(S.joues) + (p.phase === "indices" ? 1 : 0)) + ' :</b> <span class="mot-secret">' + E(m ? m.mot : "?") + '</span>' +
+        (m && m.variantes && m.variantes.length ? ' <span class="note">(acceptés : ' + E(m.variantes.join(" / ")) + ')</span>' : "") +
+        ' · indices dévoilés <b>' + nbRev + ' / ' + C.nbIndices + '</b></div>' +
+        (m ? '<ol class="note">' + m.indices.slice(0, C.nbIndices).map(function (x, i) { return '<li' + (i < nbRev ? ' style="font-weight:700"' : "") + '>' + E(x) + '</li>'; }).join("") + '</ol>' : "") +
+        '<table class="t"><tr><th>N°</th><th>Équipe</th><th>Réponse</th><th>Jury</th></tr>' + lignes + '</table></div>' +
+        (p.phase === "indices" ? (nbRev < C.nbIndices ? '<button class="btn btn-or" id="ind-indice">➕ Indice suivant maintenant</button>' : "") + '<button class="btn btn-rose" id="ind-reveler">Révéler le mot</button>' :
+         '<button class="btn btn-rose" id="ind-suite">Mot suivant</button>') +
+        (S.auto === false ? '<button class="btn btn-vert" id="ind-reprendre">▶ Reprendre l\'enchaînement</button>' : '<button class="btn" id="ind-pause">⏸ Pause après ce mot</button>');
+    },
+    brancher: function (S, p) {
+      var self = this;
+      Array.prototype.forEach.call(document.querySelectorAll("[data-juger]"), function (b) {
+        b.onclick = function () { self.juger(b.getAttribute("data-juger"), b.getAttribute("data-ok") === "1"); };
+      });
+      if ($("ind-indice")) $("ind-indice").onclick = function () { self.indiceSuivant(SJ("indices")); };
+      if ($("ind-reveler")) $("ind-reveler").onclick = function () { self.reveler(SJ("indices")); };
+      if ($("ind-suite")) $("ind-suite").onclick = function () { var C = SJ("indices").courant || {}; envoyes["inext:" + C.lid] = 1; self.suite(SJ("indices")); };
+      if ($("ind-pause")) $("ind-pause").onclick = function () { db.set("jeux/indices/auto", false); };
+      if ($("ind-reprendre")) $("ind-reprendre").onclick = function () { db.set("jeux/indices/auto", true); };
+    }
+  };
+
   MOTEURS.sablier = {
     demarrer: function () {
       var maj = {}; maj["jeux/sablier/etat"] = "en_cours"; maj["jeux/sablier/debut"] = TS;
@@ -791,155 +1301,136 @@
 
   /* ---------------------------------------------------------- 8. LE FACE-À-FACE */
   MOTEURS.face = {
+    joueurs: function (S) { var m = S.mortSubite; return m ? (Array.isArray(m) ? m : Object.values(m)) : Object.keys(S.equipes); },
     demarrer: function () {
-      var maj = {}; maj["jeux/face/etat"] = "en_cours"; maj["jeux/face/debut"] = TS;
-      this.prochainDuel(maj);
-    },
-    prochainDuel: function (maj) {
-      var S = SJ("face"), c = cfgJ("face"), r = S.ronde, duels = r.duels || [];
-      if ((r.courant || 0) < duels.length) return this.intro(duels[r.courant], false, maj);
-      var gagnants = (r.exempts || []).concat(duels.map(function (d) { return d.v; }).filter(Boolean))
-        .concat(Object.keys(r.repeches || {}).filter(function (e) { return r.repeches[e] && S.equipes[e] && S.equipes[e].statut !== "elimine"; }));
-      if (gagnants.length <= Math.max(1, c.objectif)) {
-        gagnants.forEach(function (e) { maj["jeux/face/equipes/" + e + "/statut"] = c.objectif <= 1 ? "champion" : "qualifie"; });
-        maj["jeux/face/actif"] = null;
-        return terminerJeu("face", maj);
-      }
-      var ronde = JEUX.face.ronde(gagnants, (r.num || 1) + 1);
-      maj["jeux/face/ronde"] = ronde;
-      this.intro(ronde.duels[0], false, maj);
-    },
-    intro: function (d, libre, maj) {
-      maj["jeux/face/actif"] = { a: d.a, b: d.b, sa: 0, sb: 0, nq: 0, libre: !!libre };
-      maj.partie = { phase: "face_intro", jeu: "face", debut: TS };
+      var maj = {};
+      maj["jeux/face/etat"] = "en_cours"; maj["jeux/face/debut"] = TS; maj["jeux/face/manche"] = 1; maj["jeux/face/qManche"] = 0;
+      maj.partie = { phase: "face_intro", jeu: "face", manche: 1 };
       db.update("", maj);
     },
     buzz: function (maj) {
-      maj = maj || {};
       var S = SJ("face"), c = cfgJ("face"), q = prochaineQuestion("face", S, maj);
-      if (!q) {   /* plus de questions : l'équipe qui mène gagne */
-        var a = S.actif; return this.finDuel(a.sa >= a.sb ? a.a : a.b, maj);
+      if (!q) return this.finir(maj, null);
+      maj.partie = { phase: "action", jeu: "face", qid: q.id, question: qPub(q), manche: S.manche || 1, numero: (S.qManche || 0) + 1,
+        total: S.mortSubite ? null : Number(c.qParManche), mortSubite: S.mortSubite || null,
+        action: { cle: "buzz-" + OLY.idUnique(), type: "buzz", debut: TS, dureeMs: (Number(c.lecture) + Number(c.dureeBuzz)) * 1000, lectureMs: Number(c.lecture) * 1000 } };
+      db.update("", maj);
+    },
+    fermerBuzz: function (p) {
+      var acts = etat.actionsCourantes || {}, seuil = p.action.debut + (p.action.lectureMs || 0) - 300, S = SJ("face");
+      var ordre = this.joueurs(S).filter(function (e) { return acts[e] != null && Number(acts[e]) >= seuil; }).sort(function (a, b) { return acts[a] - acts[b]; });
+      if (!ordre.length) return this.reveler(p, null, [], []);
+      this.donnerMain(p, ordre, [], 0);
+    },
+    donnerMain: function (p, ordre, faux, k) {
+      var c = cfgJ("face");
+      db.set("partie", { phase: "question", jeu: "face", lid: OLY.idUnique(), qid: p.qid, question: p.question, debut: TS, dureeMs: Number(c.dureeReponse) * 1000,
+        repondant: ordre[k], ordre: ordre, essai: k, faux: faux, manche: p.manche, numero: p.numero, total: p.total || null, mortSubite: p.mortSubite || null });
+    },
+    evaluer: function (p, r) {
+      var q = etat.questions[p.qid] || {}, ok = !!(r && r.choix === q.reponse), faux = (p.faux ? (Array.isArray(p.faux) ? p.faux : Object.values(p.faux)) : []);
+      var ordre = Array.isArray(p.ordre) ? p.ordre : Object.values(p.ordre || {});
+      if (ok) return this.reveler(p, p.repondant, faux, ordre);
+      faux = faux.concat([p.repondant]);
+      if (p.essai + 1 < ordre.length) return this.donnerMain(p, ordre, faux, p.essai + 1);
+      this.reveler(p, null, faux, ordre);
+    },
+    reveler: function (p, gagnant, faux, ordre) {
+      var S = SJ("face"), c = cfgJ("face"), q = etat.questions[p.qid] || {}, maj = {}, pts = Number(c.points) || 1, m = S.manche || 1;
+      if (gagnant) {
+        var st = S.equipes[gagnant] || {};
+        maj["jeux/face/equipes/" + gagnant + "/points"] = (Number(st.points) || 0) + pts;
+        maj["jeux/face/equipes/" + gagnant + "/justes"] = (Number(st.justes) || 0) + 1;
+        maj["jeux/face/equipes/" + gagnant + "/manches/" + m] = (Number((st.manches || {})[m]) || 0) + pts;
+        annoncer(maj, "🔔 " + nomEq(gagnant) + " marque " + pts + " point" + (pts > 1 ? "s" : "") + " !");
       }
-      maj.partie = { phase: "action", jeu: "face", qid: q.id, numero: (S.actif.nq || 0) + 1, question: qPub(q),
-        action: { cle: "buzz-" + OLY.idUnique(), type: "buzz", debut: TS, dureeMs: (c.lecture + c.dureeBuzz) * 1000, lectureMs: c.lecture * 1000 } };
+      maj["jeux/face/qManche"] = (Number(S.qManche) || 0) + 1;
+      maj.partie = { phase: "revelation", jeu: "face", qid: p.qid, question: p.question, manche: p.manche, numero: p.numero, total: p.total || null,
+        gagnantQ: gagnant || null, faux: faux || [], ordre: ordre || [], reponse: (gagnant || c.reveler) ? q.reponse : null, explication: (gagnant || c.reveler) ? (q.explication || "") : "",
+        reveleA: TS, mortSubite: p.mortSubite || null };
       db.update("", maj);
     },
-    repondre: function (p, eid, exclues, chance) {
-      var c = cfgJ("face"), q = etat.questions[p.qid], maj = {};
-      maj.partie = { phase: "question", jeu: "face", lid: OLY.idUnique(), qid: p.qid, numero: p.numero, debut: TS,
-        dureeMs: c.dureeReponse * 1000, question: qPub(q, exclues), repondant: eid, exclues: exclues, chance: chance };
-      db.update("", maj);
-    },
-    reveler: function (p, gagnant, essais) {
-      var S = SJ("face"), q = etat.questions[p.qid], a = S.actif, maj = {};
-      maj["jeux/face/actif/nq"] = (a.nq || 0) + 1;
-      if (gagnant) maj["jeux/face/actif/" + (gagnant === a.a ? "sa" : "sb")] = (gagnant === a.a ? a.sa : a.sb) + 1;
-      maj.partie = { phase: "revelation", jeu: "face", qid: p.qid, numero: p.numero, question: qPub(q), reponse: q.reponse,
-        explication: q.explication || null, gagnantQ: gagnant || null, essais: essais || null, reveleA: TS };
-      db.update("", maj);
-    },
-    finDuel: function (v, maj) {
-      var S = SJ("face"), a = S.actif, perdant = v === a.a ? a.b : a.a;
-      maj = maj || {};
-      maj["jeux/face/actif/vainqueur"] = v;
-      if (!a.libre) {
-        var k = S.ronde.courant || 0;
-        maj["jeux/face/ronde/duels/" + k + "/v"] = v;
-        maj["jeux/face/ronde/duels/" + k + "/sa"] = a.sa; maj["jeux/face/ronde/duels/" + k + "/sb"] = a.sb;
-        maj["jeux/face/ronde/courant"] = k + 1;
-        maj["jeux/face/equipes/" + perdant + "/statut"] = "elimine";
+    apres: function (p) {
+      var S = SJ("face"), c = cfgJ("face"), maj = {};
+      if (S.mortSubite) return p.gagnantQ ? this.finir(maj, p.gagnantQ) : this.buzz(maj);
+      if ((Number(S.qManche) || 0) < Number(c.qParManche)) return this.buzz(maj);
+      if ((S.manche || 1) < Number(c.manches)) { maj.partie = { phase: "face_manche", jeu: "face", manche: S.manche || 1 }; return db.update("", maj); }
+      var eqs = Object.keys(S.equipes), max = Math.max.apply(null, eqs.map(function (e) { return Number(S.equipes[e].points) || 0; }));
+      var top = eqs.filter(function (e) { return (Number(S.equipes[e].points) || 0) === max; });
+      if (top.length > 1) {
+        maj["jeux/face/mortSubite"] = top;
+        maj.partie = { phase: "face_manche", jeu: "face", manche: S.manche || 1, mortSubite: top };
+        annoncer(maj, "⚖️ Égalité ! Mort subite entre " + top.map(nomEq).join(" et "));
+        return db.update("", maj);
       }
-      maj.partie = { phase: "face_fin", jeu: "face", vainqueur: v, debut: TS };
-      protegerEliminations(maj, "face");
+      this.finir(maj, top[0]);
+    },
+    mancheSuivante: function () {
+      var S = SJ("face"), p = etat.partie || {}, maj = {};
+      if (p.mortSubite || S.mortSubite) maj.partie = { phase: "face_intro", jeu: "face", manche: S.manche || 1, mortSubite: S.mortSubite || p.mortSubite };
+      else { maj["jeux/face/manche"] = (S.manche || 1) + 1; maj["jeux/face/qManche"] = 0; maj.partie = { phase: "face_intro", jeu: "face", manche: (S.manche || 1) + 1 }; }
       db.update("", maj);
+    },
+    finir: function (maj, champion) {
+      var S = SJ("face"), eqs = Object.keys(S.equipes).sort(function (a, b) {
+        return ((b === champion) - (a === champion)) || ((S.equipes[b].points || 0) - (S.equipes[a].points || 0)) || ((S.equipes[b].justes || 0) - (S.equipes[a].justes || 0));
+      });
+      eqs.forEach(function (e, i) { maj["jeux/face/equipes/" + e + "/statut"] = ["champion", "deuxieme", "troisieme"][i] || "finaliste"; });
+      if (eqs[0]) { maj["jeux/face/champion"] = eqs[0]; annoncer(maj, "🏆 " + nomEq(eqs[0]) + " remporte les Olympiades !"); }
+      terminerJeu("face", maj);
     },
     tick: function (p, S) {
-      var now = db.now(), c = cfgJ("face"), a = S.actif, self = this;
-      if (!a) return;
-      if (p.phase === "face_intro" && p.debut && now > p.debut + 3500 && !envoyes["intro:" + p.debut]) { envoyes["intro:" + p.debut] = 1; this.buzz(); }
-      else if (p.phase === "action" && p.action && p.action.type === "buzz" && p.action.debut) {
-        var acts = etat.actionsCourantes || {}, seuil = p.action.debut + (p.action.lectureMs || 0) - 300;
-        var cand = [a.a, a.b].filter(function (e) { return acts[e] != null && acts[e] >= seuil; })
-          .sort(function (x, y) { return acts[x] - acts[y]; });
-        if (cand.length && (cand.length === 2 || now - acts[cand[0]] > 400) && !envoyes["buzz:" + p.action.cle]) {
-          envoyes["buzz:" + p.action.cle] = 1; this.repondre(p, cand[0], [], 1);
-        } else if (!cand.length && now > p.action.debut + p.action.dureeMs + 800 && !envoyes["buzz:" + p.action.cle]) {
-          envoyes["buzz:" + p.action.cle] = 1; this.reveler(p, null, null);
-        }
-      }
-      else if (p.phase === "question" && p.repondant) {
+      var now = db.now(), c = cfgJ("face");
+      if (p.phase === "action" && p.action && p.action.type === "buzz") {
+        var acts = etat.actionsCourantes || {}, tous = this.joueurs(S).every(function (e) { return acts[e] != null; });
+        if (!envoyes["fb:" + p.action.cle] && p.action.debut && (tous || now > p.action.debut + p.action.dureeMs + 300)) { envoyes["fb:" + p.action.cle] = 1; this.fermerBuzz(p); }
+      } else if (p.phase === "question" && p.repondant) {
         var r = (etat.reponses || {})[p.repondant];
-        if ((r || now > p.debut + p.dureeMs + 1200) && !envoyes["face:" + p.lid]) {
-          envoyes["face:" + p.lid] = 1;
-          var q = etat.questions[p.qid], essai = { eid: p.repondant, choix: r ? r.choix : null, juste: !!(r && r.choix === q.reponse) };
-          if (essai.juste) return this.reveler(p, p.repondant, [essai]);
-          if (p.chance === 1) {
-            var autre = p.repondant === a.a ? a.b : a.a, excl = (p.exclues || []).concat(r ? [r.choix] : []);
-            envoyes["essai1:" + p.qid] = essai;
-            return this.repondre(p, autre, excl, 2);
-          }
-          var es = [envoyes["essai1:" + p.qid], essai].filter(function (x) { return x && x.eid; });
-          return this.reveler(p, null, es);
-        }
-      }
-      else if (p.phase === "revelation" && p.reveleA && now > p.reveleA + c.pause * 1000 && !envoyes["frev:" + p.reveleA]) {
-        envoyes["frev:" + p.reveleA] = 1;
-        var fini = c.mode === "points" ? (a.sa >= c.cible || a.sb >= c.cible) : (a.nq >= c.cible && a.sa !== a.sb);
-        if (fini) this.finDuel(a.sa > a.sb ? a.a : a.b); else this.buzz();
-      }
-      else if (p.phase === "face_fin" && p.debut && now > p.debut + 5000 && !envoyes["ffin:" + p.debut]) {
-        envoyes["ffin:" + p.debut] = 1;
-        var maj = {};
-        if (a.libre) { maj["jeux/face/actif"] = null; maj.partie = { phase: "face_attente", jeu: "face" }; db.update("", maj); }
-        else self.prochainDuel(maj);
+        if (!envoyes["fq:" + p.lid] && (r || (p.debut && now > p.debut + p.dureeMs + 1200))) { envoyes["fq:" + p.lid] = 1; this.evaluer(p, r || null); }
+      } else if (p.phase === "revelation" && p.reveleA && !envoyes["fr:" + p.reveleA] && now > p.reveleA + (Number(c.pause) || 5) * 1000) {
+        envoyes["fr:" + p.reveleA] = 1; this.apres(p);
       }
     },
     boutons: function (S, p) {
-      var opts = OLY.listeEquipes(etat.equipes).map(function (e) { return '<option value="' + e.id + '">' + OLY.num3(e.num) + " " + E(e.nom || "") + '</option>'; }).join("");
-      var b = "";
-      if (p.jeu === "face" && p.phase === "face_attente") b += '<button class="btn btn-vert" id="face-tournoi">▶ Reprendre le tournoi</button>';
-      if (!S.actif) b += '<span class="rangee" style="gap:6px">Duel libre : <select id="face-a" class="btn btn-petit">' + opts + '</select> contre <select id="face-b" class="btn btn-petit">' + opts + '</select>' +
-        '<button class="btn btn-or" id="face-libre">Lancer le duel libre</button></span>';
-      return b;
+      if (p.jeu !== "face" || S.etat !== "en_cours") return "";
+      if (p.phase === "face_intro") return '<button class="btn btn-vert" id="fa-go">▶ Lancer ' + (S.mortSubite ? "la mort subite" : "la manche " + (S.manche || 1)) + '</button>';
+      if (p.phase === "face_manche") return '<button class="btn btn-vert" id="fa-suite">▶ ' + (S.mortSubite ? "Préparer la mort subite" : "Manche suivante (étudiants n°" + ((S.manche || 1) + 1) + ")") + '</button>';
+      return "";
     },
     brancher: function (S, p) {
       var self = this;
-      if ($("face-b") && $("face-b").options.length > 1) $("face-b").selectedIndex = 1;
-      if ($("face-tournoi")) $("face-tournoi").onclick = function () { self.prochainDuel({}); };
-      if ($("face-libre")) $("face-libre").onclick = function () {
-        var x = $("face-a").value, y = $("face-b").value;
-        if (x === y) return alert("Choisissez deux équipes différentes.");
-        var maj = {};
-        if (SJ("face").etat !== "en_cours") { maj["jeux/face/etat"] = "en_cours"; maj["jeux/face/debut"] = TS; }
-        self.intro({ a: x, b: y }, true, maj);
-      };
+      if ($("fa-go")) $("fa-go").onclick = function () { self.buzz({}); };
+      if ($("fa-suite")) $("fa-suite").onclick = function () { self.mancheSuivante(); };
     }
   };
 
 
   /* ======================================================= SON (réglages de l'arène) */
   function rendreSon() {
-    var s = Object.assign({ musique: true, source: "generee", volMusique: 0.35, volEffets: 0.8, silence: false }, (etat.config && etat.config.son) || {});
+    var s = Object.assign({ musique: true, source: "generee", volMusique: 0.35, volEffets: 0.8, silence: false, boucles: true, volBoucle: 0.6 }, (etat.config && etat.config.son) || {});
     $("son-musique").checked = !!s.musique; $("son-source").value = s.source;
     $("son-vm").value = s.volMusique; $("son-ve").value = s.volEffets;
+    $("son-boucles").checked = s.boucles !== false; $("son-vb").value = s.volBoucle;
     $("son-silence").textContent = s.silence ? "🔊 Rétablir le son" : "🔇 Silence";
     $("son-silence").classList.toggle("btn-rose", !!s.silence);
   }
   function enregistrerSon(maj) {
-    var s = Object.assign({ musique: true, source: "generee", volMusique: 0.35, volEffets: 0.8, silence: false }, (etat.config && etat.config.son) || {}, maj);
+    var s = Object.assign({ musique: true, source: "generee", volMusique: 0.35, volEffets: 0.8, silence: false, boucles: true, volBoucle: 0.6 }, (etat.config && etat.config.son) || {}, maj);
     db.set("config/son", s);
   }
   $("son-musique").onchange = function () { enregistrerSon({ musique: this.checked }); };
   $("son-source").onchange = function () { enregistrerSon({ source: this.value }); };
   $("son-vm").onchange = function () { enregistrerSon({ volMusique: Number(this.value) }); };
   $("son-ve").onchange = function () { enregistrerSon({ volEffets: Number(this.value) }); };
+  $("son-boucles").onchange = function () { enregistrerSon({ boucles: this.checked }); };
+  $("son-vb").onchange = function () { enregistrerSon({ volBoucle: Number(this.value) }); };
   $("son-silence").onclick = function () { enregistrerSon({ silence: !((etat.config && etat.config.son) || {}).silence }); };
   $("aff-recompenses").onclick = function () { db.set("partie", { phase: "recompenses" }); };
 
   /* ======================================================= JOKERS */
   var JK = OLY.JOKERS;
   function annoncer(maj, texte) { maj["annonces/" + OLY.idUnique()] = { texte: texte, at: TS }; }
-  function nomEq(eid) { var e = etat.equipes[eid] || {}; return OLY.num3(e.num || 0) + " " + (e.nom || ""); }
+  function nomEq(eid) { var e = etat.equipes[eid] || {}; return OLY.numEq(e) + " " + (e.nom || ""); }
   function jokersActifs() { return !etat.config || etat.config.jokersActifs !== false; }
   function estFinale(id) { return id === OLY.jeuFinal(etat.config); }
   function jokerDispo(eid, type) { return OLY.jokersDe(etat.jokers, eid, type)[0] || null; }
@@ -985,7 +1476,7 @@
     var def = JK[type], jid = OLY.idUnique(), maj = {};
     maj["jokers/" + jid] = { eid: gagnant, type: type, source: id, etat: def.mode === "immediat" ? "en_cours" : "dispo", usages: def.usages || 1, tire: TS };
     maj.partie = { phase: "action", jeu: id, action: { cle: "joker-" + jid, type: "joker", debut: TS,
-      dureeMs: def.mode === "immediat" && def.cible ? 35000 : 10000, joker: { jid: jid, eid: gagnant, type: type } } };
+      dureeMs: 0, joker: { jid: jid, eid: gagnant, type: type } } };
     db.update("", maj);
   }
   function finirJoker(p) {
@@ -1016,14 +1507,42 @@
     }
     if (def.mode === "immediat") maj["jokers/" + j.jid + "/etat"] = "utilise";
     annoncer(maj, texte);
-    maj.partie = { phase: "fin", jeu: p.jeu, joker: { texte: texte } };
+    maj["partie/action/resultat"] = texte;
+    maj["partie/action/applique"] = true;
     db.update("", maj);
+  }
+  /* Le jury ferme l'écran du joker quand l'animateur a fini d'expliquer */
+  function fermerJoker(cibleForcee) {
+    var p = etat.partie || {}, a = p.action;
+    if (!a || a.type !== "joker") return;
+    var go = function () {
+      var pp = etat.partie || {};
+      db.set("partie", { phase: "fin", jeu: pp.jeu, joker: { texte: (pp.action && pp.action.resultat) || "" } });
+    };
+    if (!a.applique) {
+      if (cibleForcee) { var m = {}; m["actions/" + a.cle + "/" + a.joker.eid] = cibleForcee; etat.actionsCourantes = Object.assign({}, etat.actionsCourantes, (function () { var o = {}; o[a.joker.eid] = cibleForcee; return o; })()); db.update("", m); }
+      finirJoker(p);
+      setTimeout(go, 800);
+    } else go();
   }
   function moteurJoker(p) {
     var a = p.action, j = a.joker, def = JK[j.type], now = db.now();
-    if (envoyes["jkfin:" + a.cle] || !a.debut) return;
-    var choisi = def.cible && def.mode === "immediat" && (etat.actionsCourantes || {})[j.eid];
-    if ((choisi && now > a.debut + 6500) || now > a.debut + a.dureeMs) finirJoker(p);
+    if (envoyes["jkfin:" + a.cle] || !a.debut || a.applique) return;
+    if (now < a.debut + 5200) return;
+    if (def.cible && def.mode === "immediat") { if ((etat.actionsCourantes || {})[j.eid]) finirJoker(p); return; }
+    finirJoker(p);
+  }
+  function rendreJokerBarre() {
+    var p = etat.partie || {}, b = $("joker-barre");
+    if (!b) return;
+    if (p.phase !== "action" || !p.action || p.action.type !== "joker") { b.className = "joker-barre cache"; b.innerHTML = ""; return; }
+    var a = p.action, j = a.joker, def = JK[j.type] || {}, attenteCible = def.cible && def.mode === "immediat" && !a.applique;
+    b.className = "joker-barre";
+    b.innerHTML = '<b>🃏 Joker « ' + E(def.nom || "") + ' » pour ' + E(nomEq(j.eid)) + '</b> <span class="note">' + E(a.resultat || (attenteCible ? "L'équipe choisit sa cible sur son téléphone…" : "Révélation en cours…")) + '</span>' +
+      '<div class="rangee">' + (attenteCible ? '<select id="jkb-cible" class="btn btn-petit"><option value="">Cible : laisser l\'équipe choisir (ou la 1re au classement)</option>' +
+        OLY.listeEquipes(etat.equipes).filter(function (e) { return e.id !== j.eid; }).map(function (e) { return '<option value="' + e.id + '">' + E(OLY.numEq(e) + " " + (e.nom || "")) + '</option>'; }).join("") + '</select>' : "") +
+      '<button class="btn btn-vert" id="jkb-continuer">▶ Continuer (fermer le joker)</button></div>';
+    $("jkb-continuer").onclick = function () { fermerJoker($("jkb-cible") ? $("jkb-cible").value : null); };
   }
 
   /* Jokers utilisés depuis les téléphones */
@@ -1082,7 +1601,7 @@
     Array.prototype.forEach.call(document.querySelectorAll("[data-jk-suppr]"), function (b) {
       b.onclick = function () { if (confirm("Retirer ce joker ?")) db.set("jokers/" + b.getAttribute("data-jk-suppr"), null); };
     });
-    $("jk-eq").innerHTML = eqs.map(function (e) { return '<option value="' + e.id + '">' + OLY.num3(e.num) + " " + E(e.nom || "") + '</option>'; }).join("");
+    $("jk-eq").innerHTML = eqs.map(function (e) { return '<option value="' + e.id + '">' + OLY.numEq(e) + " " + E(e.nom || "") + '</option>'; }).join("");
     $("jk-type").innerHTML = types.filter(function (t) { return JK[t].mode !== "immediat"; }).map(function (t) { return '<option value="' + t + '">' + JK[t].icone + " " + E(JK[t].nom) + '</option>'; }).join("");
     var poids = (etat.config && etat.config.jokersPoids) || {};
     $("jk-poids").innerHTML = types.map(function (t) {
@@ -1103,6 +1622,32 @@
     db.set("config/jokersPoids", p);
   };
 
+  /* Question en cours (ou à venir pendant les choix), avec la bonne réponse : visible du jury seulement */
+  function blocQuestionEnCours(id, S, p) {
+    if (p.jeu !== id || S.etat !== "en_cours") return "";
+    var qid = p.qid || (p.phase === "action" && p.action && p.action.index != null ? (S.file || [])[p.action.index] : null), q = qid && etat.questions[qid];
+    if (!q) return "";
+    var avant = !p.qid;
+    return '<div class="q-console"><div class="note">' + (avant ? "Question à venir (les équipes ne la voient pas encore)" : "Question en cours") +
+      (p.numero ? " · n° " + p.numero : "") + (q.module ? " · " + E(q.module) : "") + '</div><div class="qc-texte">' + E(q.question || "") + '</div>' +
+      '<div class="qc-options">' + Object.keys(q.options || {}).map(function (L) {
+        return '<span class="' + (L === q.reponse ? "bonne" : "") + '"><b>' + L + '</b> ' + E(q.options[L]) + '</span>';
+      }).join("") + '</div></div>';
+  }
+  /* Informations propres à un jeu (formes des Biscuits…) */
+  function blocSpecifique(id, S, p) {
+    if (id !== "biscuits") return "";
+    var pv = priveJ(id), par = {};
+    Object.keys(S.equipes).forEach(function (eid) { var f = S.equipes[eid].forme; if (f) (par[f] = par[f] || []).push(eid); });
+    if (!Object.keys(par).length) return "";
+    return '<div class="q-console"><div class="note">🍪 Formes choisies</div><table class="t"><tr><th>Forme</th><th>Équipes</th><th>Le biscuit casse à la…</th><th>Erreurs permises</th></tr>' +
+      JEUX.biscuits.FORMES.map(function (f) {
+        var l = par[f.id] || [], m = Number(pv[f.id]) || 2;
+        return '<tr><td><b>' + E(f.nom) + '</b></td><td>' + (l.length ? l.map(function (e) { return E(OLY.numEq(etat.equipes[e])); }).join(", ") : '<span class="note">aucune</span>') + '</td>' +
+          '<td>' + m + (m === 1 ? "re" : "e") + ' mauvaise réponse</td><td>' + (m - 1) + '</td></tr>';
+      }).join("") + '</table></div>';
+  }
+
   /* ---------- rendu du panneau ---------- */
   var LIB_ETAT = { prepare: "Prêt à démarrer", en_cours: "En cours", termine: "Terminé" };
   function rendreJeu() {
@@ -1115,9 +1660,9 @@
 
     var txt = !S ? "Non préparé" : LIB_ETAT[S.etat] + (S.etat === "en_cours" ? (S.auto ? " — enchaînement automatique" : " — pause après cette question") : "");
     $("jeu-etat").innerHTML = '<div class="etat-partie">' + E(J.nom) + ' : <b>' + E(txt) + '</b>' +
-      (S && S.file ? " · question " + Math.min(S.index || 0, S.file.length) + (J.phase === 1 ? " / " + S.file.length : "") : "") +
+      (S && S.file ? " · " + (J.libelleQ || "question").toLowerCase() + " " + Math.min(S.index || 0, S.file.length) + (J.phase === 1 ? " / " + S.file.length : "") : "") +
       (S && S.etat === "en_cours" && p.jeu === id ? ' · <span id="j-chrono"></span>' : "") +
-      (S && S.etat === "en_cours" && J.phase === 1 ? ' · temps de jeu restant <b id="j-chrono-jeu"></b>' : "") + '</div>';
+      (S && S.etat === "en_cours" && (J.phase === 1 || J.limiteTemps) ? ' · temps de jeu restant <b id="j-chrono-jeu"></b>' : "") + '</div>';
 
     var b = (!S || S.etat === "termine" || S.etat === "prepare") ? '<button class="btn" id="j-regles">📖 Présenter les règles</button>' : "";
     if (!S || S.etat === "termine") {
@@ -1165,12 +1710,180 @@
           var e = etat.equipes[eid] || {}, r = res[eid], d = "";
           if (r && p.phase === "revelation") d = r.sansReponse ? '<span class="ko">sans réponse</span>' : r.correct ? '<span class="ok">juste' + (r.points ? " +" + r.points : "") + '</span>' : '<span class="ko">faux</span>';
           if (r && r.rejouee) d = '<span class="note">dalle rejouée</span>';
-          return '<tr><td>' + (i + 1) + '</td><td>' + OLY.num3(e.num || 0) + '</td><td>' + E(e.nom || "") + '</td>' +
+          return '<tr><td>' + (i + 1) + '</td><td>' + OLY.numEq(e) + '</td><td>' + E(e.nom || "") + '</td>' +
             J.detailTable(S, eid, etat.equipes).map(function (x) { return '<td>' + E(x) + '</td>'; }).join("") +
             (J.aScore ? '<td><b>' + J.score(S.equipes[eid], S) + '</b></td><td>' + n100[eid] + '</td><td>' + (bf[eid] ? '<span class="ok">+' + bf[eid] + '</span>' : '—') + '</td><td><b>' + (n100[eid] + (bf[eid] || 0)) + '</b></td>' : "") + '<td>' + d + '</td></tr>';
         }).join("") + '</table>';
     } else $("jeu-suivi").innerHTML = '<p class="note">Réglez le jeu puis cliquez sur « Préparer le jeu » : l\'arène affiche l\'écran de départ.</p>';
+    if (S && S.equipes) $("jeu-suivi").innerHTML = blocQuestionEnCours(id, S, p) + blocSpecifique(id, S, p) + $("jeu-suivi").innerHTML;
     majChronoJeu();
+  }
+
+  /* ======================================================= FIN DE PHASE 1 ET TOURNOI */
+  var MSG_CHANCE = "Équipes éliminées : ce n'est pas fini ! Une compétition de repêchage entre toutes les équipes éliminées aura lieu dans peu de temps. La meilleure rejoindra les finalistes. Restez prêtes !";
+  function T() { return (etat.config || {}).tournoi || {}; }
+  function elimMap() { return (etat.config || {}).elim || {}; }
+  $("aff-final-p1").onclick = function () { db.set("partie", { phase: "classement", qualifies: false, titre: "Classement final de la phase 1" }); };
+  $("elim-allumer").onclick = function () {
+    var n = Math.max(2, Number($("elim-restantes").value) || Number(R().qualifies) || 16);
+    var ordre = OLY.classement(etat.equipes, etat.resultats, etat.jeux).map(function (e) { return e.id; });
+    if (n >= ordre.length) { alert("Le nombre d'équipes restantes doit être inférieur au nombre d'équipes (" + ordre.length + ")."); return; }
+    db.update("", { "config/qualifies": n, partie: { phase: "elimination", etape: "allume", ordre: ordre, restantes: n, intervalle: Math.max(0.5, Number($("elim-intervalle").value) || 1.5) } });
+  };
+  $("elim-eteindre").onclick = function () {
+    var p = etat.partie || {};
+    if (p.phase !== "elimination") { alert("Cliquez d'abord sur « Afficher les dalles »."); return; }
+    if (p.etape === "extinction") { alert("L'extinction est déjà lancée."); return; }
+    var ordre = p.ordre || [], n = Number(p.restantes) || 16, maj = {}, sauvees = {};
+    if (Object.keys(T()).length && !confirm("Un tournoi existe déjà. Le remplacer par les équipes restantes de cette élimination ?")) return;
+    if (jokersActifs()) ordre.slice(n).forEach(function (e) {
+      var im = jokerDispo(e, "immunite");
+      if (im) { sauvees[e] = true; consommer(maj, im); annoncer(maj, "🛡️ " + nomEq(e) + " est sauvée de l'élimination grâce à son immunité !"); }
+    });
+    var restantes = ordre.slice(0, n).concat(ordre.slice(n).filter(function (e) { return sauvees[e]; }));
+    var elim = {};
+    ordre.slice(n).forEach(function (e) { if (!sauvees[e]) elim[e] = "phase1"; });
+    maj["partie/etape"] = "extinction"; maj["partie/debut"] = TS; maj["partie/sauvees"] = sauvees;
+    maj["config/elim"] = elim;
+    maj["config/sauvees"] = Object.assign({}, (etat.config || {}).sauvees || {}, sauvees);
+    maj["config/tournoi"] = { qualifiees: restantes, tours: null, repeche: null };
+    db.update("", maj);
+  };
+  $("aff-chance").onclick = function () { var t = $("msg-chance").value.trim() || MSG_CHANCE; db.set("partie", { phase: "message", message: t, style: "chance" }); };
+  $("aff-lobby2").onclick = function () { db.set("partie", { phase: "lobby", phase2: true }); };
+  $("aff-tournoi").onclick = $("tr-afficher").onclick = function () { db.set("partie", { phase: "tournoi", debut: TS }); };
+
+  /* --- gestion du tableau --- */
+  function ecrireTours(tours) { return db.set("config/tournoi/tours", tours.map(function (t) { return { jeu: t.jeu || "", matchs: t.matchs.map(function (m) { return { a: m.a || "", b: m.b || "", v: m.v || "" }; }) }; })); }
+  function apparier(l, mode) {
+    l = l.slice();
+    if (mode === "hasard") l.sort(function () { return Math.random() - 0.5; });
+    var m = [], n = l.length;
+    if (mode === "classement") { for (var i = 0; i < Math.floor(n / 2); i++) m.push({ a: l[i], b: l[n - 1 - i], v: "" }); }
+    else for (var k = 0; k + 1 < n; k += 2) m.push({ a: l[k], b: l[k + 1], v: "" });
+    return m;
+  }
+  function equipesDuTour(i) {
+    var tours = OLY.toursTournoi(T());
+    if (i === 0) {
+      var cl = OLY.classement(etat.equipes, etat.resultats, etat.jeux).map(function (e) { return e.id; }), q = (T().qualifiees ? (Array.isArray(T().qualifiees) ? T().qualifiees : Object.values(T().qualifiees)) : []);
+      return cl.filter(function (e) { return q.indexOf(e) >= 0; });
+    }
+    return OLY.gagnantsTour(tours[i - 1]).filter(Boolean);
+  }
+  var JEUX_TOUR = ["corde", "indices", "escalier", "face"];
+  function creerTour(i, mode) {
+    var tours = OLY.toursTournoi(T()), l = equipesDuTour(i);
+    if (l.length < 2 || l.length % 2) { alert("Il faut un nombre pair d'équipes (actuellement " + l.length + ")."); return; }
+    var t = { jeu: (tours[i] && tours[i].jeu) || JEUX_TOUR[i] || "", matchs: apparier(l, mode) };
+    if (tours[i] && tours[i].matchs.some(function (m) { return m.v; }) && !confirm("Des vainqueurs sont déjà désignés pour ce tour. Refaire les face-à-face ?")) return;
+    tours = tours.slice(0, i); tours[i] = t;
+    var el = Object.assign({}, elimMap());
+    Object.keys(el).forEach(function (e) { if (el[e] !== "phase1" && Number(String(el[e]).replace("tour", "")) >= i) delete el[e]; });
+    db.update("", { "config/elim": el }).then(function () { return ecrireTours(tours); });
+  }
+  function fixerVainqueurs(liste) {
+    var tours = OLY.toursTournoi(T()), el = Object.assign({}, elimMap()), iMax = 0;
+    liste.forEach(function (x) {
+      var i = x[0], m = tours[i].matchs[x[1]], v = x[2];
+      [m.a, m.b].forEach(function (e) { if (e && el[e] === "tour" + i) delete el[e]; });
+      m.v = v || "";
+      if (v) { var perdant = v === m.a ? m.b : m.a; if (perdant) el[perdant] = "tour" + i; }
+      iMax = Math.max(iMax, i);
+    });
+    tours = tours.slice(0, iMax + 1);   /* les tours suivants sont à refaire */
+    var maj = { "config/elim": el, "config/tournoi/tours": tours.map(function (t) { return { jeu: t.jeu || "", matchs: t.matchs.map(function (m) { return { a: m.a || "", b: m.b || "", v: m.v || "" }; }) }; }) };
+    return db.update("", maj);
+  }
+  function fixerVainqueur(i, k, v) { return fixerVainqueurs([[i, k, v]]); }
+  OLY.fixerVainqueurTournoi = fixerVainqueur;
+  $("tr-depuis-classement").onclick = function () {
+    var n = Math.max(2, Number(R().qualifies) || 16), cl = OLY.classement(etat.equipes, etat.resultats, etat.jeux).map(function (e) { return e.id; });
+    if (!confirm("Créer le tournoi avec les " + n + " premières équipes du classement ? (le nombre se règle dans « équipes restantes »)")) return;
+    var el = {}; cl.slice(n).forEach(function (e) { el[e] = "phase1"; });
+    db.update("", { "config/tournoi": { qualifiees: cl.slice(0, n), tours: null, repeche: null }, "config/elim": el });
+  };
+  $("tr-raz").onclick = function () { if (confirm("Effacer le tableau du tournoi (face-à-face, vainqueurs, repêchage) et les éliminations ?")) db.update("", { "config/tournoi": null, "config/elim": null }); };
+  var cleTournoi = "";
+  function rendreTournoi() {
+    var t = T(), tours = OLY.toursTournoi(t), q = equipesDuTour(0), el = elimMap(), cle = JSON.stringify([t, el, Object.keys(etat.equipes).length]);
+    if (cle === cleTournoi) return;
+    cleTournoi = cle;
+    var nomE = function (e) { var x = etat.equipes[e] || {}; return e ? OLY.numEq(x) + " " + (x.nom || "") : "—"; };
+    var opt = function (l, v) { return '<option value="">—</option>' + l.map(function (e) { return '<option value="' + e + '"' + (e === v ? " selected" : "") + '>' + E(nomE(e)) + '</option>'; }).join(""); };
+    var h = '<h3>Équipes du tournoi (' + q.length + ')</h3>' + (q.length ? '<p class="note">' + q.map(function (e) { return E(OLY.numEq(etat.equipes[e] || {})); }).join(" · ") + '</p>' : '<p class="note">Pas encore d\'équipes : utilisez la salle des dalles (Pilotage) ou « Reprendre les N premières du classement ».</p>');
+    tours.forEach(function (tr, i) {
+      var l = equipesDuTour(i), jeuSel = '<select class="btn btn-petit" data-trjeu="' + i + '"><option value="">jeu à définir</option>' + ORDRE.filter(function (id) { return JEUX[id].phase === 2; }).map(function (id) { return '<option value="' + id + '"' + (tr.jeu === id ? " selected" : "") + '>' + E(JEUX[id].nom) + '</option>'; }).join("") + '</select>';
+      h += '<div class="tr-tour"><h3>' + E(OLY.nomTour(tr.matchs.length * 2)) + ' ' + jeuSel + '</h3>' +
+        '<div class="rangee"><button class="btn btn-petit" data-trnouv="' + i + '" data-mode="hasard">🎲 Tirage au sort</button><button class="btn btn-petit" data-trnouv="' + i + '" data-mode="classement">1re contre dernière</button><button class="btn btn-petit" data-trnouv="' + i + '" data-mode="ordre">Dans l\'ordre du tableau</button></div>' +
+        tr.matchs.map(function (m, k) {
+          return '<div class="tr-match"><span class="note">' + (k + 1) + '.</span><select class="btn btn-petit" data-trsel="' + i + ',' + k + ',a">' + opt(l, m.a) + '</select><b>contre</b><select class="btn btn-petit" data-trsel="' + i + ',' + k + ',b">' + opt(l, m.b) + '</select>' +
+            '<span class="note">vainqueur :</span>' + [m.a, m.b].map(function (e) { return e ? '<button class="btn btn-petit' + (m.v === e ? " btn-vert" : "") + '" data-trv="' + i + ',' + k + ',' + e + '">' + E(OLY.numEq(etat.equipes[e] || {})) + '</button>' : ""; }).join("") +
+            (m.v ? '<button class="btn btn-petit" data-trv="' + i + ',' + k + '," title="Annuler">↺</button>' : "") + '</div>';
+        }).join("") + '</div>';
+    });
+    var n = tours.length, dernier = tours[n - 1];
+    if (!n && q.length >= 2) h += '<div class="rangee" style="margin-top:8px"><b>Créer les ' + E(OLY.nomTour(q.length)) + ' :</b><button class="btn btn-petit btn-or" data-trnouv="0" data-mode="hasard">🎲 au hasard</button><button class="btn btn-petit" data-trnouv="0" data-mode="classement">1re contre dernière</button></div>';
+    if (dernier && OLY.tourComplet(dernier) && dernier.matchs.length > 1) {
+      var w = OLY.gagnantsTour(dernier).length;
+      h += '<div class="rangee" style="margin-top:8px"><b>Créer les ' + E(OLY.nomTour(w)) + ' :</b><button class="btn btn-petit btn-or" data-trnouv="' + n + '" data-mode="ordre">dans l\'ordre du tableau</button><button class="btn btn-petit" data-trnouv="' + n + '" data-mode="hasard">🎲 au hasard</button></div>';
+    }
+    var elims = Object.keys(el).filter(function (e) { return el[e]; });
+    h += '<h3>Repêchage (Pont de verre)</h3><div class="rangee"><select class="btn btn-petit" id="tr-repeche">' + opt(elims.concat(t.repeche && elims.indexOf(t.repeche) < 0 ? [t.repeche] : []), t.repeche || "") + '</select><span class="note">' + elims.length + ' équipe(s) éliminée(s) peuvent jouer le repêchage.</span></div>';
+    var fin = OLY.finalistes(t);
+    h += '<h3>Finale à 3</h3><p>' + (fin.length ? fin.map(function (e) { return '<b>' + E(nomE(e)) + '</b>'; }).join(" · ") : '<span class="note">Les finalistes apparaîtront ici.</span>') + '</p>';
+    $("tr-contenu").innerHTML = h;
+    var all = function (sel, f) { Array.prototype.forEach.call($("tr-contenu").querySelectorAll(sel), f); };
+    all("[data-trnouv]", function (b) { b.onclick = function () { creerTour(Number(b.getAttribute("data-trnouv")), b.getAttribute("data-mode")); }; });
+    all("[data-trv]", function (b) { b.onclick = function () { var x = b.getAttribute("data-trv").split(","); fixerVainqueur(Number(x[0]), Number(x[1]), x[2]); }; });
+    all("[data-trsel]", function (s) {
+      s.onchange = function () {
+        var x = s.getAttribute("data-trsel").split(","), tours2 = OLY.toursTournoi(T()), m = tours2[Number(x[0])].matchs[Number(x[1])];
+        m[x[2]] = s.value; m.v = "";
+        var vus = {}, doublon = false;
+        tours2[Number(x[0])].matchs.forEach(function (mm) { [mm.a, mm.b].forEach(function (e) { if (e) { if (vus[e]) doublon = true; vus[e] = 1; } }); });
+        if (doublon) alert("Attention : une équipe apparaît dans deux face-à-face.");
+        ecrireTours(tours2.slice(0, Number(x[0]) + 1));
+      };
+    });
+    all("[data-trjeu]", function (s) { s.onchange = function () { db.set("config/tournoi/tours/" + s.getAttribute("data-trjeu") + "/jeu", s.value); }; });
+    if ($("tr-repeche")) $("tr-repeche").onchange = function () { db.set("config/tournoi/repeche", this.value || null); };
+  }
+  /* Résultats des jeux reportés automatiquement dans le tableau */
+  function syncTournoi() {
+    var t = T(), cur = OLY.tourEnCours(t);
+    if (cur) {
+      var lot = [];
+      cur.tour.matchs.forEach(function (m, k) {
+        if (m.v || !m.a || !m.b) return;
+        ORDRE.filter(function (id) { return JEUX[id].phase === 2 && id !== "pont" && id !== "face"; }).forEach(function (id) {
+          var S = SJ(id); if (!S || !S.equipes || !S.equipes[m.a] || !S.equipes[m.b] || envoyes["trs:" + cur.index + k + m.a + m.b]) return;
+          var sa = S.equipes[m.a].statut, sb = S.equipes[m.b].statut;
+          if (sa === "qualifie" && sb === "elimine") { envoyes["trs:" + cur.index + k + m.a + m.b] = 1; lot.push([cur.index, k, m.a]); }
+          else if (sb === "qualifie" && sa === "elimine") { envoyes["trs:" + cur.index + k + m.a + m.b] = 1; lot.push([cur.index, k, m.b]); }
+        });
+      });
+      if (lot.length) fixerVainqueurs(lot);
+    }
+    var P = SJ("pont");
+    if (P && P.etat === "termine" && P.gagnant && !t.repeche && !envoyes["trp:" + P.gagnant]) { envoyes["trp:" + P.gagnant] = 1; db.set("config/tournoi/repeche", P.gagnant); }
+  }
+  /* Participants proposés : tour en cours (duels), éliminées (repêchage), finalistes (finale) */
+  function participantsTournoi(id) {
+    var t = T();
+    if (id === "pont") { var el = elimMap(), l = Object.keys(el).filter(function (e) { return el[e] && etat.equipes[e]; }); return l.length >= 2 ? l : null; }
+    if (id === "face") { var f = OLY.finalistes(t); return f.length >= 2 ? f : null; }
+    var cur = OLY.tourEnCours(t);
+    if (cur && JEUX[id].phase === 2) { var l2 = []; cur.tour.matchs.forEach(function (m) { if (m.a) l2.push(m.a); if (m.b) l2.push(m.b); }); return l2.length >= 2 ? l2 : null; }
+    return null;
+  }
+  /* Ordre des duels : a1, a2, … puis …, b2, b1 (le moteur oppose i et n-1-i) */
+  function ordreDuels(eids) {
+    var cur = OLY.tourEnCours(T());
+    if (!cur) return eids;
+    var A = [], B = [];
+    cur.tour.matchs.forEach(function (m) { if (eids.indexOf(m.a) >= 0 && eids.indexOf(m.b) >= 0) { A.push(m.a); B.unshift(m.b); } });
+    return A.length * 2 === eids.length ? A.concat(B) : eids;
   }
 
   /* ======================================================= PRÉSENTATIONS */
@@ -1356,7 +2069,13 @@
     equipes: ["Ouvrir l'onglet", function () { document.querySelector('[data-onglet="o-equipes"]').click(); }],
     presentations: ["Ouvrir l'onglet", function () { document.querySelector('[data-onglet="o-pres"]').click(); }],
     reglages: ["Ouvrir l'onglet", function () { document.querySelector('[data-onglet="o-reglages"]').click(); }],
-    questions: ["Importer", function () { $("fichier-csv").scrollIntoView({ block: "center" }); $("fichier-csv").focus(); }]
+    questions: ["Importer", function () { $("fichier-csv").scrollIntoView({ block: "center" }); $("fichier-csv").focus(); }],
+    finalp1: ["▶ Afficher", function () { $("aff-final-p1").click(); }],
+    dalles: ["Aller aux dalles", function () { $("elim-restantes").scrollIntoView({ block: "center" }); }],
+    chance: ["▶ Afficher", function () { $("aff-chance").click(); }],
+    lobby2: ["▶ Afficher", function () { $("aff-lobby2").click(); }],
+    tournoi: ["Ouvrir l'onglet", function () { document.querySelector('[data-onglet="o-tournoi"]').click(); }],
+    tableau: ["▶ Afficher", function () { $("aff-tournoi").click(); }]
   };
   function actionEtape(a) {
     if (!a) return null;
@@ -1366,15 +2085,18 @@
     return ACTIONS[m[0]] || null;
   }
   function derouleDefaut() {
-    var fin = OLY.jeuFinal(etat.config), n = 0, l = [];
+    var n = 0, l = [];
     function e(g, t, a) { l.push({ id: "d" + (++n), groupe: g, texte: t, action: a || "" }); }
-    var G1 = "Avant le jour J", G2 = "Installation (le matin)", G3 = "Accueil des équipes", G4 = "Phase 1", G5 = "Pause", G6 = "Phase 2", G7 = "Finale", G8 = "Clôture";
+    var G1 = "Avant le jour J", G2 = "Installation (le matin)", G3 = "Accueil des équipes", G4 = "Phase 1", G5 = "Fin de la phase 1",
+        G6 = "Phase 2 — le tournoi", G7 = "Repêchage", G8 = "Finale", G9 = "Clôture";
     e(G1, "Republier les règles Firebase (après chaque mise à jour)");
     e(G1, "Importer la banque de questions (CSV)", "questions");
-    e(G1, "Créer les équipes et imprimer les cartes avec les codes", "equipes");
+    e(G1, "Importer la banque de mots du jeu des Indices (CSV)", "questions");
+    e(G1, "Déposer les musiques son/soleil.mp3 et son/carrousel.mp3 (facultatif)");
+    e(G1, "Créer les équipes par école et imprimer les cartes avec les codes", "equipes");
     e(G1, "Vérifier l'en-tête (logos) et les titres", "reglages");
     e(G1, "Relire la présentation générale et les règles des jeux", "presentations");
-    e(G1, "Faire une répétition avec 2 ou 3 téléphones");
+    e(G1, "Faire une répétition complète avec les équipes virtuelles");
     e(G2, "Brancher le vidéoprojecteur (écran étendu) et la télécommande");
     e(G2, "Ouvrir l'arène, la passer en plein écran (F11)", "arene");
     e(G2, "Cliquer sur « Activer le son » sur l'arène et régler le volume");
@@ -1382,25 +2104,38 @@
     e(G2, "Vérifier la connexion Internet de la salle");
     e(G2, "Remettre la partie à zéro après les essais (Réglages → Nouvelle partie)", "reglages");
     e(G3, "Afficher la salle d'attente (QR code)", "lobby");
-    e(G3, "Distribuer les cartes (numéro et code) aux équipes");
+    e(G3, "Distribuer les cartes (équipe et code) aux équipes");
     e(G3, "Présentation générale", "ouverture");
     e(G3, "Vérifier que toutes les équipes sont connectées", "lobby");
-    ["libre", "soleil", "biscuits", "billes", "cartes"].forEach(function (id) {
+    ["soleil", "battle", "billes", "carrousel"].forEach(function (id) {
       e(G4, "Règles : " + JEUX[id].nom, "regles:" + id);
       e(G4, "Jouer : " + JEUX[id].nom, "jeu:" + id);
     });
-    e(G5, "Afficher le classement de la phase 1", "classement");
-    e(G5, "Annoncer les qualifiés", "qualifies");
+    e(G5, "Afficher le classement final de la phase 1", "finalp1");
     e(G5, "Lancer la pause (durée et raison)", "pause");
-    ["corde", "pont", "sablier", "face"].filter(function (id) { return id !== fin; }).forEach(function (id) {
-      e(G6, "Règles : " + JEUX[id].nom, "regles:" + id);
-      e(G6, "Jouer : " + JEUX[id].nom, "jeu:" + id);
-    });
-    e(G7, "Règles : " + JEUX[fin].nom, "regles:" + fin);
-    e(G7, "Jouer la finale : " + JEUX[fin].nom, "jeu:" + fin);
-    e(G8, "Afficher le palmarès", "palmares");
-    e(G8, "Remise des prix et photo de groupe");
-    e(G8, "Noter ou photographier le classement final", "classement");
+    e(G5, "Salle des dalles : afficher puis éteindre les équipes éliminées", "dalles");
+    e(G5, "Message « seconde chance » pour les équipes éliminées", "chance");
+    e(G5, "Déconnecter les équipes éliminées (onglet Équipes → sélection « éliminées » → 🔌)", "equipes");
+    e(G5, "Salle d'attente de la phase 2 : reconnexion des qualifiées", "lobby2");
+    e(G6, "Tirage des face-à-face (onglet Tournoi) et affichage du tableau", "tournoi");
+    e(G6, "Règles : Tir à la corde", "regles:corde");
+    e(G6, "Jouer : Tir à la corde (16 → 8) — le tableau se met à jour", "jeu:corde");
+    e(G6, "Tour suivant (8 → 4) : créer le tour dans l'onglet Tournoi", "tournoi");
+    e(G6, "Règles : Les Indices", "regles:indices");
+    e(G6, "Jouer : Les Indices (8 → 4) — le tableau se met à jour", "jeu:indices");
+    e(G6, "Tour suivant (4 → 2) : créer les demi-finales dans l'onglet Tournoi", "tournoi");
+    e(G6, "Règles : L'Escalier", "regles:escalier");
+    e(G6, "Jouer : L'Escalier (4 → 2) — le tableau se met à jour", "jeu:escalier");
+    e(G6, "Afficher le tableau du tournoi", "tableau");
+    e(G7, "Redonner l'accès aux équipes éliminées (nouvelles cartes si besoin)", "equipes");
+    e(G7, "Règles : Pont de verre", "regles:pont");
+    e(G7, "Jouer : Pont de verre (l'équipe repêchée rejoint la finale)", "jeu:pont");
+    e(G8, "Afficher le tableau : les 3 finalistes", "tableau");
+    e(G8, "Règles : la finale au buzzer", "regles:face");
+    e(G8, "Jouer la finale (3 manches, une par étudiant)", "jeu:face");
+    e(G9, "Afficher le palmarès", "palmares");
+    e(G9, "Remise des prix et photo de groupe");
+    e(G9, "Noter ou photographier le classement final", "classement");
     return l;
   }
   function enTab(v) { if (!v) return null; if (Array.isArray(v)) return v.filter(Boolean); return Object.keys(v).sort(function (a, b) { return a - b; }).map(function (k) { return v[k]; }).filter(Boolean); }
@@ -1498,10 +2233,12 @@
     db.on("config", function (v) {
       var premier = etat.config === null;
       etat.config = v;
-      if (!v) { var d = OLY.reglages({}); d.qualifies = 6; delete d.dureeParDefaut; db.set("config", d); return; }
+      if (!v) { var d = OLY.reglages({}); d.qualifies = 16; delete d.dureeParDefaut; db.set("config", d); return; }
       var ae = document.activeElement;
       if (premier || !ae || !((ae.id && ae.id.indexOf("r-") === 0) || ae.hasAttribute("data-zone"))) remplirReglages();
-      rendreSon(); rendreJokers(); if (etat.deroule) rendreEtapeCourante();
+      rendreSon(); rendreJokers(); rendreEquipes(); rendreTournoi(); syncTournoi(); if (etat.deroule) rendreEtapeCourante();
+      if (document.activeElement !== $("elim-restantes")) $("elim-restantes").value = Number(R().qualifies) || 16;
+      if (!$("msg-chance").value) $("msg-chance").value = MSG_CHANCE;
     });
     db.on("equipes", function (v) { etat.equipes = v || {}; rendreEquipes(); });
     db.on("prive/equipes", function (v) { etat.codes = v || {}; rendreEquipes(); });
@@ -1512,8 +2249,13 @@
     });
     db.on("prive/jouees", function (v) { etat.jouees = v || {}; rendreQuestions(); });
     db.on("resultats", function (v) { etat.resultats = v || {}; majDynamique(); rendrePilotage(); });
-    db.on("jeux", function (v) { etat.jeux = v || {}; majDynamique(); rendreJeu(); });
+    db.on("jeux", function (v) { etat.jeux = v || {}; majDynamique(); rendreJeu(); syncTournoi(); });
     db.on("prive/jeux", function (v) { etat.priveJeux = v || {}; });
+    db.on("pontRep", function (v) { etat.pontRep = v || {}; });
+    db.on("carrRep", function (v) { etat.carrRep = v || {}; });
+    db.on("escalierSecu", function (v) { etat.escalierSecu = v || {}; });
+    db.on("prive/mots", function (v) { etat.mots = v || {}; var n = Object.keys(etat.mots).length; $("info-mots").textContent = n ? n + " mots dans la banque" : "aucun mot"; rendreJeu(); });
+    db.on("indicesRep", function (v) { etat.indicesRep = v || {}; if (jeuOuvert === "indices") rendreJeu(); });
     db.on("jokers", function (v) { etat.jokers = v || {}; rendreJokers(); });
     db.on("jokersUse", function (v) { etat.jokersUse = v || {}; });
     db.on("presentations", function (v) { etat.pres = v || {}; chargerEditeur(); clePres = ""; rendrePresBarre(); });
@@ -1533,7 +2275,7 @@
         etat.actionsCourantes = {}; cleActionsC = ca;
         stopActionsC = ca ? db.on("actions/" + ca, function (a) { etat.actionsCourantes = a || {}; }) : null;
       }
-      rendrePilotage(); rendreJeu(); rendrePresBarre();
+      rendrePilotage(); rendreJeu(); rendrePresBarre(); rendreJokerBarre();
     });
   }).catch(function (e) {
     bloquer('<h1>Connexion impossible</h1><p class="ko">' + E(e.message) + '</p><p>Vérifiez la configuration dans js/config.js (voir LISEZMOI).</p>');

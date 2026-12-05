@@ -144,7 +144,7 @@
   /* ================================================== 2. LES BISCUITS */
   var FORMES = [{ id: "cercle", nom: "Cercle" }, { id: "triangle", nom: "Triangle" }, { id: "etoile", nom: "Étoile" }, { id: "parapluie", nom: "Parapluie" }];
   J.biscuits = {
-    id: "biscuits", num: 2, nom: "Les Biscuits", phase: 1, aScore: true, avecParticipants: true, FORMES: FORMES,
+    id: "biscuits", num: 0, etiquette: "Jeu de réserve", nom: "Les Biscuits", phase: 1, aScore: true, avecParticipants: true, FORMES: FORMES,
     REGLAGES: Object.assign({}, COMMUNS, { nbQuestions: 25, dureeQ: 35, tempsMaxMin: 30, nbParticipants: 0, dureeChoix: 40,
       pointsBonne: 2, bonusVitesse: [1, 1, 1], bonusFin: 10 }),
     PRIVE: { cercle: 2, triangle: 3, etoile: 4, parapluie: 5 },
@@ -160,11 +160,13 @@
              { id: "parapluie", label: "Fissures max · parapluie (secret)", type: "nombre", prive: true }].concat(CHAMPS_COMMUNS),
     actionDepart: "forme",
     init: function (eids) { var e = {}; eids.forEach(function (id) { e[id] = { fissures: 0, points: 0 }; }); return { equipes: e, nbCasses: 0 }; },
-    appliquerAction: function (S, type, actions) {
-      var maj = {};
+    appliquerAction: function (S, type, actions, prive) {
+      var maj = {}, pv = Object.assign({}, this.PRIVE, prive || {});
       participants(S).forEach(function (eid) {
         var f = (actions || {})[eid];
-        maj["equipes/" + eid + "/forme"] = FORMES.some(function (x) { return x.id === f; }) ? f : "cercle";
+        f = FORMES.some(function (x) { return x.id === f; }) ? f : "cercle";
+        maj["equipes/" + eid + "/forme"] = f;
+        maj["equipes/" + eid + "/maxFissures"] = Number(pv[f]) || 2;
       });
       return maj;
     },
@@ -195,7 +197,7 @@
     },
     entete: function (S, eid) {
       var st = S.equipes[eid] || {}, f = FORMES.filter(function (x) { return x.id === st.forme; })[0];
-      return (f ? f.nom + " · " : "") + (st.fissures || 0) + " fissure" + ((st.fissures || 0) > 1 ? "s" : "") + " · " + (st.points || 0) + " pts";
+      return (f ? f.nom + " · " : "") + (st.fissures || 0) + (st.maxFissures ? "/" + st.maxFissures : "") + " fissure" + ((st.fissures || 0) > 1 ? "s" : "") + " · " + (st.points || 0) + " pts";
     },
     statut: function (S, eid) {
       var st = S.equipes[eid];
@@ -258,7 +260,7 @@
 
   /* ================================================== 4. TIR À LA CORDE */
   J.corde = {
-    id: "corde", num: 4, nom: "Tir à la corde", phase: 2, aScore: false,
+    id: "corde", num: 5, nom: "Tir à la corde", phase: 2, aScore: false, duels: true,
     REGLAGES: Object.assign({}, COMMUNS, { nbQuestions: 40, dureeQ: 30, crans: 3, maxQuestions: 15, nbParticipants: 6 }),
     champs: [{ id: "crans", label: "Crans pour gagner un duel", type: "nombre" },
              { id: "maxQuestions", label: "Questions avant la mort subite", type: "nombre" },
@@ -334,7 +336,7 @@
       var st = S.equipes[eid] || {}, adv = this.adversaire(S, eid);
       if (!adv) return "";
       var d = S.duels[st.duel], avance = st.cote === "a" ? -d.pos : d.pos;
-      return "Contre " + OLY.num3((equipes[adv] || {}).num || 0) + " · corde " + (avance > 0 ? "+" : "") + avance;
+      return "Contre " + OLY.numEq((equipes[adv] || {})) + " · corde " + (avance > 0 ? "+" : "") + avance;
     },
     statut: function (S, eid) {
       var st = S.equipes[eid];
@@ -350,83 +352,404 @@
     colonnes: ["Duel", "Statut"]
   };
 
-  /* ================================================== 5. PONT DE VERRE */
+  /* ================================================== 5. PONT DE VERRE (repêchage, chaque équipe à son rythme) */
   J.pont = {
-    id: "pont", num: 5, nom: "Pont de verre", phase: 2, aScore: false,
-    REGLAGES: Object.assign({}, COMMUNS, { nbQuestions: 40, dureeQ: 25, dalles: 8, departage: "temps", types: "vf", nbParticipants: 3 }),
-    champs: [{ id: "dalles", label: "Nombre de dalles", type: "nombre" },
-             { id: "departage", label: "Si plusieurs équipes traversent", type: "choix", options: [["temps", "Temps de réponse cumulé"], ["mort_subite", "Mort subite"]] },
-             { id: "types", label: "Questions utilisées", type: "choix", options: [["vf", "Vrai / faux seulement"], ["tous", "Toutes les questions"]] },
-             { id: "nbParticipants", label: "Nombre d'équipes en jeu", type: "nombre", participants: true }].concat(CHAMPS_COMMUNS),
+    id: "pont", num: 0, etiquette: "Repêchage", nom: "Pont de verre", phase: 2, aScore: false, perso: true,
+    REGLAGES: Object.assign({}, COMMUNS, { nbQuestions: 400, dureeQ: 30, tempsMaxMin: 15, limites: [3, 3, 2, 2, 2, 1], nbParticipants: 0, ordre: "hasard" }),
+    champs: [{ id: "limites", label: "Dalles : mauvaises réponses qui brisent chaque dalle (ex. 3,3,2,2,1 = 5 dalles)", type: "liste" },
+             { id: "dureeQ", label: "Temps maximum par question (s) — au-delà, compte comme une erreur", type: "nombre" },
+             { id: "tempsMaxMin", label: "Temps maximum du jeu (min)", type: "nombre" },
+             { id: "nbParticipants", label: "Équipes en jeu (0 = toutes les cochées)", type: "nombre", participants: true },
+             { id: "module", label: "Module", type: "module" },
+             { id: "exclureJouees", label: "exclure les questions déjà jouées", type: "case" }],
     avecParticipants: true,
-    init: function (eids) { var e = {}; eids.forEach(function (id) { e[id] = { dalle: 0, temps: 0 }; }); return { equipes: e, nbChutes: 0 }; },
-    actifs: function (S) {
-      var c = cfgDe(this, S);
-      return participants(S).filter(function (e) {
-        var st = S.equipes[e];
-        return !st.tombe && !(st.arrive && c.departage === "temps") && !S.gagnant;
-      });
+    limites: function (S) { var l = liste(cfgDe(this, S).limites).map(function (x) { return Math.max(1, Number(x) || 1); }); return l.length ? l : [3, 3, 2, 2, 1]; },
+    init: function (eids) {
+      var e = {};
+      eids.forEach(function (id, i) { e[id] = { dalle: 0, erreurs: 0, erreursTot: 0, nbQ: 0, temps: 0, rang: i }; });
+      return { equipes: e };
     },
-    avancer: function (S, q, p, reps, ctx) {
-      var c = cfgDe(this, S), act = this.actifs(S), ev = evaluer(q, p, reps, act, ctx.tol), maj = {}, res = {};
-      var justes = act.filter(function (e) { return ev[e].correct; }), rejouee = justes.length === 0, nb = Number(S.nbChutes) || 0;
-      var etats = {};
-      participants(S).forEach(function (e) { etats[e] = Object.assign({}, S.equipes[e]); });
-      act.forEach(function (eid) {
-        var l = ev[eid], st = etats[eid];
-        if (rejouee) { res[eid] = Object.assign(base(l), { rejouee: true, points: 0, unite: "dalle" }); return; }
-        if (l.correct) { st.dalle = (st.dalle || 0) + 1; st.temps = (st.temps || 0) + l.tempsMs; if (st.dalle >= c.dalles) st.arrive = true; }
-        else { st.tombe = true; st.ordreChute = ++nb; }
-        maj["equipes/" + eid] = st;
-        res[eid] = Object.assign(base(l), { points: l.correct ? 1 : 0, tombe: !!st.tombe, unite: "dalle" });
-      });
-      maj.nbChutes = nb;
-      if (rejouee) maj.rejouee = (Number(S.rejouee) || 0) + 1;
-      /* gagnant ? */
-      var restants = Object.keys(etats).filter(function (e) { return !etats[e].tombe; });
-      var enRoute = restants.filter(function (e) { return !etats[e].arrive; });
-      var g = null;
-      if (restants.length === 1) g = restants[0];
-      else if (restants.length > 1 && enRoute.length === 0 && c.departage === "temps") {
-        g = restants.sort(function (a, b) { return etats[a].temps - etats[b].temps; })[0];
-      }
-      if (g) maj.gagnant = g;
-      return { maj: maj, resultats: res };
-    },
-    fini: function (S) { return !!S.gagnant; },
-    forcer: function (S) {
-      var r = participants(S).filter(function (e) { return !S.equipes[e].tombe; })
-        .sort(function (a, b) { return (S.equipes[b].dalle - S.equipes[a].dalle) || (S.equipes[a].temps - S.equipes[b].temps); });
-      return r.length ? { gagnant: r[0] } : {};
-    },
-    score: function () { return 0; },
+    actifs: function (S) { return participants(S).filter(function (e) { var st = S.equipes[e]; return !st.statut; }); },
+    fini: function (S) { return !!S.gagnant || this.actifs(S).length === 0; },
     classement: function (S) {
       return participants(S).sort(function (a, b) {
-        if (S.gagnant === a) return -1; if (S.gagnant === b) return 1;
         var x = S.equipes[a], y = S.equipes[b];
-        return (!!x.tombe - !!y.tombe) || (y.dalle - x.dalle) || (x.temps - y.temps);
+        return ((S.gagnant === b) - (S.gagnant === a)) || ((y.dalle || 0) - (x.dalle || 0)) || ((x.erreursTot || 0) - (y.erreursTot || 0)) || ((x.temps || 0) - (y.temps || 0));
       });
     },
-    entete: function (S, eid) { var st = S.equipes[eid] || {}; return "Dalle " + (st.dalle || 0) + " / " + cfgDe(this, S).dalles; },
+    forcer: function (S) {
+      var g = this.classement(S)[0], maj = { gagnant: g };
+      participants(S).forEach(function (e) { maj["equipes/" + e + "/statut"] = e === g ? "gagnant" : (S.equipes[e].statut || "tombe"); });
+      return maj;
+    },
+    entete: function (S, eid) {
+      var st = S.equipes[eid] || {}, l = this.limites(S);
+      if (st.statut === "gagnant") return "Pont traversé !";
+      if (st.statut === "tombe") return "Tombés en dalle " + (Math.min(st.dalle, l.length - 1) + 1);
+      return "Dalle " + (st.dalle + 1) + " / " + l.length + " · erreurs " + (st.erreurs || 0) + " / " + l[st.dalle];
+    },
     statut: function (S, eid) {
       var st = S.equipes[eid];
-      if (!st) return { negatif: true, titre: "Hors jeu", texte: "Votre équipe ne participe pas à la finale." };
-      if (S.gagnant === eid) return { titre: "CHAMPIONS !", texte: "Vous remportez les Olympiades de la Finance !" };
-      if (st.tombe) return { negatif: true, titre: "Vous êtes tombés", texte: "Votre équipe quitte le pont. Bravo pour ce parcours !" };
-      if (S.gagnant) return { titre: "Finale terminée", texte: "Bravo pour votre parcours jusqu'en finale !" };
-      if (st.arrive && cfgDe(this, S).departage === "temps") return { titre: "Pont traversé !", texte: "Attendez les autres équipes : le temps cumulé départagera." };
+      if (!st) return null;
+      if (st.statut === "gagnant") return { titre: S.gagnant === eid && st.dalle < this.limites(S).length ? "Repêchés !" : "Pont traversé !", texte: "Votre équipe rejoint les finalistes. Bravo !" };
+      if (st.statut === "tombe") return { titre: "La vitre s'est brisée…", texte: st.tombePar ? "Une autre équipe a traversé le pont en premier." : "Trop d'erreurs sur la dalle " + (st.dalle + 1) + ".", negatif: true };
+      return null;
+    },
+    detailTable: function (S, eid) {
+      var st = S.equipes[eid] || {}, l = this.limites(S);
+      return [Math.min(st.dalle, l.length) + " / " + l.length, st.statut ? "—" : (st.erreurs || 0) + " / " + l[st.dalle], st.erreursTot || 0,
+        st.statut === "gagnant" ? "🏆 gagnante" : st.statut === "tombe" ? "💥 tombée" : "en jeu"];
+    },
+    colonnes: ["Dalles franchies", "Erreurs dalle", "Erreurs total", "État"]
+  };
+
+
+
+  /* ================================================== 2. BATTLE ROYALE (phase 1) */
+  /* Même question pour toutes les équipes encore en vie. Au bout de N mauvaises réponses
+     (ou absences de réponse), la dalle de l'équipe s'éteint. Dernière équipe debout = survivante. */
+  J.battle = {
+    id: "battle", num: 2, nom: "Battle royale", phase: 1, aScore: true, avecParticipants: true,
+    REGLAGES: Object.assign({}, COMMUNS, { nbQuestions: 60, dureeQ: 25, pause: 5, tempsMaxMin: 25, nbParticipants: 0, maxErreurs: 2,
+      pointsBonne: 2, bonusVitesse: [1, 1, 1], bonusSurvie: 30, bonusFin: 10 }),
+    champs: [{ id: "maxErreurs", label: "Mauvaises réponses avant élimination", type: "nombre" },
+             { id: "nbQuestions", label: "Nombre de questions (au plus)", type: "nombre" },
+             { id: "tempsMaxMin", label: "Temps maximum (min)", type: "nombre" },
+             { id: "nbParticipants", label: "Équipes en jeu (0 = toutes)", type: "nombre", participants: true },
+             { id: "pointsBonne", label: "Points par bonne réponse", type: "nombre" },
+             { id: "bonusVitesse", label: "Bonus vitesse (1re, 2e, 3e…)", type: "liste" },
+             { id: "bonusSurvie", label: "Bonus de survie de la survivante (les autres selon leur ordre d'élimination)", type: "nombre" },
+             { id: "bonusFin", label: "Bonus de fin de jeu (équipes encore en vie à la fin)", type: "nombre" }].concat(CHAMPS_COMMUNS),
+    init: function (eids) { var e = {}; eids.forEach(function (id) { e[id] = { points: 0, erreurs: 0 }; }); return { equipes: e, nbElim: 0 }; },
+    actifs: function (S) { return participants(S).filter(function (e) { return !S.equipes[e].elimine; }); },
+    vies: function (S, eid) { var st = S.equipes[eid] || {}; return Math.max(0, (Number(cfgDe(this, S).maxErreurs) || 2) - (Number(st.erreurs) || 0)); },
+    avancer: function (S, q, p, reps, ctx) {
+      var self = this, md = M(ctx), c = cfgDe(this, S), act = this.actifs(S), ev = evaluer(q, p, sansGel(reps, md.gel), act, ctx.tol), maj = {}, res = {};
+      var max = Number(c.maxErreurs) || 2, tombent = [];
+      act.forEach(function (eid) {
+        var l = ev[eid], st = S.equipes[eid], bonus = 0, gain = 0, err = Number(st.erreurs) || 0;
+        if (l.correct) { bonus = liste(c.bonusVitesse)[l.rang - 1] || 0; gain = (Number(c.pointsBonne) || 0) + bonus; if (md.double[eid]) gain *= 2; }
+        else if (!md.passe[eid]) err += md.mal[eid] ? 2 : 1;
+        res[eid] = Object.assign(base(l), { bonus: bonus, points: gain, unite: "pts", erreur: !l.correct && !md.passe[eid], double: !!(l.correct && md.double[eid]),
+          neutre: !!(!l.correct && md.passe[eid]), maudit: !!(!l.correct && md.mal[eid] && !md.passe[eid]), gele: !!md.gel[eid] });
+        maj["equipes/" + eid + "/points"] = (Number(st.points) || 0) + gain;
+        maj["equipes/" + eid + "/erreurs"] = Math.min(err, max);
+        if (err >= max) tombent.push(eid);
+      });
+      /* tout le monde tomberait d'un coup : personne n'est éliminé, chacun garde une vie */
+      if (tombent.length && tombent.length === act.length) {
+        tombent.forEach(function (eid) { maj["equipes/" + eid + "/erreurs"] = max - 1; res[eid].sauve = true; });
+        maj.sursis = (Number(S.sursis) || 0) + 1;
+        Object.keys(res).forEach(function (e) { res[e].sursisGeneral = true; });
+        return { maj: maj, resultats: res };
+      }
+      /* ordre d'élimination entre équipes tombées sur la même question : la moins bonne d'abord */
+      var nb = Number(S.nbElim) || 0;
+      tombent.sort(function (a, b) {
+        var x = S.equipes[a], y = S.equipes[b];
+        return ((x.points || 0) + (res[a].points || 0)) - ((y.points || 0) + (res[b].points || 0)) || (Number(x.justes) || 0) - (Number(y.justes) || 0);
+      }).forEach(function (eid) {
+        nb++; maj["equipes/" + eid + "/elimine"] = true; maj["equipes/" + eid + "/ordreElim"] = nb; maj["equipes/" + eid + "/numeroQ"] = p.numero || 0;
+        res[eid].elimine = true; res[eid].ordreElim = nb;
+      });
+      maj.nbElim = nb;
+      if (act.length - tombent.length === 1) { var surv = act.filter(function (e) { return tombent.indexOf(e) < 0; })[0]; maj.survivante = surv; res[surv].survivante = true; }
+      return { maj: maj, resultats: res };
+    },
+    fini: function (S) { return this.actifs(S).length <= 1; },
+    bonusRang: function (S, eid) {
+      var st = S.equipes[eid] || {}, n = participants(S).length, b = Number(cfgDe(this, S).bonusSurvie) || 0;
+      if (n < 2 || !b) return 0;
+      if (st.elimine) return Math.round(b * ((Number(st.ordreElim) || 1) - 1) / (n - 1));
+      if (this.actifs(S).length === 1) return b;
+      return Math.round(b * (Number(S.nbElim) || 0) / (n - 1));
+    },
+    score: function (st, S) { var eid = null; Object.keys((S && S.equipes) || {}).forEach(function (e) { if (S.equipes[e] === st) eid = e; }); return (Number(st.points) || 0) + (eid ? this.bonusRang(S, eid) : 0); },
+    classement: function (S) {
+      return participants(S).sort(function (a, b) {
+        var x = S.equipes[a], y = S.equipes[b];
+        return (!!x.elimine - !!y.elimine) || ((y.ordreElim || 0) - (x.ordreElim || 0)) || ((x.erreurs || 0) - (y.erreurs || 0)) || ((y.points || 0) - (x.points || 0));
+      });
+    },
+    entete: function (S, eid) {
+      var st = S.equipes[eid] || {};
+      if (st.elimine) return "Éliminés · " + (st.points || 0) + " pts";
+      var v = this.vies(S, eid), h = ""; for (var i = 0; i < v; i++) h += "❤️";
+      return (h || "—") + " · " + (st.points || 0) + " pts";
+    },
+    statut: function (S, eid) {
+      var st = S.equipes[eid];
+      if (!st) return null;
+      if (st.elimine) return { titre: "Votre dalle s'est éteinte", texte: "Votre équipe est éliminée du Battle royale (" + (participants(S).length - st.ordreElim + 1) + "e). Vos points restent acquis. Regardez la suite à l'écran !", negatif: true };
+      if (S.survivante === eid) return { titre: "🏆 Dernière équipe debout !", texte: "Vous êtes la survivante du Battle royale." };
       return null;
     },
     detailTable: function (S, eid) {
       var st = S.equipes[eid] || {};
-      return [(st.dalle || 0) + " · " + OLY.formatTemps(st.temps || 0), S.gagnant === eid ? "🏆 champion" : st.tombe ? "💥 tombée" : st.arrive ? "traversé" : "sur le pont"];
+      return [st.elimine ? "⬛ éliminée (" + (participants(S).length - st.ordreElim + 1) + "e)" : S.survivante === eid ? "🏆 survivante" : "en vie", this.vies(S, eid), st.points || 0, this.bonusRang(S, eid)];
     },
-    colonnes: ["Dalle · temps", "État"]
+    colonnes: ["État", "Vies", "Points", "Bonus survie"]
   };
 
-  /* ================================================== 6. DUEL DES CARTES */
+  /* ================================================== 7. L'ESCALIER (phase 2, demi-finales) */
+  /* Deux équipes par escalier. Bonne réponse : +1 marche ; erreur : −1 (jamais sous la marche sécurisée) ;
+     à la Ne erreur, retour à la marche sécurisée (ou au pied) et compteur remis à zéro. */
+  J.escalier = {
+    id: "escalier", num: 7, nom: "L'Escalier", phase: 2, aScore: false, duels: true, limiteTemps: true, avecParticipants: true,
+    REGLAGES: Object.assign({}, COMMUNS, { nbQuestions: 60, dureeQ: 25, pause: 5, marches: 8, recul: 1, erreursChute: 3, tempsMaxMin: 12,
+      nbParticipants: 4, croissante: true }),
+    champs: [{ id: "marches", label: "Nombre de marches", type: "nombre" },
+             { id: "recul", label: "Marches perdues par mauvaise réponse", type: "nombre" },
+             { id: "erreursChute", label: "Mauvaises réponses avant la chute (retour au palier sécurisé)", type: "nombre" },
+             { id: "tempsMaxMin", label: "Temps maximum (min) — ensuite, la plus haute gagne", type: "nombre" },
+             { id: "nbQuestions", label: "Questions au plus", type: "nombre" },
+             { id: "nbParticipants", label: "Nombre d'équipes en jeu", type: "nombre", participants: true },
+             { id: "croissante", label: "difficulté croissante (niveau 1, puis 2, puis 3 d'après le fichier)", type: "case" }].concat(CHAMPS_COMMUNS),
+    init: function (eids) {
+      var e = {}, duels = {}, n = eids.length, k = 0;
+      for (var i = 0; i < Math.floor(n / 2); i++) {
+        var a = eids[i], b = eids[n - 1 - i];
+        duels[k] = { a: a, b: b };
+        e[a] = { statut: "en_jeu", duel: k, cote: "a", marche: 0, erreurs: 0, erreursTot: 0 };
+        e[b] = { statut: "en_jeu", duel: k, cote: "b", marche: 0, erreurs: 0, erreursTot: 0 };
+        k++;
+      }
+      if (n % 2) e[eids[Math.floor(n / 2)]] = { statut: "qualifie", exempt: true, marche: 0 };
+      return { equipes: e, duels: duels };
+    },
+    actifs: function (S) { return participants(S).filter(function (e) { return S.equipes[e].statut === "en_jeu"; }); },
+    compare: function (x, y) {   /* < 0 : x devant */
+      return ((y.marche || 0) - (x.marche || 0)) || ((x.erreursTot || 0) - (y.erreursTot || 0)) || ((y.justes || 0) - (x.justes || 0)) || ((x.tempsJustes || 0) - (y.tempsJustes || 0));
+    },
+    avancer: function (S, q, p, reps, ctx) {
+      var self = this, md = M(ctx), c = cfgDe(this, S), act = this.actifs(S), ev = evaluer(q, p, sansGel(reps, md.gel), act, ctx.tol), maj = {}, res = {}, sts = {};
+      var N = Math.max(2, Number(c.marches) || 8), recul = Math.max(0, Number(c.recul) || 0), chuteA = Math.max(1, Number(c.erreursChute) || 3);
+      act.forEach(function (eid) {
+        var l = ev[eid], st = Object.assign({}, S.equipes[eid]), avant = st.marche || 0, plancher = st.secu != null ? Number(st.secu) : 0, r = {};
+        if (l.correct) {
+          st.marche = Math.min(N, avant + (md.double[eid] ? 2 : 1));
+          st.justes = (st.justes || 0) + 1; st.tempsJustes = (st.tempsJustes || 0) + Math.max(0, l.tempsMs || 0);
+        } else if (!md.passe[eid]) {
+          var n = md.mal[eid] ? 2 : 1;
+          st.erreurs = (st.erreurs || 0) + n; st.erreursTot = (st.erreursTot || 0) + n;
+          if (st.erreurs >= chuteA) { st.marche = plancher; st.erreurs = 0; r.chute = true; }
+          else st.marche = Math.max(plancher, avant - recul * n);
+        }
+        sts[eid] = st;
+        res[eid] = Object.assign(base(l), r, { points: st.marche - avant, unite: "marche", marche: st.marche, double: !!(l.correct && md.double[eid]),
+          neutre: !!(!l.correct && md.passe[eid]), gele: !!md.gel[eid] });
+      });
+      Object.keys(S.duels || {}).forEach(function (k) {
+        var d = S.duels[k], A = sts[d.a], B = sts[d.b];
+        if (d.vainqueur || !A || !B) return;
+        var hautA = A.marche >= N, hautB = B.marche >= N, v = null;
+        if (hautA && hautB) v = (ev[d.a].tempsMs || 0) <= (ev[d.b].tempsMs || 0) ? d.a : d.b;
+        else if (hautA) v = d.a; else if (hautB) v = d.b;
+        if (v) {
+          maj["duels/" + k + "/vainqueur"] = v;
+          sts[v].statut = "qualifie"; sts[v === d.a ? d.b : d.a].statut = "elimine";
+          res[v].sommet = true;
+        }
+      });
+      Object.keys(sts).forEach(function (e) { maj["equipes/" + e] = sts[e]; });
+      return { maj: maj, resultats: res };
+    },
+    fini: function (S) { return this.actifs(S).length === 0; },
+    /* temps écoulé ou questions épuisées : la plus haute de chaque duel l'emporte */
+    forcer: function (S) {
+      var self = this, maj = {};
+      Object.keys(S.duels || {}).forEach(function (k) {
+        var d = S.duels[k];
+        if (d.vainqueur) return;
+        var c = self.compare(S.equipes[d.a] || {}, S.equipes[d.b] || {}), v = c < 0 ? d.a : c > 0 ? d.b : (Math.random() < 0.5 ? d.a : d.b);
+        maj["duels/" + k + "/vainqueur"] = v;
+        maj["equipes/" + v + "/statut"] = "qualifie";
+        maj["equipes/" + (v === d.a ? d.b : d.a) + "/statut"] = "elimine";
+      });
+      return maj;
+    },
+    score: function () { return 0; },
+    classement: function (S) {
+      var self = this, ordre = { qualifie: 0, en_jeu: 1, elimine: 2 };
+      return participants(S).sort(function (a, b) { return (ordre[S.equipes[a].statut] - ordre[S.equipes[b].statut]) || self.compare(S.equipes[a], S.equipes[b]); });
+    },
+    adversaire: function (S, eid) { var st = S.equipes[eid]; if (!st || st.duel == null) return null; var d = S.duels[st.duel]; return d ? (d.a === eid ? d.b : d.a) : null; },
+    entete: function (S, eid, equipes) {
+      var st = S.equipes[eid] || {}, c = cfgDe(this, S), adv = this.adversaire(S, eid);
+      return "Marche " + (st.marche || 0) + "/" + c.marches + " · erreurs " + (st.erreurs || 0) + "/" + c.erreursChute + (st.secu != null ? " · 🔒 " + st.secu : "") +
+        (adv ? " · adv. marche " + ((S.equipes[adv] || {}).marche || 0) : "");
+    },
+    statut: function (S, eid) {
+      var st = S.equipes[eid];
+      if (!st) return { negatif: true, titre: "Hors jeu", texte: "Votre équipe ne participe pas à cette épreuve." };
+      if (st.statut === "qualifie") return { titre: "Qualifiés !", texte: st.exempt ? "Exemptés de duel : direction la finale." : "Vous avez gagné votre duel : direction la finale." };
+      if (st.statut === "elimine") return { negatif: true, titre: "Éliminés", texte: "Votre équipe a perdu son duel… rendez-vous au repêchage !" };
+      return null;
+    },
+    detailTable: function (S, eid, eqs) {
+      var st = S.equipes[eid] || {}, c = cfgDe(this, S), adv = this.adversaire(S, eid);
+      return [adv ? OLY.numEq((eqs || {})[adv] || {}) : "exempt", (st.marche || 0) + " / " + c.marches, (st.erreurs || 0) + " / " + c.erreursChute, st.secu != null ? "🔒 " + st.secu : "—",
+        { qualifie: "✅ qualifiée", en_jeu: "en jeu", elimine: "❌ éliminée" }[st.statut]];
+    },
+    colonnes: ["Adversaire", "Marche", "Erreurs", "Sécurisée", "État"]
+  };
+
+  /* ================================================== 4. LE CARROUSEL */
+  /* X salles de Y équipes : les premières bonnes réponses entrent dans les salles,
+     une salle pleine se ferme ; la manche s'arrête quand toutes les salles sont pleines
+     ou que le chrono de la manche est écoulé. */
+  J.carrousel = {
+    id: "carrousel", num: 4, nom: "Le Carrousel", phase: 1, aScore: true, avecParticipants: true, reserve: true,
+    REGLAGES: Object.assign({}, COMMUNS, { nbQuestions: 40, dureeQ: 20, pause: 4, tempsMaxMin: 25, nbParticipants: 0, manches: 3,
+      salles: [6, 5, 4], groupes: [3], points: [10, 8, 6, 5, 4, 3], dureeMancheMin: 7, tour: 8, bonusFin: 10, ordre: "hasard", mode: "synchro", penalite: 5 }),
+    champs: [{ id: "mode", label: "Déroulement des questions", type: "choix", options: [["synchro", "Toutes les équipes sur la même question"], ["rythme", "Chaque équipe à son rythme"]] },
+             { id: "penalite", label: "Attente après une erreur (s) — mode « à son rythme »", type: "nombre" },
+             { id: "manches", label: "Nombre de manches", type: "nombre" },
+             { id: "salles", label: "Salles par manche (ex. 6,5,4 — la dernière valeur se répète)", type: "liste" },
+             { id: "groupes", label: "Équipes par salle (ex. 3, ou 3,3,2 selon la manche)", type: "liste" },
+             { id: "points", label: "Points selon la salle (1re salle remplie, 2e, 3e…)", type: "liste" },
+             { id: "dureeMancheMin", label: "Chrono d'une manche (min)", type: "nombre" },
+             { id: "tempsMaxMin", label: "Temps maximum du jeu (min)", type: "nombre" },
+             { id: "tour", label: "Durée du tour de carrousel (s)", type: "nombre" },
+             { id: "nbQuestions", label: "Réserve de questions", type: "nombre" },
+             { id: "nbParticipants", label: "Équipes en jeu (0 = toutes)", type: "nombre", participants: true },
+             { id: "bonusFin", label: "Bonus de fin de jeu (équipes entrées dans une salle à chaque manche)", type: "nombre" }].concat(CHAMPS_COMMUNS),
+    val: function (l, m) { l = liste(l); return l.length ? Number(l[Math.min(m - 1, l.length - 1)]) || 1 : 1; },
+    nbSalles: function (S, m) { return Math.max(1, this.val(cfgDe(this, S).salles, m)); },
+    parSalle: function (S, m) { return Math.max(1, this.val(cfgDe(this, S).groupes, m)); },
+    pointsSalle: function (S, k) { var l = liste(cfgDe(this, S).points); return l.length ? Number(l[Math.min(k, l.length - 1)]) || 0 : 0; },
+    mancheNum: function (S) { return Number((S.manche || {}).num) || 1; },
+    /* salles[k] = équipes assises dans la salle k (ordre d'arrivée) pour la manche m */
+    salles: function (S, m) {
+      var n = this.nbSalles(S, m), out = [];
+      for (var k = 0; k < n; k++) out.push([]);
+      participants(S).forEach(function (e) {
+        var pl = ((S.equipes[e] || {}).places || {})[m];
+        if (pl && out[pl.salle]) out[pl.salle].push({ eid: e, ordre: pl.ordre });
+      });
+      return out.map(function (l) { return l.sort(function (a, b) { return a.ordre - b.ordre; }).map(function (x) { return x.eid; }); });
+    },
+    capacite: function (S, m) { return Math.min(participants(S).length, this.nbSalles(S, m) * this.parSalle(S, m)); },
+    assis: function (S, m) { return participants(S).filter(function (e) { return !!(((S.equipes[e] || {}).places || {})[m]); }); },
+    init: function (eids) { var e = {}; eids.forEach(function (id) { e[id] = { points: 0 }; }); return { equipes: e, manche: { num: 1 } }; },
+    actifs: function (S) { var m = this.mancheNum(S); return participants(S).filter(function (e) { return !(((S.equipes[e] || {}).places || {})[m]); }); },
+    mancheFinie: function (S) { var m = this.mancheNum(S); return this.assis(S, m).length >= this.capacite(S, m); },
+    avancer: function (S, q, p, reps, ctx) {
+      var self = this, md = M(ctx), m = this.mancheNum(S), act = this.actifs(S), ev = evaluer(q, p, sansGel(reps, md.gel), act, ctx.tol);
+      var maj = {}, res = {}, Y = this.parSalle(S, m), sal = this.salles(S, m), ordre = this.assis(S, m).length;
+      var justes = act.filter(function (e) { return ev[e].correct; }).sort(function (a, b) { return ev[a].tempsMs - ev[b].tempsMs; });
+      var fermees = [];
+      act.forEach(function (eid) { res[eid] = Object.assign(base(ev[eid]), { points: 0, unite: "pts", gele: !!md.gel[eid] }); });
+      justes.forEach(function (eid) {
+        var k = -1;
+        for (var i = 0; i < sal.length; i++) if (sal[i].length < Y) { k = i; break; }
+        if (k < 0) { res[eid].plein = true; return; }
+        sal[k].push(eid); ordre++;
+        var gain = self.pointsSalle(S, k);
+        if (md.double[eid]) gain *= 2;
+        maj["equipes/" + eid + "/places/" + m] = { salle: k, ordre: ordre, t: ev[eid].tempsMs };
+        maj["equipes/" + eid + "/points"] = (Number(S.equipes[eid].points) || 0) + gain;
+        res[eid].points = gain; res[eid].salle = k + 1; res[eid].double = !!md.double[eid];
+        if (sal[k].length >= Y) fermees.push(k + 1);
+      });
+      if (fermees.length) Object.keys(res).forEach(function (e) { res[e].fermees = fermees; });
+      return { maj: maj, resultats: res };
+    },
+    fini: function (S) { return S.etat === "termine"; },
+    score: function (st) { return Number(st.points) || 0; },
+    classement: function (S) {
+      return participants(S).sort(function (a, b) {
+        var x = S.equipes[a], y = S.equipes[b];
+        return (y.points || 0) - (x.points || 0) || Object.keys(y.places || {}).length - Object.keys(x.places || {}).length;
+      });
+    },
+    placeCourante: function (S, eid) { return (((S.equipes || {})[eid] || {}).places || {})[this.mancheNum(S)] || null; },
+    entete: function (S, eid) {
+      var pl = this.placeCourante(S, eid), st = S.equipes[eid] || {};
+      return (pl ? "Salle " + (pl.salle + 1) : "Sans salle") + " · " + (st.points || 0) + " pts";
+    },
+    statut: function (S, eid) {
+      if (!S || !S.equipes || !S.equipes[eid]) return null;
+      var pl = this.placeCourante(S, eid), m = this.mancheNum(S);
+      if (pl) return { titre: "🚪 Salle " + (pl.salle + 1), texte: "Votre équipe est à l'abri pour la manche " + m + " (+" + this.pointsSalle(S, pl.salle) + " pts). Attendez la manche suivante en regardant l'arène." };
+      if ((S.manche || {}).fermee) return { titre: "Pas de salle…", texte: "Toutes les salles sont fermées : aucun point sur la manche " + m + ".", negatif: true };
+      return null;
+    },
+    detailTable: function (S, eid) {
+      var st = S.equipes[eid] || {}, n = Number(S.manchesJouees) || this.mancheNum(S), l = [];
+      for (var m = 1; m <= n; m++) { var pl = (st.places || {})[m]; l.push("M" + m + " : " + (pl ? "S" + (pl.salle + 1) : "—")); }
+      return [l.join(" · "), st.points || 0];
+    },
+    colonnes: ["Salles (par manche)", "Points"]
+  };
+
+
+  /* ================================================== 6. LES INDICES (phase 2, duels) */
+  /* Un mot à deviner, des indices dévoilés un à un. Une seule tentative par mot :
+     plus on valide tôt, plus on marque ; une réponse fausse vaut 0. */
+  J.indices = {
+    id: "indices", num: 6, nom: "Les Indices", phase: 2, aScore: false, perso: true, duels: true, banque: "mots", libelleQ: "Mot",
+    REGLAGES: Object.assign({}, COMMUNS, { nbMots: 6, nbIndices: 5, points: [10, 8, 6, 4, 2], dureeIndice: 60, pause: 7, tempsMaxMin: 30, nbParticipants: 8, ordre: "hasard" }),
+    champs: [{ id: "nbMots", label: "Nombre de mots à deviner", type: "nombre" },
+             { id: "nbIndices", label: "Nombre d'indices par mot (au plus)", type: "nombre" },
+             { id: "points", label: "Points selon l'indice (validé après l'indice 1, 2, 3…)", type: "liste" },
+             { id: "dureeIndice", label: "Délai avant l'indice suivant (s)", type: "nombre" },
+             { id: "pause", label: "Pause après la révélation du mot (s)", type: "nombre" },
+             { id: "tempsMaxMin", label: "Temps maximum du jeu (min)", type: "nombre" },
+             { id: "nbParticipants", label: "Nombre d'équipes en jeu", type: "nombre", participants: true },
+             { id: "module", label: "Module", type: "module" },
+             { id: "ordre", label: "Ordre des mots", type: "choix", options: [["fichier", "Ordre du fichier"], ["hasard", "Au hasard"]] },
+             { id: "exclureJouees", label: "exclure les mots déjà joués", type: "case" }],
+    avecParticipants: true,
+    pointsIndice: function (S, niveau) { var l = liste(cfgDe(this, S).points); return l.length ? Number(l[Math.min(Math.max(1, niveau) - 1, l.length - 1)]) || 0 : 0; },
+    init: function (eids) {
+      var e = {}, duels = {}, n = eids.length, k = 0;
+      for (var i = 0; i < Math.floor(n / 2); i++) {
+        var a = eids[i], b = eids[n - 1 - i];
+        duels[k] = { a: a, b: b };
+        e[a] = { statut: "en_jeu", duel: k, cote: "a", points: 0, trouves: 0, temps: 0 };
+        e[b] = { statut: "en_jeu", duel: k, cote: "b", points: 0, trouves: 0, temps: 0 };
+        k++;
+      }
+      if (n % 2) e[eids[Math.floor(n / 2)]] = { statut: "qualifie", exempt: true, points: 0, trouves: 0, temps: 0 };
+      return { equipes: e, duels: duels };
+    },
+    actifs: function (S) { return participants(S).filter(function (e) { return !S.equipes[e].exempt; }); },
+    /* comparaison dans un duel : points, puis mots trouvés, puis temps cumulé le plus court */
+    compare: function (x, y) { return ((y.points || 0) - (x.points || 0)) || ((y.trouves || 0) - (x.trouves || 0)) || ((x.temps || 0) - (y.temps || 0)); },
+    vainqueurDuel: function (S, d) {
+      var c = this.compare(S.equipes[d.a] || {}, S.equipes[d.b] || {});
+      return c < 0 ? d.a : c > 0 ? d.b : null;
+    },
+    fini: function (S) { return S.etat === "termine"; },
+    classement: function (S) {
+      var self = this;
+      return participants(S).sort(function (a, b) {
+        var x = S.equipes[a], y = S.equipes[b], q = (y.statut === "qualifie") - (x.statut === "qualifie");
+        return q || self.compare(x, y);
+      });
+    },
+    entete: function (S, eid) { var st = S.equipes[eid] || {}; return (st.points || 0) + " pts · " + (st.trouves || 0) + " mot" + ((st.trouves || 0) > 1 ? "s" : ""); },
+    statut: function (S, eid, eqs) {
+      var st = S.equipes[eid];
+      if (!st) return null;
+      if (st.exempt) return { titre: "Qualifiés d'office", texte: "Votre équipe n'a pas d'adversaire dans ce tour." };
+      if (S.etat === "termine" && st.statut === "qualifie") return { titre: "Qualifiés !", texte: "Vous remportez votre duel des Indices." };
+      if (S.etat === "termine" && st.statut === "elimine") return { titre: "Éliminés…", texte: "Votre adversaire a marqué plus de points.", negatif: true };
+      return null;
+    },
+    adversaire: function (S, eid) { var st = S.equipes[eid] || {}, d = (S.duels || {})[st.duel]; return d ? (d.a === eid ? d.b : d.a) : null; },
+    detailTable: function (S, eid, eqs) {
+      var st = S.equipes[eid] || {}, adv = this.adversaire(S, eid);
+      return [adv ? OLY.numEq((eqs || {})[adv] || {}) : "—", st.points || 0, st.trouves || 0, ((st.temps || 0) / 1000).toFixed(1) + " s",
+        st.statut === "qualifie" ? "✅ qualifiée" : st.statut === "elimine" ? "❌ éliminée" : "en jeu"];
+    },
+    colonnes: ["Adversaire", "Points", "Mots trouvés", "Temps", "État"]
+  };
+
+  /* ================================================== DUEL DES CARTES (jeu de réserve) */
   J.cartes = {
-    id: "cartes", num: 6, nom: "Duel des cartes", phase: 1, aScore: true, avecParticipants: true,
+    id: "cartes", num: 0, etiquette: "Jeu de réserve", nom: "Duel des cartes", phase: 1, aScore: true, avecParticipants: true,
     REGLAGES: Object.assign({}, COMMUNS, { nbQuestions: 25, dureeQ: 30, tempsMaxMin: 30, nbParticipants: 0, dureeCible: 12, pointsBonne: 2, vol: 2, bonusFin: 10 }),
     champs: [{ id: "nbQuestions", label: "Nombre de questions", type: "nombre" },
              { id: "tempsMaxMin", label: "Temps maximum (min)", type: "nombre" },
@@ -478,19 +801,19 @@
     classement: function (S) { return participants(S).sort(function (a, b) { return (S.equipes[b].points || 0) - (S.equipes[a].points || 0); }); },
     entete: function (S, eid, equipes) {
       var st = S.equipes[eid] || {};
-      return (st.points || 0) + " pts" + (st.cible ? " · cible " + OLY.num3(((equipes || {})[st.cible] || {}).num || 0) : "");
+      return (st.points || 0) + " pts" + (st.cible ? " · cible " + OLY.numEq(((equipes || {})[st.cible] || {})) : "");
     },
     statut: function () { return null; },
     detailTable: function (S, eid, equipes) {
       var st = S.equipes[eid] || {};
-      return [st.points || 0, st.cible ? "→ " + OLY.num3(((equipes || {})[st.cible] || {}).num || 0) : ""];
+      return [st.points || 0, st.cible ? "→ " + OLY.numEq(((equipes || {})[st.cible] || {})) : ""];
     },
     colonnes: ["Points", "Cible"]
   };
 
   /* ================================================== 7. LE SABLIER (relais) */
   J.sablier = {
-    id: "sablier", num: 7, nom: "Le Sablier", phase: 2, aScore: false, perso: true, avecParticipants: true,
+    id: "sablier", num: 0, etiquette: "Jeu de réserve", nom: "Le Sablier", phase: 2, aScore: false, perso: true, avecParticipants: true,
     REGLAGES: Object.assign({}, COMMUNS, { dureeMembre: 120, membres: 4, serie: 3, bonusSerie: 1, penalite: 1,
       nbParticipants: 6, nbQualifies: 3, ordreJeu: "faible", nbQuestions: 400, ordre: "hasard" }),
     champs: [{ id: "dureeMembre", label: "Chrono par membre (s)", type: "nombre" },
@@ -535,77 +858,78 @@
     fini: function (S) { return S.etat === "termine"; }
   };
 
-  /* ================================================== 8. LE FACE-À-FACE (buzzer) */
+  /* ================================================== 8. LA FINALE AU BUZZER (3 équipes, une manche par étudiant) */
   J.face = {
-    id: "face", num: 8, nom: "Le Face-à-face", phase: 2, aScore: false, perso: true, avecParticipants: true,
-    REGLAGES: Object.assign({}, COMMUNS, { mode: "points", cible: 3, lecture: 3, dureeBuzz: 15, dureeReponse: 10, pause: 5,
-      nbParticipants: 4, objectif: 1, nbQuestions: 400, ordre: "hasard" }),
-    champs: [{ id: "mode", label: "Victoire d'un duel", type: "choix", options: [["points", "Premier à N points"], ["questions", "N questions (mort subite si égalité)"]] },
-             { id: "cible", label: "N (points ou questions)", type: "nombre" },
-             { id: "lecture", label: "Temps de lecture avant buzzer (s)", type: "nombre" },
+    id: "face", num: 0, etiquette: "Finale", nom: "La Finale au buzzer", phase: 2, aScore: false, perso: true, avecParticipants: true,
+    REGLAGES: Object.assign({}, COMMUNS, { qParManche: 5, manches: 3, points: 1, lecture: 3, dureeBuzz: 12, dureeReponse: 12, pause: 5,
+      nbParticipants: 3, nbQuestions: 400, ordre: "hasard", reveler: true }),
+    champs: [{ id: "qParManche", label: "Questions par manche", type: "nombre" },
+             { id: "manches", label: "Nombre de manches (un étudiant de chaque équipe par manche)", type: "nombre" },
+             { id: "points", label: "Points par bonne réponse", type: "nombre" },
+             { id: "lecture", label: "Temps de lecture avant le buzzer (s)", type: "nombre" },
              { id: "dureeBuzz", label: "Temps pour buzzer (s)", type: "nombre" },
              { id: "dureeReponse", label: "Temps pour répondre (s)", type: "nombre" },
-             { id: "pause", label: "Pause après révélation (s)", type: "nombre" },
-             { id: "objectif", label: "Tournoi : équipes restantes à la fin", type: "nombre" },
-             { id: "nbParticipants", label: "Nombre d'équipes en jeu", type: "nombre", participants: true },
+             { id: "pause", label: "Pause après chaque question (s)", type: "nombre" },
+             { id: "reveler", label: "montrer la bonne réponse quand personne ne trouve", type: "case" },
+             { id: "nbParticipants", label: "Équipes en jeu (finalistes)", type: "nombre", participants: true },
              { id: "module", label: "Module", type: "module" },
-             { id: "ordre", label: "Ordre des questions", type: "choix", options: [["hasard", "Au hasard"], ["fichier", "Ordre du fichier"]] },
              { id: "exclureJouees", label: "exclure les questions déjà jouées", type: "case" }],
-    /* Tableau : 1re contre dernière… ; nombre impair → la mieux classée est exemptée */
-    ronde: function (eids, num) {
-      var l = eids.slice(), exempts = [], duels = [];
-      if (l.length % 2) exempts.push(l.shift());
-      for (var i = 0; i < l.length / 2; i++) duels.push({ a: l[i], b: l[l.length - 1 - i], sa: 0, sb: 0, nq: 0 });
-      return { num: num, duels: duels, exempts: exempts, courant: 0 };
-    },
     init: function (eids) {
       var e = {};
-      eids.forEach(function (id, i) { e[id] = { statut: "en_jeu", seed: i + 1 }; });
-      return { equipes: e, ronde: this.ronde(eids, 1) };
+      eids.forEach(function (id, i) { e[id] = { points: 0, manches: {}, justes: 0, seed: i + 1 }; });
+      return { equipes: e, manche: 1, qManche: 0 };
     },
-    duelActif: function (S) { return S && S.actif ? S.actif : null; },
-    score: function () { return 0; },
+    score: function (st) { return Number(st.points) || 0; },
     classement: function (S) {
-      var o = { champion: 0, qualifie: 1, en_jeu: 2, elimine: 3 };
-      return participants(S).sort(function (a, b) { return (o[S.equipes[a].statut] - o[S.equipes[b].statut]) || (S.equipes[a].seed - S.equipes[b].seed); });
+      var o = { champion: 0 };
+      return participants(S).sort(function (a, b) {
+        var x = S.equipes[a], y = S.equipes[b];
+        return ((o[y.statut] === 0) - (o[x.statut] === 0)) || ((y.points || 0) - (x.points || 0)) || ((y.justes || 0) - (x.justes || 0)) || (x.seed - y.seed);
+      });
     },
-    entete: function (S, eid, equipes) {
-      var d = this.duelActif(S);
-      if (!d || (d.a !== eid && d.b !== eid)) return "";
-      var moi = d.a === eid ? d.sa : d.sb, lui = d.a === eid ? d.sb : d.sa, adv = d.a === eid ? d.b : d.a;
-      return "Contre " + OLY.num3(((equipes || {})[adv] || {}).num || 0) + " · " + moi + " – " + lui;
-    },
-    statut: function (S, eid, equipes) {
-      var st = S.equipes[eid], d = this.duelActif(S);
-      if (d && (d.a === eid || d.b === eid)) return null;
-      if (st && st.statut === "champion") return { titre: "CHAMPIONS !", texte: "Vous remportez le tournoi du Face-à-face !" };
-      if (st && st.statut === "elimine") return { negatif: true, titre: "Éliminés", texte: "Votre équipe a perdu son duel. Bravo pour votre parcours !" };
-      if (st && st.statut === "qualifie") return { titre: "Qualifiés !", texte: "Vous avez gagné le tournoi jusqu'à la qualification." };
-      if (d) return { titre: "Duel en cours", texte: OLY.num3(((equipes || {})[d.a] || {}).num || 0) + " contre " + OLY.num3(((equipes || {})[d.b] || {}).num || 0) + " — regardez l'arène." };
-      if (!st) return { negatif: true, titre: "Hors jeu", texte: "Votre équipe ne participe pas à cette épreuve." };
-      return { titre: "En attente", texte: "Votre prochain duel arrive. Regardez l'arène." };
+    entete: function (S, eid) { var st = S.equipes[eid] || {}; return "Manche " + (S.manche || 1) + " · " + (st.points || 0) + " pt" + ((st.points || 0) > 1 ? "s" : ""); },
+    statut: function (S, eid) {
+      var st = S.equipes[eid];
+      if (!st) return { negatif: true, titre: "Finale", texte: "Les 3 équipes finalistes s'affrontent. Regardez l'arène !" };
+      if (st.statut === "champion") return { titre: "🏆 CHAMPIONS !", texte: "Votre équipe remporte les Olympiades !" };
+      if (st.statut === "deuxieme") return { titre: "2e place", texte: "Superbe finale !" };
+      if (st.statut === "troisieme") return { titre: "3e place", texte: "Bravo pour votre parcours jusqu'en finale !" };
+      if (S.mortSubite && S.mortSubite.indexOf && S.mortSubite.indexOf(eid) < 0 && S.etat === "en_cours") return { titre: "Mort subite", texte: "Les équipes à égalité se départagent. Regardez l'arène." };
+      return null;
     },
     detailTable: function (S, eid) {
-      var st = S.equipes[eid] || {};
-      return ["tête de série " + st.seed, { champion: "🏆 champion", qualifie: "✅ qualifiée", en_jeu: "en jeu", elimine: "❌ éliminée" }[st.statut]];
+      var st = S.equipes[eid] || {}, m = st.manches || {};
+      return [Object.keys(m).sort().map(function (k) { return "M" + k + " : " + m[k]; }).join(" · ") || "—", st.points || 0,
+        { champion: "🏆 1re", deuxieme: "2e", troisieme: "3e" }[st.statut] || "en jeu"];
     },
-    colonnes: ["Tableau", "Statut"],
+    colonnes: ["Manches", "Points", "Place"],
     fini: function (S) { return S.etat === "termine"; }
   };
 
   OLY.JEUX = J;
-  OLY.ORDRE_JEUX = ["libre", "soleil", "biscuits", "billes", "cartes", "corde", "pont", "sablier", "face"];
+  OLY.ORDRE_JEUX = ["libre", "soleil", "battle", "billes", "carrousel", "biscuits", "cartes", "corde", "indices", "escalier", "sablier", "pont", "face"].filter(function (id) { return J[id]; });
+  /* « Jeu 3 · Les Billes », « Repêchage · Pont de verre », « Finale · … » */
+  OLY.titreJeu = function (id) { var j = J[id] || {}; return j.etiquette ? j.etiquette : j.num ? "Jeu " + j.num : ""; };
   OLY.cfgJeu = function (id, S) { return cfgDe(J[id], S); };
 
   /* Comptage des questions jouées / répondues (pour le bonus de fin du Quiz et des Cartes) */
-  ["libre", "cartes"].forEach(function (id) {
+  /* + compteurs de départage : bonnes réponses et temps cumulé des bonnes réponses */
+  ["libre", "cartes", "soleil", "biscuits", "billes", "carrousel", "battle"].forEach(function (id) {
     var f = J[id].avancer;
     J[id].avancer = function (S, q, p, reps, ctx) {
       var r = f.apply(this, arguments), gel = M(ctx).gel;
-      r.maj["jouees"] = (Number(S.jouees) || 0) + 1;
+      function poser(e, champ, v) {
+        var k = "equipes/" + e;
+        if (r.maj[k] && typeof r.maj[k] === "object") r.maj[k][champ] = v; else r.maj[k + "/" + champ] = v;
+      }
+      if (id === "libre" || id === "cartes") r.maj["jouees"] = (Number(S.jouees) || 0) + 1;
       Object.keys(r.resultats || {}).forEach(function (e) {
-        var x = r.resultats[e];
-        if (!x.sansReponse || gel[e]) r.maj["equipes/" + e + "/repondues"] = (Number((S.equipes[e] || {}).repondues) || 0) + 1;
+        var x = r.resultats[e], st = S.equipes[e] || {};
+        if ((id === "libre" || id === "cartes") && (!x.sansReponse || gel[e])) poser(e, "repondues", (Number(st.repondues) || 0) + 1);
+        if (x.correct) {
+          poser(e, "justes", (Number(st.justes) || 0) + 1);
+          poser(e, "tempsJustes", (Number(st.tempsJustes) || 0) + Math.max(0, Number(x.tempsMs) || 0));
+        }
       });
       return r;
     };
@@ -617,10 +941,12 @@
     cartes: function (st, S) { return S.etat === "termine" && (Number(S.jouees) || 0) > 0 && (Number(st.repondues) || 0) >= Number(S.jouees); },
     soleil: function (st) { return !!st.arrive; },
     biscuits: function (st, S) { return S.etat === "termine" && !st.casse; },
-    billes: function (st, S) { return S.etat === "termine" && (Number(st.billes) || 0) > 0; }
+    billes: function (st, S) { return S.etat === "termine" && (Number(st.billes) || 0) > 0; },
+    battle: function (st, S) { return S.etat === "termine" && !st.elimine; },
+    carrousel: function (st, S) { var n = Number(S.manchesJouees) || 0; return S.etat === "termine" && n > 0 && Object.keys(st.places || {}).length >= n; }
   };
   OLY.FIN_JEU = { libre: "a répondu à toutes les questions", cartes: "a répondu à toutes les questions", soleil: "a franchi la ligne",
-    biscuits: "biscuit intact", billes: "a encore des billes" };
+    biscuits: "biscuit intact", billes: "a encore des billes", carrousel: "est entrée dans une salle à chaque manche", battle: "est encore en vie à la fin" };
   OLY.aFini = function (id, S, eid) { return !!(FIN[id] && S && S.equipes && S.equipes[eid] && FIN[id](S.equipes[eid], S)); };
   OLY.bonusFin = function (id, S) {
     var out = {}, b = Number(cfgDe(J[id], S).bonusFin) || 0;
@@ -637,7 +963,12 @@
     var jeu = J[id], ordre = jeu.classement(S);
     if (!jeu.aScore) return ordre;
     var t = OLY.scoreJeu(id, S);
-    return ordre.slice().sort(function (a, b) { return (t[b] || 0) - (t[a] || 0) || ordre.indexOf(a) - ordre.indexOf(b); });
+    /* départage : plus de bonnes réponses, puis plus rapide en cumulé : une seule équipe pioche le joker */
+    return ordre.slice().sort(function (a, b) {
+      var A = S.equipes[a] || {}, B = S.equipes[b] || {};
+      return (t[b] || 0) - (t[a] || 0) || (Number(B.justes) || 0) - (Number(A.justes) || 0) ||
+        (Number(A.tempsJustes) || 0) - (Number(B.tempsJustes) || 0) || ordre.indexOf(a) - ordre.indexOf(b);
+    });
   };
 
   /* Score d'un jeu ramené sur 100 (le meilleur = 100) */

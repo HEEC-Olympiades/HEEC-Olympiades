@@ -7,7 +7,7 @@
   "use strict";
   var E = OLY.echap, V = {};
 
-  function eqNum(ctx, eid) { return OLY.num3((ctx.equipes[eid] || {}).num || 0); }
+  function eqNum(ctx, eid) { return OLY.numEq((ctx.equipes[eid] || {})); }
   function eqNom(ctx, eid) { return E((ctx.equipes[eid] || {}).nom || ""); }
   function q$(root, sel) { return root.querySelector(sel); }
   function chaque(root, sel, f) { Array.prototype.forEach.call(root.querySelectorAll(sel), f); }
@@ -41,19 +41,52 @@
   };
 
   /* ================================================== 1. SOLEIL */
+  /* Poupée ORIGINALE aux couleurs HEEC (bleu #155EA6 / jaune #F7B512, arc du logo) */
+  var POUPEE = (function () {
+    var corps =
+      '<path class="pp-robe" d="M38 70 Q50 64 62 70 L74 150 Q50 158 26 150 Z"/>' +
+      '<path class="pp-arc" d="M24 128 Q50 112 76 128 Q50 120 24 128 Z"/>' +
+      '<rect class="pp-bras" x="27" y="74" width="7" height="44" rx="3.5" transform="rotate(10 30 74)"/>' +
+      '<rect class="pp-bras" x="66" y="74" width="7" height="44" rx="3.5" transform="rotate(-10 70 74)"/>' +
+      '<rect class="pp-jambe" x="40" y="150" width="7" height="22" rx="3"/><rect class="pp-jambe" x="53" y="150" width="7" height="22" rx="3"/>' +
+      '<ellipse class="pp-chaussure" cx="43" cy="173" rx="6" ry="3"/><ellipse class="pp-chaussure" cx="57" cy="173" rx="6" ry="3"/>' +
+      '<rect class="pp-cou" x="46" y="58" width="8" height="10" rx="2"/>';
+    var dos = '<svg class="pp-dos" viewBox="0 0 100 180">' + corps +
+      '<circle class="pp-cheveux" cx="50" cy="38" r="22"/>' +
+      '<circle class="pp-cheveux" cx="29" cy="24" r="9"/><circle class="pp-cheveux" cx="71" cy="24" r="9"/>' +
+      '<path class="pp-ruban" d="M28 30 Q50 16 72 30 Q50 22 28 30 Z"/>' +
+      '<text class="pp-sigle" x="50" y="100" text-anchor="middle">HEEC</text></svg>';
+    var face = '<svg class="pp-face" viewBox="0 0 100 180">' + corps +
+      '<path class="pp-col" d="M38 70 Q50 80 62 70 Q50 74 38 70 Z"/>' +
+      '<circle class="pp-cheveux" cx="29" cy="24" r="9"/><circle class="pp-cheveux" cx="71" cy="24" r="9"/>' +
+      '<circle class="pp-peau" cx="50" cy="38" r="21"/>' +
+      '<path class="pp-cheveux" d="M29 34 Q32 15 50 16 Q68 15 71 34 Q62 26 50 27 Q38 26 29 34 Z"/>' +
+      '<path class="pp-ruban" d="M28 26 Q50 12 72 26 Q50 18 28 26 Z"/>' +
+      '<circle class="pp-joue" cx="38" cy="46" r="3.2"/><circle class="pp-joue" cx="62" cy="46" r="3.2"/>' +
+      '<g class="pp-yeux"><circle cx="42" cy="38" r="3.6"/><circle cx="58" cy="38" r="3.6"/></g>' +
+      '<path class="pp-bouche" d="M45 50 Q50 53 55 50"/></svg>';
+    return '<div class="poupee-zone"><div class="poupee"><div class="pp-pivot">' + dos + face + '</div><div class="pp-socle"></div><div class="pp-balayage"></div></div></div>';
+  })();
+
   V.soleil = {
     regle: "Bonne réponse : <b>+2 pas</b> (+1 pour les 3 plus rapides) · Mauvaise réponse : <b>sur place</b> · Pas de réponse : <b>−1 pas</b>. Franchissez la ligne pour un bonus !",
     cle: function (S, ctx) { return ordreNum(ctx, Object.keys(S.equipes)).join(","); },
     squelette: function (S, ctx) {
       var coureur = '<svg class="coureur" viewBox="0 0 24 24"><circle cx="15" cy="4" r="2.6"/><path d="M14 7.5 L10.5 13.5 L14.5 16.5 L13 22 M10.5 13.5 L6 15.5 M13.5 9.5 L18 11.5 L20 8.5"/></svg>';
-      return '<div class="couloirs piste-3d">' + ordreNum(ctx, Object.keys(S.equipes)).map(function (eid) {
+      return '<div class="soleil-scene"><div class="couloirs piste-3d">' + ordreNum(ctx, Object.keys(S.equipes)).map(function (eid) {
         return '<div class="couloir" data-e="' + eid + '"><div class="c-nom"><b>' + eqNum(ctx, eid) + '</b><span>' + eqNom(ctx, eid) + '</span></div>' +
           '<div class="c-piste"><div class="c-arrivee"></div><div class="c-pion">' + coureur + '<span>' + eqNum(ctx, eid) + '</span><i class="c-delta"></i></div></div>' +
           '<div class="c-pas"></div></div>';
-      }).join("") + '</div>';
+      }).join("") + '</div>' + POUPEE + '</div>';
     },
     maj: function (S, ctx, root) {
       var dist = OLY.cfgJeu("soleil", S).distance, p = ctx.partie, res = ctx.res;
+      var pp = root.querySelector(".poupee");
+      if (pp) {   /* feu vert : elle chante, dos tourné · fin du compte à rebours : elle se retourne */
+        var dos = p.phase === "question" || p.phase === "compte";
+        pp.classList.toggle("regarde", !dos);
+        pp.classList.toggle("scrute", p.phase === "cloture" || p.phase === "revelation");
+      }
       chaque(root, ".couloir", function (el) {
         var eid = el.getAttribute("data-e"), st = S.equipes[eid] || {}, pct = Math.min(100, 100 * (st.pas || 0) / dist);
         var pion = q$(el, ".c-pion");
@@ -80,14 +113,28 @@
     return '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="1.3"/>'; }).join("") + '</g>';
   var FISSURES = ["M6,38 L18,42 L24,36 L34,44", "M70,8 L66,20 L72,26 L64,36", "M94,62 L82,60 L76,66 L68,60",
                   "M30,94 L34,82 L28,76 L36,68", "M10,74 L22,70 L26,78 L36,72", "M90,24 L80,30 L84,38 L74,42"];
+  /* Morceaux du pourtour : un morceau disparaît à chaque bonne réponse */
+  var NB_MORCEAUX = 10, ORDRE_MORCEAUX = [0, 5, 2, 7, 4, 9, 1, 6, 3, 8];
+  function arc(r, a) { var t = (a - 90) * Math.PI / 180; return (50 + r * Math.cos(t)).toFixed(2) + "," + (50 + r * Math.sin(t)).toFixed(2); }
+  var MORCEAUX = (function () {
+    var l = [];
+    for (var k = 0; k < NB_MORCEAUX; k++) {
+      var a0 = k * 360 / NB_MORCEAUX + 1.2, a1 = (k + 1) * 360 / NB_MORCEAUX - 1.2, am = (a0 + a1) / 2, t = (am - 90) * Math.PI / 180;
+      l.push({ d: "M" + arc(46, a0) + " A46,46 0 0,1 " + arc(46, a1) + " L" + arc(30, a1) + " A30,30 0 0,0 " + arc(30, a0) + " Z", dx: (14 * Math.cos(t)).toFixed(1), dy: (14 * Math.sin(t)).toFixed(1) });
+    }
+    return l;
+  })();
   V.biscuits = {
-    regle: "Chaque équipe choisit sa forme. Une mauvaise réponse — ou une absence de réponse — <b>fissure le biscuit</b>. Trop de fissures, et il <b>casse</b>…",
+    regle: "Chaque bonne réponse <b>découpe un morceau</b> du biscuit. Une mauvaise réponse — ou une absence de réponse — <b>le fissure</b>. Trop de fissures, et il <b>casse</b>…",
     cle: function (S, ctx) { return ordreNum(ctx, Object.keys(S.equipes)).join(","); },
     squelette: function (S, ctx) {
-      return '<div class="biscuits">' + ordreNum(ctx, Object.keys(S.equipes)).map(function (eid) {
+      var nbB = Object.keys(S.equipes).length;
+      return '<div class="biscuits' + (nbB > 18 ? " b8" : nbB > 12 ? " b7" : "") + '">' + ordreNum(ctx, Object.keys(S.equipes)).map(function (eid) {
         return '<div class="biscuit" data-e="' + eid + '"><svg viewBox="0 0 100 100"><defs><radialGradient id="bg-' + eid + '" cx="42%" cy="38%" r="65%"><stop offset="0" stop-color="#f0c271"/><stop offset=".55" stop-color="#cf9442"/><stop offset="1" stop-color="#93601f"/></radialGradient></defs>' +
-          '<circle class="b-fond" cx="50" cy="50" r="46" fill="url(#bg-' + eid + ')"/>' + TEXTURE +
-          '<g class="b-forme"></g><g class="b-fissures">' + FISSURES.map(function (d) { return '<path d="' + d + '"/>'; }).join("") + '</g>' +
+          '<circle class="b-contour" cx="50" cy="50" r="46"/>' +
+          '<g class="b-morceaux">' + MORCEAUX.map(function (m, k) { return '<path data-k="' + k + '" data-dx="' + m.dx + '" data-dy="' + m.dy + '" d="' + m.d + '" fill="url(#bg-' + eid + ')"/>'; }).join("") + '</g>' +
+          '<circle class="b-fond" cx="50" cy="50" r="31" fill="url(#bg-' + eid + ')"/>' + TEXTURE +
+          '<g class="b-forme"></g><g class="b-fissures" transform="translate(16,16) scale(.68)">' + FISSURES.map(function (d) { return '<path d="' + d + '"/>'; }).join("") + '</g>' +
           '<text class="b-choix" x="50" y="60">?</text></svg>' +
           '<div class="b-nom"><b>' + eqNum(ctx, eid) + '</b> ' + eqNom(ctx, eid) + '</div><div class="b-info"></div></div>';
       }).join("") + '</div>';
@@ -100,6 +147,13 @@
         if (g.getAttribute("data-f") !== (st.forme || "")) { g.setAttribute("data-f", st.forme || ""); g.innerHTML = st.forme ? FORMES_SVG[st.forme] : ""; }
         var choix = q$(el, ".b-choix");
         choix.textContent = st.forme ? "" : (p.phase === "action" && ctx.actions[eid] ? "✓" : "?");
+        var partis = Math.min(Number(st.justes) || 0, NB_MORCEAUX), visibles = {};
+        ORDRE_MORCEAUX.slice(0, partis).forEach(function (k) { visibles[k] = true; });
+        Array.prototype.forEach.call(el.querySelectorAll(".b-morceaux path"), function (m) {
+          var k = Number(m.getAttribute("data-k"));
+          if (visibles[k]) { m.style.transform = "translate(" + m.getAttribute("data-dx") + "px," + m.getAttribute("data-dy") + "px) rotate(18deg)"; m.style.opacity = 0; }
+          else { m.style.transform = ""; m.style.opacity = 1; }
+        });
         var n = Math.min(st.fissures || 0, FISSURES.length);
         Array.prototype.forEach.call(el.querySelectorAll(".b-fissures path"), function (f, i) { f.style.opacity = i < n ? 1 : 0; });
         var cl = "biscuit";
@@ -110,6 +164,200 @@
         el.className = cl;
         q$(el, ".b-info").textContent = st.casse ? "CASSÉ · " + (st.points || 0) + " pts" :
           (p.phase === "revelation" && r && r.correct ? "+" + r.points + " · " : "") + (st.points || 0) + " pts";
+      });
+    }
+  };
+
+
+
+  /* ================================================== 2. BATTLE ROYALE */
+  V.battle = {
+    regle: "Toutes les équipes répondent à la même question. <b>Mauvaise réponse ou pas de réponse : une vie en moins.</b> Plus de vie : votre dalle s'éteint. Dernière équipe debout = survivante !",
+    cle: function (S, ctx) { return ordreNum(ctx, Object.keys(S.equipes)).join(","); },
+    squelette: function (S, ctx) {
+      var l = ordreNum(ctx, Object.keys(S.equipes)), cols = l.length > 20 ? 6 : l.length > 12 ? 5 : l.length > 6 ? 4 : 3;
+      return '<div class="br-dalles" style="grid-template-columns:repeat(' + cols + ',1fr)">' + l.map(function (eid) {
+        return '<div class="br-dalle" data-e="' + eid + '"><span class="br-num">' + eqNum(ctx, eid) + '</span><span class="br-nom">' + eqNom(ctx, eid) + '</span>' +
+          '<span class="br-vies"></span><span class="br-pts"></span></div>';
+      }).join("") + '</div>';
+    },
+    maj: function (S, ctx, root) {
+      var J = OLY.JEUX.battle, p = ctx.partie, res = ctx.res, max = Number(OLY.cfgJeu("battle", S).maxErreurs) || 2;
+      chaque(root, ".br-dalle", function (el) {
+        var eid = el.getAttribute("data-e"), st = S.equipes[eid] || {}, r = res[eid], cl = "br-dalle", v = J.vies(S, eid), h = "";
+        for (var i = 0; i < max; i++) h += '<i class="' + (i < v ? "plein" : "vide") + '">♥</i>';
+        if (st.elimine) cl += r && r.elimine ? " tombe eteinte" : " eteinte";
+        else if (S.survivante === eid) cl += " survivante";
+        else if ((p.phase === "question" || p.phase === "cloture") && ctx.repondu[eid]) cl += " a-repondu";
+        else if (p.phase === "revelation" && r) cl += r.correct ? " juste" : r.neutre || r.sauve ? "" : " touche";
+        if (el.className !== cl) el.className = cl;
+        var vi = q$(el, ".br-vies"); if (vi.innerHTML !== h) vi.innerHTML = h;
+        q$(el, ".br-pts").textContent = st.elimine ? "éliminée · " + (Object.keys(S.equipes).length - st.ordreElim + 1) + "e" : (st.points || 0) + " pts";
+      });
+    }
+  };
+
+  /* ================================================== 7. L'ESCALIER */
+  V.escalier = {
+    regle: "Deux équipes par escalier. <b>Bonne réponse : +1 marche</b> · mauvaise réponse : −1 marche · à la 3e erreur, retour au palier sécurisé. Chaque équipe peut <b>sécuriser sa marche une seule fois</b>. Le premier au sommet se qualifie !",
+    cle: function (S, ctx) { return Object.keys(S.duels || {}).map(function (k) { return S.duels[k].a + "-" + S.duels[k].b; }).join(",") + "|" + OLY.cfgJeu("escalier", S).marches; },
+    squelette: function (S, ctx) {
+      var N = Math.max(2, Number(OLY.cfgJeu("escalier", S).marches) || 8), ks = Object.keys(S.duels || {});
+      function dalle(eid, cote) {
+        return '<div class="esc-dalle ' + cote + '" data-e="' + eid + '"><span class="ed-pion"></span><span class="ed-num">' + eqNum(ctx, eid) + '</span><span class="ed-nom">' + eqNom(ctx, eid) + '</span>' +
+          '<span class="ed-marche"></span><span class="ed-err"></span><span class="ed-secu"></span></div>';
+      }
+      return '<div class="esc-arene" style="--duels:' + ks.length + '">' + ks.map(function (k) {
+        var d = S.duels[k], m = "";
+        for (var i = 1; i <= N; i++) m += '<div class="esc-m' + (i === N ? " sommet" : "") + '" style="left:' + ((i - 1) * 100 / N).toFixed(2) + '%;width:' + (100 / N).toFixed(2) + '%;height:' + (i * 100 / N).toFixed(2) + '%"><span>' + (i === N ? "🏁" : i) + '</span></div>';
+        return '<div class="esc-cote" data-d="' + k + '"><div class="esc-titre">Escalier ' + (Number(k) + 1) + '</div><div class="esc-escalier">' + m +
+          '<div class="esc-lock a" data-l="' + d.a + '">🔒</div><div class="esc-lock b" data-l="' + d.b + '">🔒</div>' +
+          '<div class="esc-pion a" data-p="' + d.a + '">' + eqNum(ctx, d.a) + '</div><div class="esc-pion b" data-p="' + d.b + '">' + eqNum(ctx, d.b) + '</div>' +
+          '<div class="esc-gagne"></div></div><div class="esc-dalles">' + dalle(d.a, "a") + '<span class="esc-vs">VS</span>' + dalle(d.b, "b") + '</div></div>';
+      }).join("") + '</div>';
+    },
+    maj: function (S, ctx, root) {
+      var c = OLY.cfgJeu("escalier", S), N = Math.max(2, Number(c.marches) || 8), p = ctx.partie, res = ctx.res;
+      function pos(m) { return { x: m <= 0 ? 0 : ((m - 0.5) * 100 / N), y: m * 100 / N }; }
+      chaque(root, ".esc-pion", function (el) {
+        var eid = el.getAttribute("data-p"), st = S.equipes[eid] || {}, o = pos(st.marche || 0), dx = el.classList.contains("a") ? -1.6 : 1.6;
+        el.style.left = "calc(" + o.x.toFixed(2) + "% + " + dx + "vw)"; el.style.bottom = o.y.toFixed(2) + "%";
+        var r = res[eid], cl = "esc-pion " + (el.classList.contains("a") ? "a" : "b");
+        if (st.statut === "elimine") cl += " perdu"; if (st.statut === "qualifie") cl += " gagne";
+        if (p.phase === "revelation" && r) cl += r.chute ? " chute" : r.correct ? " monte" : " descend";
+        if (el.className !== cl) el.className = cl;
+      });
+      chaque(root, ".esc-lock", function (el) {
+        var st = S.equipes[el.getAttribute("data-l")] || {};
+        if (st.secu == null) { el.style.display = "none"; return; }
+        var o = pos(st.secu); el.style.display = "";
+        el.style.left = "calc(" + o.x.toFixed(2) + "% + " + (el.classList.contains("a") ? -1.6 : 1.6) + "vw)"; el.style.bottom = "calc(" + o.y.toFixed(2) + "% - 3.4vh)";
+      });
+      chaque(root, ".esc-dalle", function (el) {
+        var eid = el.getAttribute("data-e"), st = S.equipes[eid] || {}, cote = el.classList.contains("a") ? "a" : "b", cl = "esc-dalle " + cote, r = res[eid];
+        if (st.statut === "elimine") cl += r ? " tombe eteinte" : " eteinte";
+        else if (st.statut === "qualifie") cl += " qualifiee";
+        else if ((p.phase === "question" || p.phase === "cloture") && ctx.repondu[eid]) cl += " a-repondu";
+        else if (p.phase === "revelation" && r) cl += r.correct ? " juste" : " faux";
+        if (el.className !== cl) el.className = cl;
+        var err = "", ne = Number(c.erreursChute) || 3;
+        for (var i = 0; i < ne; i++) err += '<i class="' + (i < (st.erreurs || 0) ? "on" : "") + '"></i>';
+        q$(el, ".ed-marche").textContent = "Marche " + (st.marche || 0) + " / " + N;
+        var ee = q$(el, ".ed-err"); if (ee.innerHTML !== err) ee.innerHTML = err;
+        q$(el, ".ed-secu").textContent = st.secu != null ? "🔒 " + st.secu : "";
+      });
+      chaque(root, ".esc-cote", function (el) {
+        var d = (S.duels || {})[el.getAttribute("data-d")] || {}, g = q$(el, ".esc-gagne"), t = d.vainqueur ? "🏆 " + eqNum(ctx, d.vainqueur) + " qualifiée" : "";
+        if (g.textContent !== t) g.textContent = t;
+        el.classList.toggle("termine", !!d.vainqueur);
+      });
+    }
+  };
+
+  /* ================================================== 4. LE CARROUSEL */
+  V.carrousel = {
+    regle: "Le carrousel tourne… puis les questions tombent ! Les <b>premières bonnes réponses</b> entrent dans les salles. Une salle pleine se <b>ferme</b>. Plus la salle est remplie tôt, plus elle rapporte. Sans salle à la fin de la manche : <b>0 point</b>.",
+    cle: function (S, ctx) { var J = OLY.JEUX.carrousel, m = J.mancheNum(S); return m + "|" + J.nbSalles(S, m) + "|" + J.parSalle(S, m) + "|" + Object.keys(S.equipes).join(","); },
+    zoneQ: function (p, S, ctx) {
+      var J = OLY.JEUX.carrousel, m = J.mancheNum(S);
+      if (p.phase === "carrousel_tour") {
+        var eids = ordreNum(ctx, Object.keys(S.equipes)), n = eids.length;
+        return '<div class="cr-tour"><h2>🎠 Manche ' + m + ' / ' + (p.manches || 1) + '</h2>' +
+          '<div class="cr-manege"><div class="cr-sol"></div><div class="cr-mat"></div><div class="cr-orbite"><div class="cr-roue">' + eids.map(function (eid, i) {
+            return '<span class="cr-cheval" style="--a:' + (i * 360 / n).toFixed(2) + 'deg"><b>' + eqNum(ctx, eid) + '</b></span>';
+          }).join("") + '</div></div><div class="cr-toit"></div></div>' +
+          '<p><b>' + J.nbSalles(S, m) + ' salles</b> de <b>' + J.parSalle(S, m) + ' équipes</b> : ' + J.capacite(S, m) + ' places pour ' + n + ' équipes. Répondez juste… et vite !</p></div>';
+      }
+      if (p.phase === "carrousel_rythme") {
+        var libres = J.capacite(S, m) - J.assis(S, m).length;
+        return '<div class="jq-depart cr-rythme"><h2>🏃 Chacun à son rythme !</h2><p>Répondez sur votre téléphone : <b>une bonne réponse = une place</b>, tout de suite.' +
+          (Number(p.penalite) ? ' Une erreur = <b>' + Number(p.penalite) + ' s d\'attente</b> avant la question suivante.' : '') + '</p><div class="pret">' + libres + ' place' + (libres > 1 ? "s" : "") + ' encore libre' + (libres > 1 ? "s" : "") + '</div></div>';
+      }
+      if (p.phase === "carrousel_bilan") {
+        var assis = J.assis(S, m).length, dehors = Object.keys(S.equipes).length - assis;
+        return '<div class="jq-depart"><h2>🚪 Fin de la manche ' + m + '</h2><p><b>' + assis + '</b> équipe' + (assis > 1 ? "s" : "") + ' à l\'abri · <b>' + dehors + '</b> sans salle (0 point sur cette manche)</p>' +
+          (m < (p.manches || 1) ? '<div class="pret">Manche suivante…</div>' : '<div class="pret">Dernière manche terminée</div>') + '</div>';
+      }
+      return null;
+    },
+    squelette: function (S, ctx) {
+      var J = OLY.JEUX.carrousel, m = J.mancheNum(S), n = J.nbSalles(S, m), y = J.parSalle(S, m), h = "";
+      for (var k = 0; k < n; k++) {
+        var pl = "";
+        for (var j = 0; j < y; j++) pl += '<i class="cr-place"></i>';
+        h += '<div class="cr-salle" data-s="' + k + '"><div class="cr-porte"><span class="cr-num">Salle ' + (k + 1) + '</span><span class="cr-pts">+' + J.pointsSalle(S, k) + ' pts</span><span class="cr-ferme">🔒 FERMÉE</span></div><div class="cr-places">' + pl + '</div></div>';
+      }
+      return '<div class="carrousel-scene"><div class="cr-info"><b>Manche ' + m + '</b><span>⏱ <b id="cr-chrono">—</b></span><span id="cr-occ"></span></div>' +
+        '<div class="cr-salles" style="--n:' + n + '">' + h + '</div><div class="cr-dehors"><span class="cr-dehors-t">Sans salle</span><div class="cr-jetons"></div></div></div>';
+    },
+    maj: function (S, ctx, root) {
+      var J = OLY.JEUX.carrousel, m = J.mancheNum(S), sal = J.salles(S, m), y = J.parSalle(S, m), p = ctx.partie, res = ctx.res;
+      chaque(root, ".cr-salle", function (el) {
+        var k = Number(el.getAttribute("data-s")), l = sal[k] || [];
+        el.classList.toggle("pleine", l.length >= y);
+        el.classList.toggle("ouverte", l.length < y && (p.phase === "question" || p.phase === "cloture" || p.phase === "revelation"));
+        Array.prototype.forEach.call(el.querySelectorAll(".cr-place"), function (pl, j) {
+          var eid = l[j], txt = eid ? eqNum(ctx, eid) : "";
+          if (pl.textContent !== txt) pl.textContent = txt;
+          var plc = eid ? ((S.equipes[eid] || {}).places || {})[m] : null;
+          var recent = eid && p.phase === "carrousel_rythme" && plc && S.manche && S.manche.debut && OLY.db.now() - (S.manche.debut + (plc.t || 0)) < 2500;
+          pl.className = "cr-place" + (eid ? " occupee" : "") + (eid && ((res[eid] && res[eid].salle) || recent) ? " nouvelle" : "");
+        });
+      });
+      var assis = J.assis(S, m).length, cap = J.capacite(S, m);
+      var occ = q$(root, "#cr-occ"); if (occ) occ.textContent = assis + " / " + cap + " places prises";
+      var dehors = ordreNum(ctx, J.actifs(S)), jt = q$(root, ".cr-jetons");
+      var hj = dehors.map(function (eid) {
+        var r = res[eid], cl = "cr-jeton";
+        if ((p.phase === "question" || p.phase === "cloture") && ctx.repondu[eid]) cl += " a-repondu";
+        if (p.phase === "revelation" && r) cl += r.plein ? " plein" : r.correct ? "" : " faux";
+        var Qr = (S.q || {})[eid];
+        if (p.phase === "carrousel_rythme" && Qr && Qr.attenteFin && !Qr.question) cl += " attente";
+        if (S.manche && S.manche.fermee) cl += " perdu";
+        return '<span class="' + cl + '">' + eqNum(ctx, eid) + '</span>';
+      }).join("") || '<span class="note">toutes les équipes sont à l\'abri</span>';
+      if (jt.innerHTML !== hj) jt.innerHTML = hj;
+    }
+  };
+
+
+  /* ================================================== 6. LES INDICES */
+  V.indices = {
+    regle: "Un mot à deviner, des indices dévoilés un à un. <b>Une seule tentative</b> par mot : plus vous validez tôt, plus vous marquez ; une réponse fausse vaut <b>0</b>. Le plus de points remporte le duel.",
+    cle: function (S, ctx) { return Object.keys(S.duels || {}).map(function (k) { return S.duels[k].a + "-" + S.duels[k].b; }).join(","); },
+    zoneQ: function (p, S, ctx) {
+      if (p.phase !== "indices" && p.phase !== "indices_rev") return null;
+      var J = OLY.JEUX.indices, C = S.courant || {}, nb = Object.keys(C.indices || {}).length, rev = p.phase === "indices_rev", h = '<div class="ind-arene">';
+      h += '<div class="ind-tete"><span>' + (p.prolong ? "⚖️ Mot décisif" : "Mot " + (p.numero || 1) + (p.total ? " / " + p.total : "")) + (C.module ? " · " + E(C.module) : "") + '</span>' +
+        (rev ? "" : nb < C.nbIndices ? '<span>Indice suivant dans <b id="ind-chrono">—</b></span>' : '<span class="ko">Dernier indice !</span>') + '</div>';
+      if (rev) h += '<div class="ind-mot">' + E(C.mot || "") + '</div>';
+      h += '<div class="ind-cartes" style="--n:' + (C.nbIndices || 1) + '">';
+      for (var i = 0; i < (C.nbIndices || 0); i++) {
+        var vu = i < nb;
+        h += '<div class="ind-carte' + (vu ? " vue" : "") + (vu && i === nb - 1 && !rev ? " derniere" : "") + '"><span class="ic-n">' + (i + 1) + '</span>' +
+          (vu ? '<span class="ic-t">' + E(C.indices[i]) + '</span>' : '<span class="ic-t ic-dos">?</span>') + '<span class="ic-p">' + J.pointsIndice(S, i + 1) + ' pts</span></div>';
+      }
+      h += '</div>';
+      if (!rev) { var nv = Object.keys(C.valides || {}).length, na = J.actifs(S).length; h += '<div class="ind-valides">' + nv + ' / ' + na + ' équipes ont validé</div>'; }
+      return h + '</div>';
+    },
+    squelette: function (S, ctx) {
+      var ks = Object.keys(S.duels || {});
+      function eq(eid, cote) { return '<div class="ie ' + cote + '" data-e="' + eid + '"><b>' + eqNum(ctx, eid) + '</b><span class="ie-nom">' + eqNom(ctx, eid) + '</span><i class="ie-etat"></i><em class="ie-pts">0</em></div>'; }
+      return '<div class="ind-duels' + (ks.length > 4 ? " deux" : "") + '">' + ks.map(function (k) {
+        var d = S.duels[k]; return '<div class="ind-d" data-d="' + k + '">' + eq(d.a, "a") + '<span class="ind-vs">VS</span>' + eq(d.b, "b") + '</div>';
+      }).join("") + '</div>';
+    },
+    maj: function (S, ctx, root) {
+      var p = ctx.partie, C = S.courant || {}, rev = p.phase === "indices_rev", fin = S.etat === "termine";
+      chaque(root, ".ie", function (el) {
+        var eid = el.getAttribute("data-e"), st = S.equipes[eid] || {}, r = ((st.mots || {})[C.k]) || null, cl = "ie " + (el.classList.contains("a") ? "a" : "b"), etat = "";
+        if (fin) { cl += st.statut === "qualifie" ? " qualifiee" : st.statut === "elimine" ? " eliminee" : ""; etat = st.statut === "qualifie" ? "✅ qualifiée" : st.statut === "elimine" ? "éliminée" : ""; }
+        else if (rev && r) { if (r.sansReponse || !r.texte) { cl += " vide"; etat = "pas de réponse"; } else { cl += r.ok ? " juste" : " faux"; etat = (r.ok ? "✔ " : "✘ ") + "« " + r.texte + " »" + (r.ok ? " +" + r.pts : ""); } }
+        else if (p.phase === "indices" && (C.valides || {})[eid]) { cl += " valide"; etat = "✔ a validé (indice " + C.valides[eid] + ")"; }
+        el.className = cl;
+        var ie = q$(el, ".ie-etat"); if (ie.textContent !== etat) ie.textContent = etat;
+        q$(el, ".ie-pts").textContent = (st.points || 0) + " pts";
       });
     }
   };
@@ -163,7 +411,7 @@
       var crans = OLY.cfgJeu("corde", S).crans, marques = "";
       for (var i = -crans; i <= crans; i++) marques += '<i style="left:' + (50 + 45 * i / crans) + '%"' + (i === 0 ? ' class="centre"' : "") + '></i>';
       var exempts = Object.keys(S.equipes).filter(function (e) { return S.equipes[e].exempt; });
-      return '<div class="cordes">' + Object.keys(S.duels || {}).map(function (k) {
+      return '<div class="cordes' + (Object.keys(S.duels || {}).length > 5 ? " nombreux" : "") + '">' + Object.keys(S.duels || {}).map(function (k) {
         var d = S.duels[k];
         return '<div class="duel" data-d="' + k + '"><div class="d-eq d-a" data-e="' + d.a + '"><b>' + eqNum(ctx, d.a) + '</b><span>' + eqNom(ctx, d.a) + '</span></div>' +
           '<div class="d-corde"><div class="d-marques">' + marques + '</div><div class="d-ligne"></div><div class="d-noeud"></div></div>' +
@@ -191,36 +439,54 @@
     }
   };
 
-  /* ================================================== 5. PONT DE VERRE */
+  /* ================================================== 5. PONT DE VERRE (repêchage à son rythme) */
+  var chutesVues = {};
   V.pont = {
-    regle: "Une mauvaise réponse — ou pas de réponse — et <b>la vitre se brise</b>. Si toutes les équipes se trompent, la dalle est rejouée.",
-    cle: function (S, ctx) { return Object.keys(S.equipes).join(",") + "|" + OLY.cfgJeu("pont", S).dalles; },
+    regle: "Chaque équipe avance <b>à son rythme</b> : une bonne réponse = une dalle de plus. Trop de mauvaises réponses sur une dalle, et <b>la vitre se brise</b>. La première équipe qui traverse fait tomber toutes les autres.",
+    zoneQ: function (p, S) {
+      var J = OLY.JEUX.pont, act = J.actifs(S).length, n = Object.keys(S.equipes).length, c = OLY.cfgJeu("pont", S);
+      return '<div class="pont-tete"><span>🌉 <b>Repêchage</b> — chaque équipe répond sur son téléphone, sans attendre les autres</span>' +
+        '<span><b>' + act + '</b> / ' + n + ' équipes encore sur le pont</span>' + (Number(c.tempsMaxMin) ? '<span>⏱️ <b id="pont-temps">—</b></span>' : "") + '</div>';
+    },
+    cle: function (S, ctx) { return Object.keys(S.equipes).join(",") + "|" + OLY.JEUX.pont.limites(S).join(","); },
     squelette: function (S, ctx) {
-      var n = OLY.cfgJeu("pont", S).dalles, dalles = "";
-      for (var i = 1; i <= n; i++) dalles += '<div class="dalle" data-i="' + i + '"><span>' + i + '</span></div>';
-      return '<div class="pont pont-3d">' + Object.keys(S.equipes).map(function (eid) {
-        return '<div class="pont-rang" data-e="' + eid + '"><div class="pr-nom"><b>' + eqNum(ctx, eid) + '</b><span>' + eqNom(ctx, eid) + '</span></div>' +
-          '<div class="pr-depart"></div><div class="pr-dalles">' + dalles + '</div><div class="pr-arrivee">🏁</div><div class="pr-info"></div></div>';
+      var l = OLY.JEUX.pont.limites(S), eqs = ordreNum(ctx, Object.keys(S.equipes)), petit = eqs.length > 14 ? " serre" : "";
+      var tete = '<div class="pv-rang pv-entete"><div class="pv-nom"></div><div class="pv-dalles">' + l.map(function (x, i) {
+        return '<div class="pd-tete">Dalle ' + (i + 1) + '<small>' + x + ' erreur' + (x > 1 ? "s" : "") + ' = casse</small></div>';
+      }).join("") + '</div><div class="pv-fin">🏁</div><div class="pv-info"></div></div>';
+      return '<div class="pont2' + petit + '">' + tete + eqs.map(function (eid) {
+        return '<div class="pv-rang" data-e="' + eid + '"><div class="pv-nom"><b>' + eqNum(ctx, eid) + '</b> <span>' + eqNom(ctx, eid) + '</span></div>' +
+          '<div class="pv-dalles">' + l.map(function (x, i) { return '<div class="pd" data-i="' + i + '"><i class="pd-fis"></i><span class="pd-pion">🧍</span></div>'; }).join("") + '</div>' +
+          '<div class="pv-fin"></div><div class="pv-info"></div></div>';
       }).join("") + '</div>';
     },
     maj: function (S, ctx, root) {
-      var p = ctx.partie, res = ctx.res;
-      chaque(root, ".pont-rang", function (el) {
-        var eid = el.getAttribute("data-e"), st = S.equipes[eid] || {}, r = res[eid], cl = "pont-rang";
-        Array.prototype.forEach.call(el.querySelectorAll(".dalle"), function (d) {
-          var i = Number(d.getAttribute("data-i")), c = "dalle";
-          if (i <= (st.dalle || 0)) c += " franchie";
-          if (i === (st.dalle || 0)) c += " ici";
-          if (st.tombe && i === (st.dalle || 0) + 1) c += " brisee";
-          d.className = c;
+      var l = OLY.JEUX.pont.limites(S);
+      chaque(root, ".pv-rang[data-e]", function (el) {
+        var eid = el.getAttribute("data-e"), st = S.equipes[eid] || {}, d = st.dalle || 0, cl = "pv-rang";
+        Array.prototype.forEach.call(el.querySelectorAll(".pd"), function (t) {
+          var i = Number(t.getAttribute("data-i")), c = "pd";
+          if (i < d) c += " franchie";
+          if (i === d && st.statut !== "gagnant") {
+            c += " ici";
+            var taux = Math.min(1, (st.erreurs || 0) / Math.max(1, l[i]));
+            t.querySelector(".pd-fis").style.opacity = st.statut === "tombe" ? 0 : taux;
+            if (st.statut === "tombe" && !st.tombePar) c += " brisee";
+          }
+          t.className = c;
         });
-        if (S.gagnant === eid) cl += " gagne";
-        else if (st.tombe) cl += " tombe";
-        else if (p.phase === "question" && ctx.repondu[eid]) cl += " a-repondu";
-        else if (p.phase === "revelation" && r) cl += r.rejouee ? "" : r.correct ? " juste" : " faux";
+        if (st.statut === "gagnant") cl += " gagne";
+        else if (st.statut === "tombe") cl += " tombe";
+        if (st.dernier && Date.now() - (st.dernier.vu || 0) < 0) cl += "";
         el.className = cl;
-        q$(el, ".pr-info").textContent = S.gagnant === eid ? "🏆 CHAMPIONS" : st.tombe ? "TOMBÉE" :
-          (st.arrive ? "traversé · " : "") + OLY.formatTemps(st.temps || 0);
+        q$(el, ".pv-fin").textContent = st.statut === "gagnant" ? "🏆" : "";
+        q$(el, ".pv-info").textContent = st.statut === "gagnant" ? (d >= l.length ? "TRAVERSÉ" : "REPÊCHÉE") : st.statut === "tombe" ? "TOMBÉE" :
+          (st.erreurs ? st.erreurs + "/" + l[d] + " ✘" : "");
+        var cleCh = eid + "|" + (st.casseA || "");
+        if (st.statut === "tombe" && st.casseA && !chutesVues[cleCh]) {
+          chutesVues[cleCh] = 1;
+          if (!st.tombePar) { OLY.son && OLY.son.jouer("verre"); if (OLY.FX) OLY.FX.eclats(el.querySelector(".pd.ici") || el, ["#bfe3ff", "#7fc4ff", "#ffffff"], 40); }
+        }
       });
     }
   };
@@ -323,45 +589,50 @@
 
   /* ================================================== 8. LE FACE-À-FACE */
   V.face = {
-    regle: "Deux équipes face à face. Lisez la question, puis <b>buzzez</b> sur votre téléphone. Bonne réponse : le point. Mauvaise réponse : <b>la main passe</b> à l'adversaire.",
-    cle: function (S, ctx) { var a = S.actif || {}; return (a.a || "") + "|" + (a.b || "") + "|" + JSON.stringify(((S.ronde || {}).duels || []).map(function (d) { return [d.a, d.b]; })); },
+    regle: "Finale à 3. Un étudiant de chaque équipe par manche. Lisez la question puis <b>buzzez</b> : le plus rapide répond. Faux ? <b>La main passe</b> au suivant dans l'ordre du buzzer.",
+    cle: function (S, ctx) { return Object.keys(S.equipes).join(","); },
     zoneQ: function (p, S, ctx) {
-      var a = S.actif, c = OLY.cfgJeu("face", S);
-      var cond = c.mode === "points" ? "Premier à " + c.cible + " point" + (c.cible > 1 ? "s" : "") : c.cible + " questions";
-      if (p.phase === "face_intro" && a) return '<div class="jq-depart"><h2>' + eqNum(ctx, a.a) + ' ' + eqNom(ctx, a.a) + ' <span class="vs">contre</span> ' + eqNum(ctx, a.b) + ' ' + eqNom(ctx, a.b) + '</h2><p>' + (a.libre ? "Duel libre · " : "Tournoi · ronde " + ((S.ronde || {}).num || 1) + " · ") + cond + '</p><div class="pret">Prêts ?</div></div>';
-      if (p.phase === "face_fin") return '<div class="champions">Vainqueur du duel<div>' + eqNum(ctx, p.vainqueur) + ' ' + eqNom(ctx, p.vainqueur) + '</div></div>';
-      if (p.phase === "face_attente") return '<div class="jq-centre">Prochain duel dans un instant…</div>';
-      var q = p.question || {}, h = "";
-      if (p.phase === "action" && p.action) h += '<div class="buzz-etat" id="buzz-etat">Lisez la question…</div>';
-      if (p.phase === "question") h += '<div class="buzz-etat main">' + eqNum(ctx, p.repondant) + ' ' + eqNom(ctx, p.repondant) + (p.chance === 2 ? " — la main passe !" : " a buzzé !") + ' <span id="chrono-rep"></span></div>';
-      if (p.phase === "revelation") h += '<div class="buzz-etat ' + (p.gagnantQ ? "main" : "") + '">' + (p.gagnantQ ? "Point pour " + eqNum(ctx, p.gagnantQ) + " " + eqNom(ctx, p.gagnantQ) : "Personne ne marque") + '</div>';
+      var c = OLY.cfgJeu("face", S), q = p.question || {}, h = "", ms = p.mortSubite ? (Array.isArray(p.mortSubite) ? p.mortSubite : Object.values(p.mortSubite)) : null;
+      var nomC = function (e) { return eqNum(ctx, e) + " " + eqNom(ctx, e); };
+      if (p.phase === "face_intro") return '<div class="jq-depart"><h2>' + (ms ? "⚖️ Mort subite" : "Manche " + (p.manche || 1) + " / " + c.manches) + '</h2><p>' +
+        (ms ? "Égalité entre " + ms.map(nomC).join(" et ") + " : la première bonne réponse gagne la finale." : "L'étudiant n°" + (p.manche || 1) + " de chaque équipe prend le téléphone. " + c.qParManche + " questions.") + '</p><div class="pret">Prêts ?</div></div>';
+      if (p.phase === "face_manche") {
+        return '<div class="jq-depart"><h2>' + (ms ? "Égalité !" : "Fin de la manche " + (p.manche || 1)) + '</h2>' +
+          (ms ? '<p>Mort subite entre ' + ms.map(nomC).join(" et ") + '</p>' : '<p>Prochaine manche : les étudiants n°' + ((p.manche || 1) + 1) + '</p>') + '</div>';
+      }
+      var faux = p.faux ? (Array.isArray(p.faux) ? p.faux : Object.values(p.faux)) : [];
+      if (p.phase === "action") h += '<div class="buzz-etat" id="buzz-etat">Lisez la question…</div>';
+      if (p.phase === "question") h += '<div class="buzz-etat main">' + (faux.length ? '<span class="ko">✘ ' + faux.map(function (e) { return eqNum(ctx, e); }).join(", ") + ' : faux</span> · ' : "") + '🔔 ' + nomC(p.repondant) + ' a la main <span id="chrono-rep"></span></div>';
+      if (p.phase === "revelation") h += '<div class="buzz-etat ' + (p.gagnantQ ? "main" : "") + '">' + (p.gagnantQ ? "✔ Point pour " + nomC(p.gagnantQ) : "Personne ne marque") + '</div>';
+      h += '<div class="jq-info-face">' + (p.mortSubite ? "Mort subite" : "Manche " + (p.manche || 1) + " · question " + (p.numero || 1) + " / " + (p.total || c.qParManche)) + '</div>';
       h += '<div class="jq-texte">' + E(q.texte || "") + '</div><div class="q-options compact">' + Object.keys(q.options || {}).map(function (L) {
-        var cl = p.phase === "revelation" ? (L === p.reponse ? "bonne" : "mauvaise") : "";
+        var cl = p.phase === "revelation" && p.reponse ? (L === p.reponse ? "bonne" : "mauvaise") : "";
         return '<div class="q-option ' + cl + '" data-l="' + L + '"><span class="lettre">' + L + '</span><span>' + E(q.options[L]) + '</span></div>';
       }).join("") + '</div>';
       if (p.phase === "revelation" && p.explication) h += '<div class="explication compact">' + E(p.explication) + '</div>';
       return h;
     },
     squelette: function (S, ctx) {
-      var a = S.actif;
-      var tableau = ((S.ronde || {}).duels || []).map(function (d) {
-        return '<span class="ft-duel' + (d.v ? " fini" : "") + '">' + eqNum(ctx, d.a) + (d.v ? " " + d.sa + "–" + d.sb + " " : " – ") + eqNum(ctx, d.b) + '</span>';
-      }).join("");
-      if (!a) return '<div class="face-tableau">' + tableau + '</div>';
-      return '<div class="face"><div class="face-eq" data-e="' + a.a + '"><div class="fe-num">' + eqNum(ctx, a.a) + '</div><div class="fe-nom">' + eqNom(ctx, a.a) + '</div><div class="fe-score"></div></div>' +
-        '<div class="face-vs">VS</div><div class="face-eq" data-e="' + a.b + '"><div class="fe-num">' + eqNum(ctx, a.b) + '</div><div class="fe-nom">' + eqNom(ctx, a.b) + '</div><div class="fe-score"></div></div></div>' +
-        '<div class="face-tableau">' + (a.libre ? "Duel libre" : "Ronde " + ((S.ronde || {}).num || 1) + " : " + tableau) + '</div>';
+      return '<div class="face3">' + Object.keys(S.equipes).sort(function (a, b) { return S.equipes[a].seed - S.equipes[b].seed; }).map(function (e) {
+        return '<div class="f3-eq" data-e="' + e + '"><div class="f3-ordre"></div><div class="fe-num">' + eqNum(ctx, e) + '</div><div class="fe-nom">' + eqNom(ctx, e) + '</div>' +
+          '<div class="f3-score"></div><div class="f3-manches"></div></div>';
+      }).join("") + '</div>';
     },
     maj: function (S, ctx, root) {
-      var a = S.actif, p = ctx.partie;
-      if (!a) return;
-      chaque(root, ".face-eq", function (el) {
-        var eid = el.getAttribute("data-e"), cl = "face-eq";
-        q$(el, ".fe-score").textContent = eid === a.a ? a.sa : a.sb;
-        if (p.phase === "action" && ctx.actions[eid] != null) cl += " buzz";
-        if (p.phase === "question" && p.repondant === eid) cl += " main";
-        if (p.phase === "revelation" && p.gagnantQ === eid) cl += " marque";
-        if ((p.phase === "face_fin" && p.vainqueur === eid) || a.vainqueur === eid) cl += " gagne";
+      var p = ctx.partie, ordre = p.ordre ? (Array.isArray(p.ordre) ? p.ordre : Object.values(p.ordre)) : [], faux = p.faux ? (Array.isArray(p.faux) ? p.faux : Object.values(p.faux)) : [];
+      var ms = S.mortSubite ? (Array.isArray(S.mortSubite) ? S.mortSubite : Object.values(S.mortSubite)) : null;
+      chaque(root, ".f3-eq", function (el) {
+        var e = el.getAttribute("data-e"), st = S.equipes[e] || {}, cl = "f3-eq", m = st.manches || {};
+        q$(el, ".f3-score").textContent = (st.points || 0) + " pt" + ((st.points || 0) > 1 ? "s" : "");
+        q$(el, ".f3-manches").textContent = Object.keys(m).sort().map(function (k) { return "M" + k + " : " + m[k]; }).join(" · ");
+        var k = ordre.indexOf(e);
+        q$(el, ".f3-ordre").textContent = (p.phase === "question" || p.phase === "revelation") && k >= 0 ? ["1er", "2e", "3e"][k] + " au buzzer" : "";
+        if (p.phase === "action" && ctx.actions[e] != null) cl += " buzz";
+        if (p.phase === "question" && p.repondant === e) cl += " main";
+        if (faux.indexOf(e) >= 0) cl += " faux";
+        if (p.phase === "revelation" && p.gagnantQ === e) cl += " marque";
+        if (ms && ms.indexOf(e) < 0 && S.etat === "en_cours") cl += " hors";
+        if (st.statut === "champion") cl += " gagne";
         el.className = cl;
       });
     }

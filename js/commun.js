@@ -8,12 +8,24 @@
   OLY.reglages = function (configBase) {
     var r = Object.assign({}, window.OLY_REGLAGES || {}, configBase || {});
     if (!Array.isArray(r.bonusVitesse)) r.bonusVitesse = String(r.bonusVitesse || "").split(/[,; ]+/).filter(Boolean).map(Number);
-    r.nbEquipes = Math.max(2, Math.min(30, Number(r.nbEquipes) || 12));
+    r.nbEquipes = Math.max(2, Math.min(40, Number(r.nbEquipes) || 24));
     return r;
   };
 
   OLY.idEquipe = function (n) { return "e" + (n < 10 ? "0" : "") + n; };
   OLY.num3 = function (n) { return ("00" + n).slice(-3); };
+  /* Étiquette courte d'une équipe : sigle par école (HEEC001…) ou numéro 001 */
+  OLY.numEq = function (e) { e = e || {}; return e.sigle || OLY.num3(e.num || 0); };
+  /* Logos des écoles (dossier img/ecoles) et liste des écoles saisie dans la console */
+  OLY.LOGOS = { HEEC: "img/ecoles/HEEC.png", ENCG: "img/ecoles/ENCG.jpg", FEGM: "img/ecoles/FEGM.jpg", FEGK: "img/ecoles/FEGK.jpg" };
+  OLY.logoPrefixe = function (pref) { return OLY.LOGOS[String(pref || "").toUpperCase()] || null; };
+  OLY.logoEquipe = function (e) { var m = String((e && e.sigle) || "").match(/^[A-Za-z]+/); return m ? OLY.logoPrefixe(m[0]) : null; };
+  OLY.ecolesConfig = function (config) {
+    var txt = (config && config.ecoles) || "";
+    return String(txt).split(/\n/).map(function (l) { return l.split("|").map(function (x) { return x.trim(); }); })
+      .filter(function (c) { return c[0]; })
+      .map(function (c) { var pref = (c[1] || c[0].replace(/[^A-Za-z]/g, "").slice(0, 4)).toUpperCase().replace(/\s+/g, ""); return { nom: c[0], prefixe: pref, n: Number(c[2]) || 0, logo: OLY.logoPrefixe(pref) }; });
+  };
   OLY.echap = function (s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
@@ -95,6 +107,53 @@
       };
     });
     return { questions: questions, erreurs: erreurs };
+  };
+
+  /* Banque de mots du jeu des Indices. Colonnes : id ; mot ; variantes ; module ; indice1 ; indice2 ; …
+     (variantes acceptées séparées par « / » ; autant de colonnes « indice » que voulu) */
+  OLY.motsDepuisCSV = function (texte) {
+    var lignes = lireCSV(texte), erreurs = [], mots = {};
+    if (lignes.length < 2) return { mots: mots, erreurs: ["Le fichier ne contient aucun mot."] };
+    var entetes = lignes[0].map(sansAccent), iMot = entetes.indexOf("mot");
+    if (iMot < 0) return { mots: mots, erreurs: ["Colonne « mot » introuvable dans la première ligne."] };
+    var iInd = []; entetes.forEach(function (h, i) { if (/^indice/.test(h)) iInd.push(i); });
+    if (!iInd.length) return { mots: mots, erreurs: ["Aucune colonne « indice1 », « indice2 »… dans la première ligne."] };
+    lignes.slice(1).forEach(function (l, k) {
+      var n = k + 2;
+      function v(nom) { var i = entetes.indexOf(nom); return i >= 0 && l[i] != null ? String(l[i]).trim() : ""; }
+      var mot = l[iMot] != null ? String(l[iMot]).trim() : "";
+      if (!mot) return;
+      var ind = iInd.map(function (i) { return l[i] != null ? String(l[i]).trim() : ""; }).filter(Boolean);
+      if (ind.length < 2) { erreurs.push("Ligne " + n + " : il faut au moins 2 indices."); return; }
+      var id = "m-" + (v("id") || String(n)).replace(/[.#$\[\]\/]/g, "-");
+      mots[id] = { id: id, ordre: k + 1, mot: mot, variantes: v("variantes").split("/").map(function (x) { return x.trim(); }).filter(Boolean),
+                   module: v("module"), indices: ind, texte: mot };
+    });
+    return { mots: mots, erreurs: erreurs };
+  };
+  /* Comparaison tolérante d'une réponse tapée : accents, majuscules, articles, pluriels, petites fautes */
+  OLY.normaliserMot = function (s) {
+    return sansAccent(s).replace(/['’`]/g, " ").replace(/[^a-z0-9 ]+/g, " ")
+      .split(/\s+/).filter(function (w) { return w && ["le", "la", "les", "l", "un", "une", "des", "du", "de", "d"].indexOf(w) < 0; })
+      .map(function (w) { return w.length > 3 ? w.replace(/(s|x)$/, "") : w; }).join(" ");
+  };
+  function distance(a, b) {
+    var m = a.length, n = b.length, d = [], i, j;
+    for (i = 0; i <= m; i++) d[i] = [i];
+    for (j = 0; j <= n; j++) d[0][j] = j;
+    for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return d[m][n];
+  }
+  OLY.motCorrespond = function (texte, motObj) {
+    var t = OLY.normaliserMot(texte);
+    if (!t) return false;
+    return [motObj.mot].concat(motObj.variantes || []).some(function (v) {
+      var c = OLY.normaliserMot(v);
+      if (!c) return false;
+      if (t === c || t.replace(/ /g, "") === c.replace(/ /g, "")) return true;
+      var tol = c.length <= 4 ? 0 : c.length <= 8 ? 1 : 2;
+      return distance(t, c) <= tol;
+    });
   };
 
   OLY.listeQuestions = function (questions) {
