@@ -117,6 +117,10 @@
         }
       }
     },
+    "affiches": {
+      ".read": true,
+      ".write": "auth != null && auth.uid == root.child('admin').val()"
+    },
     "presentations": {
       ".read": true,
       ".write": "auth != null && auth.uid == root.child('admin').val()"

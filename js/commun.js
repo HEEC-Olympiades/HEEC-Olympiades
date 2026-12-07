@@ -20,6 +20,18 @@
   OLY.LOGOS = { HEEC: "img/ecoles/HEEC.png", ENCG: "img/ecoles/ENCG.jpg", FEGM: "img/ecoles/FEGM.jpg", FEGK: "img/ecoles/FEGK.jpg" };
   OLY.logoPrefixe = function (pref) { return OLY.LOGOS[String(pref || "").toUpperCase()] || null; };
   OLY.logoEquipe = function (e) { var m = String((e && e.sigle) || "").match(/^[A-Za-z]+/); return m ? OLY.logoPrefixe(m[0]) : null; };
+  /* Indices : instant où le dernier indice est apparu (heure serveur, sinon heure de la console) */
+  OLY.dernierIndiceA = function (C) {
+    C = C || {}; var r = C.reveles || {}, l = C.revelesLocal || {}, n = Math.max(Object.keys(r).length, Object.keys(l).length), i = n - 1;
+    if (i < 0) return null;
+    return typeof r[i] === "number" ? r[i] : (typeof l[i] === "number" ? l[i] : null);
+  };
+  OLY.motifMot = function (C) {
+    if (!C || !C.motif) return "";
+    return '<span class="motif-mot">' + String(C.motif).split("").map(function (ch) { return ch === "_" ? "<i></i>" : ch === " " ? "<b class=\"esp\"></b>" : "<b>" + OLY.echap(ch) + "</b>"; }).join("") + '</span>';
+  };
+  OLY.membres = function (e) { var m = e && e.membres; return !m ? [] : (Array.isArray(m) ? m : Object.keys(m).sort().map(function (k) { return m[k]; })).filter(Boolean); };
+  OLY.ecoleEquipe = function (e) { if (!e) return ""; if (e.ecole) return e.ecole; var m = String(e.sigle || "").match(/^[A-Za-z]+/); return m ? m[0].toUpperCase() : ""; };
   OLY.ecolesConfig = function (config) {
     var txt = (config && config.ecoles) || "";
     return String(txt).split(/\n/).map(function (l) { return l.split("|").map(function (x) { return x.trim(); }); })

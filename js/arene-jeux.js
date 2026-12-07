@@ -19,7 +19,8 @@
     regle: "Toutes les équipes répondent en même temps sur leur téléphone. <b>Bonne réponse</b> : des points, et un <b>bonus</b> pour les plus rapides.",
     cle: function (S, ctx) { return ordreNum(ctx, Object.keys(S.equipes)).join(","); },
     squelette: function (S, ctx) {
-      return '<div class="billes">' + ordreNum(ctx, Object.keys(S.equipes)).map(function (eid) {
+      var n = Object.keys(S.equipes).length;
+      return '<div class="billes' + (n > 12 ? " dense" : "") + (n > 18 ? " tres-dense" : "") + '">' + ordreNum(ctx, Object.keys(S.equipes)).map(function (eid) {
         return '<div class="bille-eq quiz" data-e="' + eid + '"><div class="bl-num">' + eqNum(ctx, eid) + '</div><div class="bl-nom">' + eqNom(ctx, eid) + '</div>' +
           '<div class="bl-nb"><b></b></div><div class="bl-info"></div></div>';
       }).join("") + '</div>';
@@ -256,70 +257,70 @@
 
   /* ================================================== 4. LE CARROUSEL */
   V.carrousel = {
-    regle: "Le carrousel tourne… puis les questions tombent ! Les <b>premières bonnes réponses</b> entrent dans les salles. Une salle pleine se <b>ferme</b>. Plus la salle est remplie tôt, plus elle rapporte. Sans salle à la fin de la manche : <b>0 point</b>.",
-    cle: function (S, ctx) { var J = OLY.JEUX.carrousel, m = J.mancheNum(S); return m + "|" + J.nbSalles(S, m) + "|" + J.parSalle(S, m) + "|" + Object.keys(S.equipes).join(","); },
+    regle: "Le carrousel tourne et chaque équipe reçoit <b>ses propres questions</b> sur son téléphone. Dès qu'une équipe a cumulé assez de bonnes réponses, elle <b>quitte le carrousel</b> et entre dans la première salle ouverte. Une salle pleine se <b>ferme</b>. Erreur : quelques secondes d'attente.",
+    pleinEcran: true,
+    cle: function (S, ctx) { var J = OLY.JEUX.carrousel, m = J.mancheNum(S); return m + "|" + J.nbSalles(S, m) + "|" + J.parSalle(S, m) + "|" + Object.keys(S.equipes).length; },
     zoneQ: function (p, S, ctx) {
-      var J = OLY.JEUX.carrousel, m = J.mancheNum(S);
-      if (p.phase === "carrousel_tour") {
-        var eids = ordreNum(ctx, Object.keys(S.equipes)), n = eids.length;
-        return '<div class="cr-tour"><h2>🎠 Manche ' + m + ' / ' + (p.manches || 1) + '</h2>' +
-          '<div class="cr-manege"><div class="cr-sol"></div><div class="cr-mat"></div><div class="cr-orbite"><div class="cr-roue">' + eids.map(function (eid, i) {
-            return '<span class="cr-cheval" style="--a:' + (i * 360 / n).toFixed(2) + 'deg"><b>' + eqNum(ctx, eid) + '</b></span>';
-          }).join("") + '</div></div><div class="cr-toit"></div></div>' +
-          '<p><b>' + J.nbSalles(S, m) + ' salles</b> de <b>' + J.parSalle(S, m) + ' équipes</b> : ' + J.capacite(S, m) + ' places pour ' + n + ' équipes. Répondez juste… et vite !</p></div>';
-      }
-      if (p.phase === "carrousel_rythme") {
-        var libres = J.capacite(S, m) - J.assis(S, m).length;
-        return '<div class="jq-depart cr-rythme"><h2>🏃 Chacun à son rythme !</h2><p>Répondez sur votre téléphone : <b>une bonne réponse = une place</b>, tout de suite.' +
-          (Number(p.penalite) ? ' Une erreur = <b>' + Number(p.penalite) + ' s d\'attente</b> avant la question suivante.' : '') + '</p><div class="pret">' + libres + ' place' + (libres > 1 ? "s" : "") + ' encore libre' + (libres > 1 ? "s" : "") + '</div></div>';
-      }
+      var J = OLY.JEUX.carrousel, m = J.mancheNum(S), c = OLY.cfgJeu("carrousel", S), N = Number(c.justesRequises) || 1;
+      var libres = J.capacite(S, m) - J.assis(S, m).length;
+      if (p.phase === "carrousel_tour") return '<div class="cr-annonce"><h2>🎠 Manche ' + m + ' / ' + (p.manches || 1) + '</h2><p><b>' + J.nbSalles(S, m) + ' salles</b> de <b>' + J.parSalle(S, m) + ' équipes</b> · ' + N + ' bonne' + (N > 1 ? "s" : "") + ' réponse' + (N > 1 ? "s" : "") + ' pour quitter le carrousel</p><div class="pret">Le carrousel démarre…</div></div>';
       if (p.phase === "carrousel_bilan") {
         var assis = J.assis(S, m).length, dehors = Object.keys(S.equipes).length - assis;
-        return '<div class="jq-depart"><h2>🚪 Fin de la manche ' + m + '</h2><p><b>' + assis + '</b> équipe' + (assis > 1 ? "s" : "") + ' à l\'abri · <b>' + dehors + '</b> sans salle (0 point sur cette manche)</p>' +
-          (m < (p.manches || 1) ? '<div class="pret">Manche suivante…</div>' : '<div class="pret">Dernière manche terminée</div>') + '</div>';
+        return '<div class="cr-annonce"><h2>🚪 Fin de la manche ' + m + '</h2><p><b>' + assis + '</b> équipe' + (assis > 1 ? "s" : "") + ' dans les salles · <b>' + dehors + '</b> restée' + (dehors > 1 ? "s" : "") + ' sur le carrousel</p>' +
+          '<div class="pret">' + (m < (p.manches || 1) ? "Manche suivante…" : "Dernière manche terminée") + '</div></div>';
       }
+      if (p.phase === "carrousel_rythme") return '<div class="cr-barre"><span>🎠 Manche <b>' + m + '</b></span><span>⏱ <b id="cr-chrono">—</b></span><span><b>' + libres + '</b> place' + (libres > 1 ? "s" : "") + ' libre' + (libres > 1 ? "s" : "") + '</span><span>✔ <b>' + N + '</b> bonne' + (N > 1 ? "s" : "") + ' réponse' + (N > 1 ? "s" : "") + ' pour sortir</span></div>';
       return null;
     },
     squelette: function (S, ctx) {
-      var J = OLY.JEUX.carrousel, m = J.mancheNum(S), n = J.nbSalles(S, m), y = J.parSalle(S, m), h = "";
+      var J = OLY.JEUX.carrousel, m = J.mancheNum(S), n = J.nbSalles(S, m), y = J.parSalle(S, m), g = "", d = "";
       for (var k = 0; k < n; k++) {
-        var pl = "";
-        for (var j = 0; j < y; j++) pl += '<i class="cr-place"></i>';
-        h += '<div class="cr-salle" data-s="' + k + '"><div class="cr-porte"><span class="cr-num">Salle ' + (k + 1) + '</span><span class="cr-pts">+' + J.pointsSalle(S, k) + ' pts</span><span class="cr-ferme">🔒 FERMÉE</span></div><div class="cr-places">' + pl + '</div></div>';
+        var pl = ""; for (var j = 0; j < y; j++) pl += '<i class="cr-place"></i>';
+        var porte = '<div class="cr-salle2" data-s="' + k + '"><div class="cr-lampe"></div><div class="cr-plaque">SALLE ' + (k + 1) + ' <small>+' + J.pointsSalle(S, k) + '</small></div>' +
+          '<div class="cr-cadre"><div class="cr-interieur">' + pl + '</div><div class="cr-battant g"></div><div class="cr-battant d"></div><div class="cr-ferme">FERMÉE</div></div></div>';
+        if (k % 2 === 0) g += porte; else d += porte;
       }
-      return '<div class="carrousel-scene"><div class="cr-info"><b>Manche ' + m + '</b><span>⏱ <b id="cr-chrono">—</b></span><span id="cr-occ"></span></div>' +
-        '<div class="cr-salles" style="--n:' + n + '">' + h + '</div><div class="cr-dehors"><span class="cr-dehors-t">Sans salle</span><div class="cr-jetons"></div></div></div>';
+      return '<div class="cr-scene2"><div class="cr-portes">' + g + '</div>' +
+        '<div class="cr-centre"><div class="cr-manege2"><div class="cr-toit2"></div><div class="cr-mat2"></div><div class="cr-sol2"></div>' +
+        '<div class="cr-orbite2"><div class="cr-roue2" id="cr-roue"></div></div></div><div class="cr-legende" id="cr-legende"></div></div>' +
+        '<div class="cr-portes">' + d + '</div></div>';
     },
     maj: function (S, ctx, root) {
-      var J = OLY.JEUX.carrousel, m = J.mancheNum(S), sal = J.salles(S, m), y = J.parSalle(S, m), p = ctx.partie, res = ctx.res;
-      chaque(root, ".cr-salle", function (el) {
-        var k = Number(el.getAttribute("data-s")), l = sal[k] || [];
-        el.classList.toggle("pleine", l.length >= y);
-        el.classList.toggle("ouverte", l.length < y && (p.phase === "question" || p.phase === "cloture" || p.phase === "revelation"));
+      var J = OLY.JEUX.carrousel, m = J.mancheNum(S), sal = J.salles(S, m), y = J.parSalle(S, m), p = ctx.partie, c = OLY.cfgJeu("carrousel", S), N = Number(c.justesRequises) || 1;
+      var enJeu = p.phase === "carrousel_rythme", now = OLY.db.now(), fermee = !!(S.manche && S.manche.fermee);
+      chaque(root, ".cr-salle2", function (el) {
+        var k = Number(el.getAttribute("data-s")), l = sal[k] || [], pleine = l.length >= y;
+        el.classList.toggle("pleine", pleine || (fermee && !pleine && false));
+        el.classList.toggle("ouverte", !pleine && enJeu);
         Array.prototype.forEach.call(el.querySelectorAll(".cr-place"), function (pl, j) {
-          var eid = l[j], txt = eid ? eqNum(ctx, eid) : "";
+          var eid = l[j], txt = eid ? eqNum(ctx, eid) : "", plc = eid ? ((S.equipes[eid] || {}).places || {})[m] : null;
           if (pl.textContent !== txt) pl.textContent = txt;
-          var plc = eid ? ((S.equipes[eid] || {}).places || {})[m] : null;
-          var recent = eid && p.phase === "carrousel_rythme" && plc && S.manche && S.manche.debut && OLY.db.now() - (S.manche.debut + (plc.t || 0)) < 2500;
-          pl.className = "cr-place" + (eid ? " occupee" : "") + (eid && ((res[eid] && res[eid].salle) || recent) ? " nouvelle" : "");
+          var recent = eid && plc && S.manche && S.manche.debut && now - (S.manche.debut + (plc.t || 0)) < 2600;
+          pl.className = "cr-place" + (eid ? " occupee" : "") + (plc && plc.auto ? " auto" : "") + (recent ? " nouvelle" : "");
         });
       });
-      var assis = J.assis(S, m).length, cap = J.capacite(S, m);
-      var occ = q$(root, "#cr-occ"); if (occ) occ.textContent = assis + " / " + cap + " places prises";
-      var dehors = ordreNum(ctx, J.actifs(S)), jt = q$(root, ".cr-jetons");
-      var hj = dehors.map(function (eid) {
-        var r = res[eid], cl = "cr-jeton";
-        if ((p.phase === "question" || p.phase === "cloture") && ctx.repondu[eid]) cl += " a-repondu";
-        if (p.phase === "revelation" && r) cl += r.plein ? " plein" : r.correct ? "" : " faux";
-        var Qr = (S.q || {})[eid];
-        if (p.phase === "carrousel_rythme" && Qr && Qr.attenteFin && !Qr.question) cl += " attente";
-        if (S.manche && S.manche.fermee) cl += " perdu";
-        return '<span class="' + cl + '">' + eqNum(ctx, eid) + '</span>';
-      }).join("") || '<span class="note">toutes les équipes sont à l\'abri</span>';
-      if (jt.innerHTML !== hj) jt.innerHTML = hj;
+      /* équipes encore sur le carrousel */
+      var riders = ordreNum(ctx, J.actifs(S)), roue = q$(root, "#cr-roue"), nR = riders.length || 1;
+      var hR = riders.map(function (eid, i) {
+        var Q = (S.q || {})[eid], jm = J.justesManche(S, eid), dots = "";
+        for (var t = 0; t < N; t++) dots += t < jm ? "●" : "○";
+        var cl = "cr-cheval2" + (Q && Q.attenteFin && !Q.question ? " penalite" : "") + (nR > 12 && i % 2 ? " int" : "");
+        return '<span class="' + cl + '" style="--a:' + (i * 360 / nR).toFixed(1) + 'deg"><b>' + eqNum(ctx, eid) + '<em>' + dots + '</em></b></span>';
+      }).join("");
+      if (roue && roue.getAttribute("data-h") !== hR) {
+        roue.setAttribute("data-h", hR); roue.innerHTML = hR;
+        /* les étiquettes restent droites : leur contre-rotation est calée sur l'instant où la roue a commencé à tourner */
+        if (!roue.getAttribute("data-t0")) roue.setAttribute("data-t0", String(Date.now()));
+        var dl = -(((Date.now() - Number(roue.getAttribute("data-t0"))) % 18000) / 1000) + "s";
+        roue.style.animationDelay = dl;
+        Array.prototype.forEach.call(roue.querySelectorAll(".cr-cheval2 b"), function (b) { b.style.animationDelay = dl; });
+      }
+      var sc = q$(root, ".cr-scene2");
+      if (sc) sc.classList.toggle("arret", !enJeu || !riders.length);
+      var lg = q$(root, "#cr-legende");
+      if (lg) lg.textContent = riders.length ? riders.length + " équipe" + (riders.length > 1 ? "s" : "") + " sur le carrousel" : "Toutes les équipes sont dans les salles";
     }
   };
-
 
   /* ================================================== 6. LES INDICES */
   V.indices = {
@@ -338,6 +339,7 @@
           (vu ? '<span class="ic-t">' + E(C.indices[i]) + '</span>' : '<span class="ic-t ic-dos">?</span>') + '<span class="ic-p">' + J.pointsIndice(S, i + 1) + ' pts</span></div>';
       }
       h += '</div>';
+      if (C.motif && !rev) h += '<div class="ind-motif">' + OLY.motifMot(C) + '<span>' + C.lettres + ' lettres</span></div>';
       if (!rev) { var nv = Object.keys(C.valides || {}).length, na = J.actifs(S).length; h += '<div class="ind-valides">' + nv + ' / ' + na + ' équipes ont validé</div>'; }
       return h + '</div>';
     },
@@ -366,8 +368,24 @@
   V.billes = {
     regle: "Avant chaque question, misez <b>1 à 5 billes</b> en ne connaissant que le module. Bonne réponse : vous gagnez votre mise. Mauvaise réponse : vous la perdez.",
     cle: function (S, ctx) { return ordreNum(ctx, Object.keys(S.equipes)).join(","); },
+    /* pendant la mise : classement en direct à gauche et à droite, chrono de la mise au centre */
+    zoneQ: function (p, S, ctx) {
+      if (!(p.phase === "action" && p.action && p.action.type === "mise")) return null;
+      var cl = Object.keys(S.equipes).sort(function (a, b) { return ((S.equipes[b] || {}).billes || 0) - ((S.equipes[a] || {}).billes || 0) || ((ctx.equipes[a] || {}).num || 0) - ((ctx.equipes[b] || {}).num || 0); });
+      var moitie = Math.ceil(cl.length / 2), nMis = Object.keys(ctx.actions || {}).length;
+      function col(l, d) {
+        return '<ol class="bl-live" start="' + (d + 1) + '">' + l.map(function (eid, i) {
+          var st = S.equipes[eid] || {};
+          return '<li class="' + (ctx.actions && ctx.actions[eid] ? "a-mise" : "") + '"><span class="bl-rang">' + (d + i + 1) + '</span><b>' + eqNum(ctx, eid) + '</b><span class="bl-n">' + (st.billes || 0) + ' <i class="bl-ico"></i></span></li>';
+        }).join("") + '</ol>';
+      }
+      return '<div class="bl-mise">' + col(cl.slice(0, moitie), 0) +
+        '<div class="bl-mise-centre"><h2>Misez vos billes !</h2><p>Prochaine question : <b>' + E(p.action.module || "Finance") + '</b>' + (p.action.niveau ? ' · niveau ' + E(p.action.niveau) : "") + '</p>' +
+        '<div class="gros-chrono-arene" id="chrono-action"></div><p>' + nMis + ' / ' + cl.length + ' équipes ont misé</p></div>' + col(cl.slice(moitie), moitie) + '</div>';
+    },
     squelette: function (S, ctx) {
-      return '<div class="billes">' + ordreNum(ctx, Object.keys(S.equipes)).map(function (eid) {
+      var n = Object.keys(S.equipes).length;
+      return '<div class="billes' + (n > 12 ? " dense" : "") + (n > 18 ? " tres-dense" : "") + '">' + ordreNum(ctx, Object.keys(S.equipes)).map(function (eid) {
         return '<div class="bille-eq" data-e="' + eid + '"><div class="bl-num">' + eqNum(ctx, eid) + '</div><div class="bl-nom">' + eqNom(ctx, eid) + '</div>' +
           '<svg class="bocal" viewBox="0 0 60 70"><path class="bc-verre" d="M12 6 H48 V12 Q54 16 54 26 V60 Q54 66 48 66 H12 Q6 66 6 60 V26 Q6 16 12 12 Z"/><g class="bc-billes"></g></svg>' +
           '<div class="bl-nb"><b></b></div><div class="bl-info"></div></div>';
@@ -600,6 +618,8 @@
         return '<div class="jq-depart"><h2>' + (ms ? "Égalité !" : "Fin de la manche " + (p.manche || 1)) + '</h2>' +
           (ms ? '<p>Mort subite entre ' + ms.map(nomC).join(" et ") + '</p>' : '<p>Prochaine manche : les étudiants n°' + ((p.manche || 1) + 1) + '</p>') + '</div>';
       }
+      if (p.phase === "face_annonce") return '<div class="fa-annonce"><div class="fa-sur">' + (ms ? "Mort subite" : "Manche " + (p.manche || 1)) + '</div><div class="fa-titre">QUESTION N°' + (p.numero || 1) + '</div>' +
+        '<div class="fa-compte" id="fa-compte">3</div></div>';
       var faux = p.faux ? (Array.isArray(p.faux) ? p.faux : Object.values(p.faux)) : [];
       if (p.phase === "action") h += '<div class="buzz-etat" id="buzz-etat">Lisez la question…</div>';
       if (p.phase === "question") h += '<div class="buzz-etat main">' + (faux.length ? '<span class="ko">✘ ' + faux.map(function (e) { return eqNum(ctx, e); }).join(", ") + ' : faux</span> · ' : "") + '🔔 ' + nomC(p.repondant) + ' a la main <span id="chrono-rep"></span></div>';
@@ -615,7 +635,7 @@
     squelette: function (S, ctx) {
       return '<div class="face3">' + Object.keys(S.equipes).sort(function (a, b) { return S.equipes[a].seed - S.equipes[b].seed; }).map(function (e) {
         return '<div class="f3-eq" data-e="' + e + '"><div class="f3-ordre"></div><div class="fe-num">' + eqNum(ctx, e) + '</div><div class="fe-nom">' + eqNom(ctx, e) + '</div>' +
-          '<div class="f3-score"></div><div class="f3-manches"></div></div>';
+          '<div class="f3-joueur"></div><div class="f3-score"></div><div class="f3-manches"></div></div>';
       }).join("") + '</div>';
     },
     maj: function (S, ctx, root) {
@@ -624,6 +644,8 @@
       chaque(root, ".f3-eq", function (el) {
         var e = el.getAttribute("data-e"), st = S.equipes[e] || {}, cl = "f3-eq", m = st.manches || {};
         q$(el, ".f3-score").textContent = (st.points || 0) + " pt" + ((st.points || 0) > 1 ? "s" : "");
+        var mb = OLY.membres(ctx.equipes[e] || {}), jr = mb.length ? mb[((p.manche || S.manche || 1) - 1) % mb.length] : "";
+        var fj = q$(el, ".f3-joueur"); if (fj.textContent !== (jr ? "🎤 " + jr : "")) fj.textContent = jr ? "🎤 " + jr : "";
         q$(el, ".f3-manches").textContent = Object.keys(m).sort().map(function (k) { return "M" + k + " : " + m[k]; }).join(" · ");
         var k = ordre.indexOf(e);
         q$(el, ".f3-ordre").textContent = (p.phase === "question" || p.phase === "revelation") && k >= 0 ? ["1er", "2e", "3e"][k] + " au buzzer" : "";

@@ -33,7 +33,7 @@
       { type: "liste", titre: "Le principe", lignes: [
         "👥 {nbEquipes} équipes de {joueurs} étudiants, un seul téléphone par équipe",
         "⚡ Toutes les équipes répondent en même temps : la vitesse compte",
-        "🏆 Phase 1 : 4 jeux, chacun noté sur 100, avec un bonus pour les équipes qui finissent le jeu",
+        "🏆 Phase 1 : 4 jeux à points ; un bonus selon l'ordre d'arrivée pour les premières équipes qui finissent un jeu",
         "⬛ À la fin de la phase 1, les dalles des 8 dernières équipes s'éteignent",
         "⚔️ Phase 2 : face-à-face à élimination directe, comme un tournoi",
         "🔁 Repêchage : toutes les équipes éliminées jouent au Pont de verre ; la meilleure rejoint la finale",
@@ -79,9 +79,9 @@
     { type: "liste", titre: "Les points", lignes: [
       "✅ Bonne réponse : +{pointsBonne} points",
       "⚡ Les plus rapides gagnent un bonus : {bonusVitesse}",
-      "{?bonusFin}🏁 Bonus de fin : +{bonusFin} si vous répondez à toutes les questions",
+      "{?bonusFin}🏁 Bonus de fin selon l'ordre ({bonusFin}) si vous répondez à toutes les questions",
       "{!compte}🎯 Ce quiz est un échauffement : il ne compte pas au classement",
-      "{?compte}🏆 Ce quiz compte sur 100 au classement général"] },
+      "{?compte}🏆 Ce quiz compte au classement général"] },
     { type: "pret", titre: "Prêts ?", sous: "Gardez le téléphone en main", lignes: [] }
   ];
   R.soleil = [
@@ -97,7 +97,7 @@
       "😴 Pas de réponse : vous reculez de {pasSansReponse} pas"] },
     { type: "liste", titre: "L'arrivée", lignes: [
       "🥇 Bonus d'arrivée selon l'ordre : {bonusArrivee}",
-      "{?bonusFin}🏁 Bonus de fin : +{bonusFin} pour chaque équipe qui franchit la ligne",
+      "{?bonusFin}🏁 Bonus de fin selon l'ordre ({bonusFin}) pour chaque équipe qui franchit la ligne",
       "⌛ À la fin du temps, les équipes non arrivées gardent leurs pas"] },
     { type: "pret", titre: "Prêts ?", sous: "1, 2, 3… Soleil !", lignes: [] }
   ];
@@ -115,7 +115,7 @@
       "💥 Trop de fissures : le biscuit casse et l'équipe s'arrête (elle garde ses points)"] },
     { type: "liste", titre: "La fin du jeu", lignes: [
       "⏱️ {nbQuestions} questions au maximum · {tempsMaxMin} min de jeu",
-      "{?bonusFin}🏁 Bonus de fin : +{bonusFin} si votre biscuit est intact à la fin"] },
+      "{?bonusFin}🏁 Bonus de fin selon l'ordre ({bonusFin}) si votre biscuit est intact à la fin"] },
     { type: "pret", titre: "Prêts ?", sous: "Choisissez bien votre forme", lignes: [] }
   ];
   R.billes = [
@@ -137,7 +137,7 @@
       "🆘 À 0 bille, vous n'êtes pas éliminés : vous jouez avec une mise de secours d'une bille, sans risque de perte"] },
     { type: "liste", titre: "La fin du jeu", lignes: [
       "⏱️ {nbQuestions} questions au maximum · {tempsMaxMin} min de jeu",
-      "{?bonusFin}🏁 Bonus de fin : +{bonusFin} si vous avez encore des billes à la fin",
+      "{?bonusFin}🏁 Bonus de fin selon l'ordre ({bonusFin}) si vous avez encore des billes à la fin",
       "⚖️ En cas d'égalité de billes : l'équipe qui a le plus de bonnes réponses, puis la plus rapide, passe devant"] },
     { type: "pret", titre: "Prêts ?", sous: "Faites vos jeux", lignes: [] }
   ];
@@ -152,7 +152,7 @@
       "✅ Bonne réponse : +{pointsBonne} points (bonus aux plus rapides : {bonusVitesse})",
       "🏆 Bonus de survie : jusqu'à +{bonusSurvie} pour la dernière équipe debout, et d'autant plus que vous tenez longtemps",
       "😮 Si toutes les équipes encore en vie se trompent en même temps, personne n'est éliminé",
-      "{?bonusFin}🏁 Bonus de fin : +{bonusFin} pour les équipes encore en vie à la fin",
+      "{?bonusFin}🏁 Bonus de fin selon l'ordre ({bonusFin}) pour les équipes encore en vie à la fin",
       "⏱️ {tempsMaxMin} min au plus : à la fin du temps, les équipes encore en vie sont départagées par leurs vies et leurs points"] },
     { type: "pret", titre: "Prêts ?", sous: "Que la dernière équipe gagne", lignes: [] }
   ];
@@ -181,19 +181,21 @@
       "🚪 {sallesTxt}, de {groupesTxt} équipes chacune",
       "{!rythme}⚡ Les premières bonnes réponses entrent dans la salle 1, puis la salle 2, et ainsi de suite",
       "{!rythme}🔒 Une salle pleine se ferme : la question suivante est réservée aux équipes encore dehors",
-      "{?rythme}🏃 Chaque équipe reçoit ses propres questions et avance à son rythme",
-      "{?rythme}⚡ Bonne réponse : votre équipe entre aussitôt dans la première salle libre",
-      "{?rythme}🔒 Une salle pleine se ferme ; la suivante s'ouvre"] },
+      "{?rythme}🏃 Chaque équipe reçoit ses propres questions sur son téléphone et avance à son rythme",
+      "{?rythme}✅ {justesRequises} bonne(s) réponse(s) : votre équipe quitte le carrousel et entre dans la première salle ouverte",
+      "{?rythme}🔒 Une salle pleine ferme ses portes ; la suivante s'ouvre. Le carrousel s'arrête quand toutes les salles sont pleines"] },
     { type: "liste", titre: "Les points", lignes: [
-      "🏆 Points selon la salle : {pointsSalles}",
+      "{?rythme}✅ +{pointsBonne} points par bonne réponse",
+      "🏆 Bonus selon la salle : {pointsSalles}",
       "{!rythme}❌ Mauvaise réponse : vous restez dehors et vous retentez votre chance à la question suivante",
       "{?rythme}⏳ Mauvaise réponse : {penalite} s d'attente avant la question suivante — ne répondez pas au hasard !",
-      "⛔ Sans salle quand toutes les portes sont fermées (ou à la fin du chrono) : 0 point pour la manche",
+      "{!rythme}⛔ Sans salle quand toutes les portes sont fermées : 0 point pour la manche",
+      "{?rythme}⏱️ Fin du chrono : les équipes restantes prennent les places libres selon leur nombre de bonnes réponses, sans bonus de salle",
       "⚖️ Égalité : le plus de bonnes réponses, puis la plus rapide, passe devant"] },
     { type: "liste", titre: "Le temps", lignes: [
       "🔁 {manches} manches, avec moins de salles à chaque manche",
       "⏱️ {dureeQ} s par question · {dureeMancheMin} min au plus par manche · {tempsMaxMin} min pour tout le jeu",
-      "{?bonusFin}🏁 Bonus de fin : +{bonusFin} si votre équipe trouve une salle à chaque manche"] },
+      "{?bonusFin}🏁 Bonus de fin selon l'ordre ({bonusFin}) si votre équipe trouve une salle à chaque manche"] },
     { type: "pret", titre: "Prêts ?", sous: "Le carrousel va tourner", lignes: [] }
   ];
   R.indices = [
@@ -225,7 +227,7 @@
     { type: "liste", titre: "À savoir", lignes: [
       "🤝 Si vous avez tous les deux juste, ou tous les deux faux, aucun vol",
       "⏱️ {nbQuestions} questions au maximum · {tempsMaxMin} min de jeu",
-      "{?bonusFin}🏁 Bonus de fin : +{bonusFin} si vous répondez à toutes les questions"] },
+      "{?bonusFin}🏁 Bonus de fin selon l'ordre ({bonusFin}) si vous répondez à toutes les questions"] },
     { type: "pret", titre: "Prêts ?", sous: "Choisissez bien vos cibles", lignes: [] }
   ];
   R.corde = [
@@ -237,7 +239,8 @@
       "⚡ Les deux ont juste : la plus rapide tire"] },
     { type: "liste", titre: "La victoire", lignes: [
       "🏆 La première équipe qui amène la corde à {crans} cran(s) de son côté gagne son face-à-face",
-      "⌛ Après {maxQuestions} questions, l'équipe qui a la corde de son côté l'emporte (égalité : mort subite)",
+      "⏱️ Chrono de {tempsMaxMin} min : à 0, l'équipe qui a tiré la corde le plus loin de son côté se qualifie",
+      "⚖️ Corde au milieu : {prolongation} questions de prolongation en face-à-face",
       "➡️ La gagnante avance dans le tableau ; la perdante est éliminée… mais ira au repêchage"] },
     { type: "pret", titre: "Prêts ?", sous: "Tirez fort !", lignes: [] }
   ];

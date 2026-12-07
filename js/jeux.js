@@ -34,13 +34,14 @@
 
   var CHAMPS_COMMUNS = [
     { id: "dureeQ", label: "Durée par question (s)", type: "nombre" },
+    { id: "autoValider", label: "valider automatiquement dès que toutes les équipes ont répondu", type: "case" },
     { id: "pause", label: "Pause après révélation (s)", type: "nombre" },
     { id: "module", label: "Module", type: "module" },
     { id: "ordre", label: "Ordre des questions", type: "choix", options: [["fichier", "Ordre du fichier"], ["hasard", "Au hasard"]] },
     { id: "dureeFichier", label: "utiliser la durée de chaque question du fichier", type: "case" },
     { id: "exclureJouees", label: "exclure les questions déjà jouées", type: "case" }
   ];
-  var COMMUNS = { dureeFichier: false, pause: 6, module: "", ordre: "fichier", exclureJouees: true };
+  var COMMUNS = { dureeFichier: false, pause: 6, module: "", ordre: "fichier", exclureJouees: true, autoValider: true };
 
   var J = {};
 
@@ -48,13 +49,13 @@
   J.libre = {
     id: "libre", num: 0, nom: "Quiz", phase: 1, aScore: true, avecParticipants: true, compteOption: true,
     REGLAGES: Object.assign({}, COMMUNS, { nbQuestions: 20, dureeQ: 30, tempsMaxMin: 30, nbParticipants: 0,
-      pointsBonne: 10, bonusVitesse: [3, 2, 1], compte: false, bonusFin: 10 }),
+      pointsBonne: 10, bonusVitesse: [3, 2, 1], compte: false, bonusFin: [10, 8, 6, 4, 2] }),
     champs: [{ id: "nbQuestions", label: "Nombre de questions", type: "nombre" },
              { id: "tempsMaxMin", label: "Temps maximum (min)", type: "nombre" },
              { id: "nbParticipants", label: "Équipes en jeu (0 = toutes)", type: "nombre", participants: true },
              { id: "pointsBonne", label: "Points par bonne réponse", type: "nombre" },
              { id: "bonusVitesse", label: "Bonus vitesse (1re, 2e, 3e…)", type: "liste" },
-             { id: "bonusFin", label: "Bonus de fin de jeu (équipes ayant répondu à toutes les questions)", type: "nombre" },
+             { id: "bonusFin", label: "Bonus de fin selon l'ordre (1re, 2e, 3e…) — équipes ayant répondu à toutes les questions ; rien pour les autres", type: "liste" },
              { id: "compte", label: "compter ce quiz dans le classement général (sur 100)", type: "case" }].concat(CHAMPS_COMMUNS),
     init: function (eids) { var e = {}; eids.forEach(function (id) { e[id] = { points: 0 }; }); return { equipes: e }; },
     actifs: function (S) { return participants(S); },
@@ -81,13 +82,12 @@
   J.soleil = {
     id: "soleil", num: 1, nom: "1, 2, 3 Soleil", phase: 1, aScore: true, avecParticipants: true,
     REGLAGES: Object.assign({}, COMMUNS, { nbQuestions: 36, dureeQ: 40, tempsMaxMin: 30, nbParticipants: 0, distance: 54,
-      bonusArrivee: [10, 7, 5, 3], bonusVitesse: [1, 1, 1], pasBonne: 2, pasSansReponse: 1, bonusFin: 10 }),
+      bonusArrivee: [10, 7, 5, 3], bonusVitesse: [1, 1, 1], pasBonne: 2, pasSansReponse: 1, bonusFin: [] }),
     champs: [{ id: "nbQuestions", label: "Nombre de questions", type: "nombre", distanceAuto: true },
              { id: "tempsMaxMin", label: "Temps maximum (min)", type: "nombre" },
              { id: "nbParticipants", label: "Équipes en jeu (0 = toutes)", type: "nombre", participants: true },
              { id: "distance", label: "Distance de la ligne (pas)", type: "nombre" },
-             { id: "bonusArrivee", label: "Bonus d'arrivée (1er, 2e…)", type: "liste" },
-             { id: "bonusFin", label: "Bonus de fin de jeu (équipes ayant franchi la ligne)", type: "nombre" }].concat(CHAMPS_COMMUNS),
+             { id: "bonusArrivee", label: "Bonus d'arrivée (1er, 2e…)", type: "liste" }].concat(CHAMPS_COMMUNS),
     distanceAuto: function (n) { return Math.max(5, Math.round(n * 1.5)); },
     init: function (eids) { var e = {}; eids.forEach(function (id) { e[id] = { pas: 0 }; }); return { equipes: e, nbArrives: 0 }; },
     actifs: function (S) { return participants(S).filter(function (e) { return !S.equipes[e].arrive; }); },
@@ -146,14 +146,14 @@
   J.biscuits = {
     id: "biscuits", num: 0, etiquette: "Jeu de réserve", nom: "Les Biscuits", phase: 1, aScore: true, avecParticipants: true, FORMES: FORMES,
     REGLAGES: Object.assign({}, COMMUNS, { nbQuestions: 25, dureeQ: 35, tempsMaxMin: 30, nbParticipants: 0, dureeChoix: 40,
-      pointsBonne: 2, bonusVitesse: [1, 1, 1], bonusFin: 10 }),
+      pointsBonne: 2, bonusVitesse: [1, 1, 1], bonusFin: [10, 8, 6, 4, 2] }),
     PRIVE: { cercle: 2, triangle: 3, etoile: 4, parapluie: 5 },
     champs: [{ id: "nbQuestions", label: "Nombre de questions", type: "nombre" },
              { id: "tempsMaxMin", label: "Temps maximum (min)", type: "nombre" },
              { id: "nbParticipants", label: "Équipes en jeu (0 = toutes)", type: "nombre", participants: true },
              { id: "dureeChoix", label: "Temps pour choisir la forme (s)", type: "nombre" },
              { id: "pointsBonne", label: "Points par bonne réponse", type: "nombre" },
-             { id: "bonusFin", label: "Bonus de fin de jeu (biscuit intact à la fin)", type: "nombre" },
+             { id: "bonusFin", label: "Bonus de fin selon l'ordre (1re, 2e, 3e…) — biscuit intact à la fin ; rien pour les autres", type: "liste" },
              { id: "cercle", label: "Fissures max · cercle (secret)", type: "nombre", prive: true },
              { id: "triangle", label: "Fissures max · triangle (secret)", type: "nombre", prive: true },
              { id: "etoile", label: "Fissures max · étoile (secret)", type: "nombre", prive: true },
@@ -215,14 +215,14 @@
   J.billes = {
     id: "billes", num: 3, nom: "Les Billes", phase: 1, aScore: true, avecParticipants: true,
     REGLAGES: Object.assign({}, COMMUNS, { nbQuestions: 30, dureeQ: 30, tempsMaxMin: 30, nbParticipants: 0, dureeMise: 15,
-      billesDepart: 10, miseMax: 5, bonusVitesse: [1, 1, 1], bonusFin: 10 }),
+      billesDepart: 10, miseMax: 5, bonusVitesse: [1, 1, 1], bonusFin: [10, 8, 6, 4, 2] }),
     champs: [{ id: "nbQuestions", label: "Nombre de questions", type: "nombre" },
              { id: "tempsMaxMin", label: "Temps maximum (min)", type: "nombre" },
              { id: "nbParticipants", label: "Équipes en jeu (0 = toutes)", type: "nombre", participants: true },
              { id: "dureeMise", label: "Temps pour miser (s)", type: "nombre" },
              { id: "billesDepart", label: "Billes au départ", type: "nombre" },
              { id: "miseMax", label: "Mise maximale", type: "nombre" },
-             { id: "bonusFin", label: "Bonus de fin de jeu (équipes ayant encore des billes)", type: "nombre" }].concat(CHAMPS_COMMUNS),
+             { id: "bonusFin", label: "Bonus de fin selon l'ordre (1re, 2e, 3e…) — équipes ayant encore des billes ; rien pour les autres", type: "liste" }].concat(CHAMPS_COMMUNS),
     actionAvantQuestion: "mise",
     init: function (eids, c) { var e = {}; eids.forEach(function (id) { e[id] = { billes: Number(c.billesDepart) || 10 }; }); return { equipes: e }; },
     appliquerAction: function (S, type, actions) {
@@ -261,9 +261,12 @@
   /* ================================================== 4. TIR À LA CORDE */
   J.corde = {
     id: "corde", num: 5, nom: "Tir à la corde", phase: 2, aScore: false, duels: true,
-    REGLAGES: Object.assign({}, COMMUNS, { nbQuestions: 40, dureeQ: 30, crans: 3, maxQuestions: 15, nbParticipants: 6 }),
-    champs: [{ id: "crans", label: "Crans pour gagner un duel", type: "nombre" },
-             { id: "maxQuestions", label: "Questions avant la mort subite", type: "nombre" },
+    limiteTemps: true,
+    REGLAGES: Object.assign({}, COMMUNS, { nbQuestions: 40, dureeQ: 25, crans: 3, maxQuestions: 40, tempsMaxMin: 10, prolongation: 10, nbParticipants: 16 }),
+    champs: [{ id: "tempsMaxMin", label: "Chrono de la partie (min) — à 0, la corde la plus tirée gagne", type: "nombre" },
+             { id: "crans", label: "Crans pour gagner un duel avant la fin du chrono", type: "nombre" },
+             { id: "prolongation", label: "Questions supplémentaires pour les duels à égalité", type: "nombre" },
+             { id: "maxQuestions", label: "Questions au plus (hors prolongation)", type: "nombre" },
              { id: "nbParticipants", label: "Nombre d'équipes en jeu", type: "nombre", participants: true }].concat(CHAMPS_COMMUNS),
     avecParticipants: true,
     /* participants donnés dans l'ordre du classement : 1 contre dernier, 2 contre avant-dernier… */
@@ -297,7 +300,8 @@
         }
         var pos = d.pos + (tire === "a" ? -force : tire === "b" ? force : 0), v = null;
         if (Math.abs(pos) >= c.crans) v = pos < 0 ? d.a : d.b;
-        else if (nbJouees >= c.maxQuestions && pos !== 0) v = pos < 0 ? d.a : d.b;
+        else if (d.prolongFin && nbJouees >= d.prolongFin && pos !== 0) v = pos < 0 ? d.a : d.b;   /* fin de prolongation, puis mort subite */
+        else if (!d.prolongFin && nbJouees >= c.maxQuestions && pos !== 0) v = pos < 0 ? d.a : d.b;
         maj["duels/" + k + "/pos"] = pos;
         if (v) {
           maj["duels/" + k + "/vainqueur"] = v;
@@ -310,6 +314,22 @@
       return { maj: maj, resultats: res };
     },
     fini: function (S) { return this.actifs(S).length === 0; },
+    /* chrono écoulé : la corde décide ; les duels à égalité partent en prolongation (N questions, puis mort subite) */
+    surTemps: function (S) {
+      var c = cfgDe(this, S), maj = {}, egal = 0, fin = (Number(S.index) || 0) + (Number(c.prolongation) || 10);
+      if (S.tempsFini) return null;
+      maj.tempsFini = true;
+      Object.keys(S.duels || {}).forEach(function (k) {
+        var d = S.duels[k];
+        if (d.vainqueur) return;
+        if (d.pos === 0) { egal++; maj["duels/" + k + "/prolongFin"] = fin; return; }
+        var v = d.pos < 0 ? d.a : d.b;
+        maj["duels/" + k + "/vainqueur"] = v;
+        maj["equipes/" + v + "/statut"] = "qualifie";
+        maj["equipes/" + (v === d.a ? d.b : d.a) + "/statut"] = "elimine";
+      });
+      return { maj: maj, continuer: egal > 0, egalites: egal };
+    },
     /* questions épuisées : la corde décide, puis le temps */
     forcer: function (S) {
       var maj = {};
@@ -411,15 +431,14 @@
   J.battle = {
     id: "battle", num: 2, nom: "Battle royale", phase: 1, aScore: true, avecParticipants: true,
     REGLAGES: Object.assign({}, COMMUNS, { nbQuestions: 60, dureeQ: 25, pause: 5, tempsMaxMin: 25, nbParticipants: 0, maxErreurs: 2,
-      pointsBonne: 2, bonusVitesse: [1, 1, 1], bonusSurvie: 30, bonusFin: 10 }),
+      pointsBonne: 2, bonusVitesse: [1, 1, 1], bonusSurvie: 30, bonusFin: [] }),
     champs: [{ id: "maxErreurs", label: "Mauvaises réponses avant élimination", type: "nombre" },
              { id: "nbQuestions", label: "Nombre de questions (au plus)", type: "nombre" },
              { id: "tempsMaxMin", label: "Temps maximum (min)", type: "nombre" },
              { id: "nbParticipants", label: "Équipes en jeu (0 = toutes)", type: "nombre", participants: true },
              { id: "pointsBonne", label: "Points par bonne réponse", type: "nombre" },
              { id: "bonusVitesse", label: "Bonus vitesse (1re, 2e, 3e…)", type: "liste" },
-             { id: "bonusSurvie", label: "Bonus de survie de la survivante (les autres selon leur ordre d'élimination)", type: "nombre" },
-             { id: "bonusFin", label: "Bonus de fin de jeu (équipes encore en vie à la fin)", type: "nombre" }].concat(CHAMPS_COMMUNS),
+             { id: "bonusSurvie", label: "Bonus de survie de la survivante (les autres selon leur ordre d'élimination)", type: "nombre" }].concat(CHAMPS_COMMUNS),
     init: function (eids) { var e = {}; eids.forEach(function (id) { e[id] = { points: 0, erreurs: 0 }; }); return { equipes: e, nbElim: 0 }; },
     actifs: function (S) { return participants(S).filter(function (e) { return !S.equipes[e].elimine; }); },
     vies: function (S, eid) { var st = S.equipes[eid] || {}; return Math.max(0, (Number(cfgDe(this, S).maxErreurs) || 2) - (Number(st.erreurs) || 0)); },
@@ -600,20 +619,21 @@
      ou que le chrono de la manche est écoulé. */
   J.carrousel = {
     id: "carrousel", num: 4, nom: "Le Carrousel", phase: 1, aScore: true, avecParticipants: true, reserve: true,
-    REGLAGES: Object.assign({}, COMMUNS, { nbQuestions: 40, dureeQ: 20, pause: 4, tempsMaxMin: 25, nbParticipants: 0, manches: 3,
-      salles: [6, 5, 4], groupes: [3], points: [10, 8, 6, 5, 4, 3], dureeMancheMin: 7, tour: 8, bonusFin: 10, ordre: "hasard", mode: "synchro", penalite: 5 }),
-    champs: [{ id: "mode", label: "Déroulement des questions", type: "choix", options: [["synchro", "Toutes les équipes sur la même question"], ["rythme", "Chaque équipe à son rythme"]] },
-             { id: "penalite", label: "Attente après une erreur (s) — mode « à son rythme »", type: "nombre" },
+    rythme: true,
+    REGLAGES: Object.assign({}, COMMUNS, { nbQuestions: 150, dureeQ: 20, pause: 3, tempsMaxMin: 20, nbParticipants: 0, manches: 3,
+      salles: [6, 5, 4], groupes: [3], justesRequises: 3, pointsBonne: 2, points: [10, 8, 6, 5, 4, 3], dureeMancheMin: 5, tour: 4,
+      bonusFin: [], ordre: "hasard", mode: "rythme", penalite: 5 }),
+    champs: [{ id: "justesRequises", label: "Bonnes réponses à cumuler pour entrer dans une salle", type: "nombre" },
+             { id: "penalite", label: "Attente après une erreur (s)", type: "nombre" },
              { id: "manches", label: "Nombre de manches", type: "nombre" },
              { id: "salles", label: "Salles par manche (ex. 6,5,4 — la dernière valeur se répète)", type: "liste" },
              { id: "groupes", label: "Équipes par salle (ex. 3, ou 3,3,2 selon la manche)", type: "liste" },
-             { id: "points", label: "Points selon la salle (1re salle remplie, 2e, 3e…)", type: "liste" },
+             { id: "pointsBonne", label: "Points par bonne réponse", type: "nombre" },
+             { id: "points", label: "Bonus selon la salle (1re salle remplie, 2e, 3e…) — seulement pour les équipes entrées par leurs bonnes réponses", type: "liste" },
              { id: "dureeMancheMin", label: "Chrono d'une manche (min)", type: "nombre" },
              { id: "tempsMaxMin", label: "Temps maximum du jeu (min)", type: "nombre" },
-             { id: "tour", label: "Durée du tour de carrousel (s)", type: "nombre" },
              { id: "nbQuestions", label: "Réserve de questions", type: "nombre" },
-             { id: "nbParticipants", label: "Équipes en jeu (0 = toutes)", type: "nombre", participants: true },
-             { id: "bonusFin", label: "Bonus de fin de jeu (équipes entrées dans une salle à chaque manche)", type: "nombre" }].concat(CHAMPS_COMMUNS),
+             { id: "nbParticipants", label: "Équipes en jeu (0 = toutes)", type: "nombre", participants: true }].concat(CHAMPS_COMMUNS.filter(function (c) { return c.id !== "autoValider" && c.id !== "dureeFichier"; })),
     val: function (l, m) { l = liste(l); return l.length ? Number(l[Math.min(m - 1, l.length - 1)]) || 1 : 1; },
     nbSalles: function (S, m) { return Math.max(1, this.val(cfgDe(this, S).salles, m)); },
     parSalle: function (S, m) { return Math.max(1, this.val(cfgDe(this, S).groupes, m)); },
@@ -656,31 +676,34 @@
       return { maj: maj, resultats: res };
     },
     fini: function (S) { return S.etat === "termine"; },
-    score: function (st) { return Number(st.points) || 0; },
+    score: function (st, S) { return (Number(st.justes) || 0) * (Number(cfgDe(this, S).pointsBonne) || 0) + (Number(st.bonusSalles) || 0); },
     classement: function (S) {
+      var self = this;
       return participants(S).sort(function (a, b) {
         var x = S.equipes[a], y = S.equipes[b];
-        return (y.points || 0) - (x.points || 0) || Object.keys(y.places || {}).length - Object.keys(x.places || {}).length;
+        return self.score(y, S) - self.score(x, S) || Object.keys(y.places || {}).length - Object.keys(x.places || {}).length;
       });
     },
+    justesManche: function (S, eid) { return Number((((S.equipes || {})[eid] || {}).justesM || {})[this.mancheNum(S)]) || 0; },
     placeCourante: function (S, eid) { return (((S.equipes || {})[eid] || {}).places || {})[this.mancheNum(S)] || null; },
     entete: function (S, eid) {
       var pl = this.placeCourante(S, eid), st = S.equipes[eid] || {};
-      return (pl ? "Salle " + (pl.salle + 1) : "Sans salle") + " · " + (st.points || 0) + " pts";
+      return (pl ? "Salle " + (pl.salle + 1) : this.justesManche(S, eid) + "/" + (Number(cfgDe(this, S).justesRequises) || 1) + " bonnes réponses") + " · " + this.score(st, S) + " pts";
     },
     statut: function (S, eid) {
       if (!S || !S.equipes || !S.equipes[eid]) return null;
       var pl = this.placeCourante(S, eid), m = this.mancheNum(S);
-      if (pl) return { titre: "🚪 Salle " + (pl.salle + 1), texte: "Votre équipe est à l'abri pour la manche " + m + " (+" + this.pointsSalle(S, pl.salle) + " pts). Attendez la manche suivante en regardant l'arène." };
+      if (pl) return { titre: "🚪 Salle " + (pl.salle + 1), texte: pl.auto ? "Fin du chrono : votre équipe a été placée dans une salle grâce à ses bonnes réponses (sans bonus). Attendez la manche suivante." :
+        "Votre équipe est à l'abri pour la manche " + m + " (bonus +" + this.pointsSalle(S, pl.salle) + " pts). Attendez la manche suivante en regardant l'arène." };
       if ((S.manche || {}).fermee) return { titre: "Pas de salle…", texte: "Toutes les salles sont fermées : aucun point sur la manche " + m + ".", negatif: true };
       return null;
     },
     detailTable: function (S, eid) {
       var st = S.equipes[eid] || {}, n = Number(S.manchesJouees) || this.mancheNum(S), l = [];
-      for (var m = 1; m <= n; m++) { var pl = (st.places || {})[m]; l.push("M" + m + " : " + (pl ? "S" + (pl.salle + 1) : "—")); }
-      return [l.join(" · "), st.points || 0];
+      for (var m = 1; m <= n; m++) { var pl = (st.places || {})[m]; l.push("M" + m + " : " + (pl ? "S" + (pl.salle + 1) + (pl.auto ? "*" : "") : "—")); }
+      return [l.join(" · "), (st.justes || 0) + " (" + this.justesManche(S, eid) + " cette manche)", st.bonusSalles || 0, this.score(st, S)];
     },
-    colonnes: ["Salles (par manche)", "Points"]
+    colonnes: ["Salles (par manche)", "Bonnes réponses", "Bonus salles", "Points"]
   };
 
 
@@ -750,14 +773,14 @@
   /* ================================================== DUEL DES CARTES (jeu de réserve) */
   J.cartes = {
     id: "cartes", num: 0, etiquette: "Jeu de réserve", nom: "Duel des cartes", phase: 1, aScore: true, avecParticipants: true,
-    REGLAGES: Object.assign({}, COMMUNS, { nbQuestions: 25, dureeQ: 30, tempsMaxMin: 30, nbParticipants: 0, dureeCible: 12, pointsBonne: 2, vol: 2, bonusFin: 10 }),
+    REGLAGES: Object.assign({}, COMMUNS, { nbQuestions: 25, dureeQ: 30, tempsMaxMin: 30, nbParticipants: 0, dureeCible: 12, pointsBonne: 2, vol: 2, bonusFin: [10, 8, 6, 4, 2] }),
     champs: [{ id: "nbQuestions", label: "Nombre de questions", type: "nombre" },
              { id: "tempsMaxMin", label: "Temps maximum (min)", type: "nombre" },
              { id: "nbParticipants", label: "Équipes en jeu (0 = toutes)", type: "nombre", participants: true },
              { id: "dureeCible", label: "Temps pour choisir sa cible (s)", type: "nombre" },
              { id: "pointsBonne", label: "Points par bonne réponse", type: "nombre" },
              { id: "vol", label: "Points volés par attaque", type: "nombre" },
-             { id: "bonusFin", label: "Bonus de fin de jeu (équipes ayant répondu à toutes les questions)", type: "nombre" }].concat(CHAMPS_COMMUNS),
+             { id: "bonusFin", label: "Bonus de fin selon l'ordre (1re, 2e, 3e…) — équipes ayant répondu à toutes les questions ; rien pour les autres", type: "liste" }].concat(CHAMPS_COMMUNS),
     actionAvantQuestion: "cible",
     init: function (eids) { var e = {}; eids.forEach(function (id) { e[id] = { points: 0 }; }); return { equipes: e }; },
     appliquerAction: function (S, type, actions) {
@@ -948,12 +971,20 @@
   OLY.FIN_JEU = { libre: "a répondu à toutes les questions", cartes: "a répondu à toutes les questions", soleil: "a franchi la ligne",
     biscuits: "biscuit intact", billes: "a encore des billes", carrousel: "est entrée dans une salle à chaque manche", battle: "est encore en vie à la fin" };
   OLY.aFini = function (id, S, eid) { return !!(FIN[id] && S && S.equipes && S.equipes[eid] && FIN[id](S.equipes[eid], S)); };
+  /* Bonus de fin : selon l'ordre dans lequel les équipes ont fini (1re, 2e…) ; aucune pour celles qui n'ont pas fini */
   OLY.bonusFin = function (id, S) {
-    var out = {}, b = Number(cfgDe(J[id], S).bonusFin) || 0;
-    participants(S).forEach(function (eid) { out[eid] = b && OLY.aFini(id, S, eid) ? b : 0; });
+    var out = {}, l = liste(cfgDe(J[id], S).bonusFin), k = 0;
+    participants(S).forEach(function (eid) { out[eid] = 0; });
+    if (!l.length || !S || !S.equipes) return out;
+    J[id].classement(S).forEach(function (eid) {
+      if (!OLY.aFini(id, S, eid)) return;
+      out[eid] = Number(l[Math.min(k, l.length - 1)]) || 0;
+      if (k >= l.length) out[eid] = 0;
+      k++;
+    });
     return out;
   };
-  /* Score du jeu pour le classement : score sur 100 + bonus de fin */
+  /* Score du jeu pour le classement : points marqués dans le jeu + bonus de fin (ordre d'arrivée) */
   OLY.scoreJeu = function (id, S) {
     var n = OLY.score100(id, S), b = OLY.bonusFin(id, S), out = {};
     Object.keys(n).forEach(function (eid) { out[eid] = n[eid] + (b[eid] || 0); });
@@ -972,10 +1003,10 @@
   };
 
   /* Score d'un jeu ramené sur 100 (le meilleur = 100) */
+  /* Points marqués dans le jeu (plus de ramenée sur 100 : la première équipe ne reçoit plus 100 d'office) */
   OLY.score100 = function (id, S) {
-    var jeu = J[id], brut = {}, max = 0, out = {};
-    participants(S).forEach(function (eid) { brut[eid] = jeu.score(S.equipes[eid], S); if (brut[eid] > max) max = brut[eid]; });
-    Object.keys(brut).forEach(function (eid) { out[eid] = max > 0 ? Math.round(100 * brut[eid] / max) : 0; });
+    var jeu = J[id], out = {};
+    participants(S).forEach(function (eid) { out[eid] = Math.round(Number(jeu.score(S.equipes[eid], S)) || 0); });
     return out;
   };
 })();

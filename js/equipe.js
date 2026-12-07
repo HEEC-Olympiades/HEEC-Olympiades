@@ -282,11 +282,16 @@
   var carrEnvoye = {};
   function vueCarrTel(S, p) {
     var Q = (S.q || {})[moi.eid], J = OLY.JEUX.carrousel, m = J.mancheNum(S), libres = J.capacite(S, m) - J.assis(S, m).length;
+    var N = Number(OLY.cfgJeu("carrousel", S).justesRequises) || 1, jm = J.justesManche(S, moi.eid), plc = (((S.equipes || {})[moi.eid] || {}).places || {})[m];
+    if (plc) return vueAttente("🚪 Salle " + ((Number(plc.salle) || 0) + 1), "Vous êtes à l'abri pour cette manche" + (plc.auto ? " (placement en fin de chrono)" : "") + ". Regardez l'écran !");
     if (!Q) return vueAttente("🎠 Le Carrousel", "Préparez-vous…");
-    var h = entete() + '<div class="pont-tel"><div class="pt-info">Manche ' + m + ' · <b>' + libres + '</b> place' + (libres > 1 ? "s" : "") + ' encore libre' + (libres > 1 ? "s" : "") + '</div></div>';
+    var pts = ""; for (var t = 0; t < N; t++) pts += '<i class="' + (t < jm ? "ok" : "") + '"></i>';
+    var h = entete() + '<div class="pont-tel"><div class="pt-info">Manche ' + m + ' · <b>' + libres + '</b> place' + (libres > 1 ? "s" : "") + ' libre' + (libres > 1 ? "s" : "") + '</div>' +
+      '<div class="cr-prog-tel">' + pts + '<span>' + jm + ' / ' + N + ' bonne' + (N > 1 ? "s" : "") + ' réponse' + (N > 1 ? "s" : "") + ' pour entrer dans une salle</span></div></div>';
     if (Q.attenteFin && !Q.question) return h + '<div class="attente"><div class="verdict faux">✘ Faux !</div><div class="centre">Pénalité : la question suivante arrive dans</div><div class="gros" id="tattente"></div></div>';
     var d = Q.dernier;
-    if (d && d.res === "temps") h += '<div class="centre note">⏱️ Temps écoulé : nouvelle question</div>';
+    if (d && d.res === "juste") h += '<div class="centre verdict-mini ok">✔ Juste ! Encore ' + Math.max(0, N - jm) + ' avant la salle</div>';
+    else if (d && d.res === "temps") h += '<div class="centre note">⏱️ Temps écoulé : nouvelle question</div>';
     else if (d && d.res === "faux") h += '<div class="centre note">Nouvelle question : concentrez-vous !</div>';
     var q = Q.question || {};
     h += '<div class="tel-q-texte">' + E(q.texte || "") + '</div><div class="chrono-tel" id="tchrono"></div>';
@@ -312,7 +317,8 @@
     h += '<div class="ind-tel"><div class="ind-duel">' + (adv ? 'Duel contre <b>' + E(OLY.numEq(etat.equipes[adv] || {})) + '</b> · ' + ((S.equipes[adv] || {}).points || 0) + ' pts' : "") + '</div>';
     h += '<div class="ind-titre">' + (p.prolong ? "⚖️ Mot décisif" : "Mot " + (p.numero || 1) + (p.total ? " / " + p.total : "")) + (C.module ? ' · ' + E(C.module) : "") + '</div><ol class="ind-liste">';
     for (var i = 0; i < C.nbIndices; i++) h += i < nb ? '<li class="vu"><span>' + E(C.indices[i]) + '</span><b>' + J.pointsIndice(S, i + 1) + ' pts</b></li>' : '<li class="cache-i">Indice ' + (i + 1) + ' — ' + J.pointsIndice(S, i + 1) + ' pts</li>';
-    h += '</ol>' + (nb < C.nbIndices ? '<div class="note centre">Indice suivant dans <b id="tchrono"></b></div>' : '<div class="note centre">Dernier indice !</div>');
+    h += '</ol>' + (C.motif ? '<div class="centre motif-tel">' + OLY.motifMot(C) + '<div class="note">' + C.lettres + ' lettres</div></div>' : "") +
+      (nb < C.nbIndices ? '<div class="note centre">Indice suivant dans <b id="tchrono"></b></div>' : '<div class="note centre">Dernier indice !</div>');
     var deja = indEnvoye[C.lid] || ((C.valides || {})[moi.eid] ? "✓" : null);
     if (deja) return h + '<div class="attente"><div class="verdict">Réponse envoyée</div><div class="centre">' + (deja !== "✓" ? '« <b>' + E(deja) + '</b> » — ' : "") + 'verdict à la révélation du mot.</div></div></div>';
     if (indConfirm) return h + '<div class="ind-confirm"><div class="centre">Une seule tentative ! Envoyer « <b>' + E(indSaisie.texte) + '</b> » ? Une réponse fausse vaut 0 point.</div>' +
@@ -514,6 +520,7 @@
     else if (J && p.jeu === "face" && p.phase === "question") html = vueFaceQ(p, S);
     else if (J && p.jeu === "face" && p.phase === "revelation") html = vueFaceRev(p, S);
     else if (J && p.jeu === "face" && p.phase === "face_intro") html = vueAttente(p.mortSubite ? "⚖️ Mort subite" : "Manche " + (p.manche || 1), p.mortSubite ? "La première bonne réponse gagne la finale. Préparez-vous à buzzer !" : "Passez le téléphone à l'étudiant n°" + (p.manche || 1) + " de votre équipe. Préparez-vous à buzzer !");
+    else if (J && p.jeu === "face" && p.phase === "face_annonce") html = vueAttente("Question n°" + (p.numero || 1), "Regardez l'écran… préparez-vous à buzzer !");
     else if (J && p.jeu === "face" && p.phase === "face_manche") html = vueAttente(p.mortSubite ? "Égalité !" : "Fin de la manche " + (p.manche || 1), p.mortSubite ? "Mort subite en préparation. Regardez l'écran." : "Préparez l'étudiant n°" + ((p.manche || 1) + 1) + ".");
     else if (p.phase === "question" || p.phase === "cloture") html = vueQuestion();
     else if (p.phase === "revelation") html = vueRevelation();
@@ -575,7 +582,7 @@
       if (Qc && ta && Qc.attenteFin) ta.textContent = Math.max(0, Math.ceil((Qc.attenteFin - db.now()) / 1000)) + " s";
     }
     if (p.phase === "indices" && el) {
-      var Ci = (etat.jeux.indices || {}).courant || {}, ri = Ci.reveles || {}, li = ri[Object.keys(ri).length - 1];
+      var Ci = (etat.jeux.indices || {}).courant || {}, li = OLY.dernierIndiceA(Ci);
       if (typeof li === "number") el.textContent = Math.max(0, Math.ceil((li + (Number(OLY.cfgJeu("indices", etat.jeux.indices).dureeIndice) || 60) * 1000 - db.now()) / 1000)) + " s";
     }
     var r = p.phase === "question" ? OLY.restantMs(p) : 0;

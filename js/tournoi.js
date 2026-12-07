@@ -7,6 +7,27 @@
   "use strict";
   var OLY = window.OLY;
 
+  /* jeu proposé par défaut pour chaque tour : huitièmes, quarts, demi-finales */
+  OLY.JEUX_TOUR = ["corde", "indices", "escalier"];
+  /* Structure complète du tableau dès le départ : tours réels + tours à venir (cases vides),
+     les vainqueurs se reportent dans l'ordre du tableau. */
+  OLY.tableauComplet = function (T) {
+    var q = tab(T && T.qualifiees), tours = OLY.toursTournoi(T), n = q.length, out = [], prec = null;
+    if (n < 4 && !tours.length) return out;
+    var nbMatchs = tours.length ? tours[0].matchs.length : Math.floor(n / 2), i = 0;
+    while (nbMatchs >= 2 || (i === 0 && nbMatchs >= 1)) {
+      var t = tours[i];
+      if (!t) {
+        var g = prec ? OLY.gagnantsTour(prec) : [], m = [];
+        for (var k = 0; k < nbMatchs; k++) m.push({ a: g[2 * k] || "", b: g[2 * k + 1] || "", v: "" });
+        t = { jeu: OLY.JEUX_TOUR[i] || "", matchs: m, virtuel: true };
+      }
+      out.push(t); prec = t; i++;
+      if (nbMatchs <= 2) break;
+      nbMatchs = Math.floor(nbMatchs / 2);
+    }
+    return out;
+  };
   OLY.nomTour = function (n) {
     return n >= 32 ? "Seizièmes de finale" : n >= 16 ? "Huitièmes de finale" : n >= 8 ? "Quarts de finale" : n >= 4 ? "Demi-finales" : "Finale";
   };
