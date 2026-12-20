@@ -35,7 +35,7 @@
     return faire();
   }
   function battement() {
-    if (!moi) return Promise.resolve();
+    if (!moi || moi.spectateur) return Promise.resolve();
     var ecrire = function () { return db.set("equipes/" + moi.eid + "/vu", TS); };
     var p = db.mode === "demo" ? verifierLiaisonDemo(moi.eid).then(ecrire) : ecrire();
     return p.catch(function () { deconnecter("Votre accès a été fermé (code changé par le jury ou utilisé sur un autre téléphone)."); });
@@ -45,18 +45,20 @@
     if (minuteurVu) { clearInterval(minuteurVu); minuteurVu = null; }
     vueConnexion(msg || "");
   }
-  function connecte(eid, code) {
-    moi = { eid: eid, code: code }; ecrireLocal(CLE_LOCALE, moi);
+  function connecte(eid, code, spectateur) {
+    moi = { eid: eid, code: code, spectateur: !!spectateur }; if (!OLY.CLASSE) ecrireLocal(CLE_LOCALE, moi);
+    app.classList.toggle("spectateur", !!spectateur);
     battement();
     if (minuteurVu) clearInterval(minuteurVu);
     minuteurVu = setInterval(battement, 5000);
     dernierHTML = ""; miroirEnvoye = ""; rendre();
-    if (!document.hidden) { if (lireLocal(CLE_SURV)) revenir(); else db.update("surveillance/" + eid, { etat: "dedans", depuis: TS }).catch(function () {}); garderEcran(); }
+    if (!document.hidden && !spectateur) { if (lireLocal(CLE_SURV)) revenir(); else db.update("surveillance/" + eid, { etat: "dedans", depuis: TS }).catch(function () {}); garderEcran(); }
   }
 
   /* ----------------------------------------------------- Écran de connexion */
   function vueConnexion(message) {
     dernierHTML = "";
+    if (OLY.CLASSE && OLY.classeConnexion) { app.classList.remove("spectateur"); return OLY.classeConnexion(message || ""); }
     var eqs = OLY.listeEquipes(etat.equipes);
     var prec = lireLocal("oly_derniere_equipe") || "";
     app.innerHTML =
@@ -494,7 +496,7 @@
   /* Après la connexion : saisie des prénoms et noms des étudiants de l'équipe (finale, palmarès) */
   var nomsEnCours = false, nomsErreur = "";
   function nomsAFaire() {
-    if (!moi) return false;
+    if (!moi || OLY.CLASSE) return false;
     if (lireLocal("oly_noms_" + moi.eid + "_" + moi.code) && OLY.membres(etat.equipes[moi.eid] || {}).length) return false;
     var p = etat.partie || {};
     if (p.jeu && p.phase !== "fin" && p.phase !== "depart") return false;   /* jamais en plein jeu */
@@ -525,7 +527,9 @@
   function rendre(force) {
     if (!moi) return;
     var p = etat.partie || { phase: "lobby" }, html;
-    if (!etat.equipes[moi.eid]) { deconnecter("Les équipes ont été recréées. Reconnectez-vous avec votre nouveau code."); return; }
+    if (!etat.equipes[moi.eid]) { deconnecter(OLY.CLASSE ? "" : "Les équipes ont été recréées. Reconnectez-vous avec votre nouveau code."); return; }
+    var vsp = OLY.CLASSE && OLY.classeVueSpeciale ? OLY.classeVueSpeciale() : null;
+    if (vsp) { if (force || vsp !== dernierHTML) { dernierHTML = vsp; app.innerHTML = vsp; if (OLY.classeBrancher) OLY.classeBrancher(app); } return; }
     if (nomsAFaire()) {
       var hn = vueNoms();
       if (force || hn !== dernierHTML) { var foc = document.activeElement && document.activeElement.classList.contains("nom-etudiant");
@@ -568,9 +572,10 @@
     else if (p.phase === "pause") html = entete() + '<div class="attente"><div class="gros" style="color:var(--or)">PAUSE</div><div class="centre">' + E(p.raison || "") + '</div><div class="gros" style="font-size:40px" id="tpause"></div><div class="centre">Gardez ce téléphone connecté.</div></div>';
     else html = vueAttente("Prêts ?", "Vous êtes connectés. La partie va commencer.");
     if (trayOuvert) html += vueTray();
+    if (OLY.CLASSE && OLY.classeBandeau) html = OLY.classeBandeau() + html;
     if (html === dernierHTML && !force) return;
     var focusInd = document.activeElement && document.activeElement.id === "ind-saisie";
-    dernierHTML = html; app.innerHTML = html; envoyerMiroir();
+    dernierHTML = html; app.innerHTML = html; envoyerMiroir(); if (OLY.CLASSE && OLY.classeBrancher) OLY.classeBrancher(app);
     var si = document.getElementById("ind-saisie");
     if (si) {
       if (focusInd) { si.focus(); try { si.setSelectionRange(si.value.length, si.value.length); } catch (e) {} }
@@ -647,7 +652,7 @@
   /* ------------------------------------------------- Surveillance (jury) */
   var CLE_SURV = "oly_surv_sortie", miroirMinuteur = null, miroirDernier = 0, miroirEnvoye = "";
   function envoyerMiroir() {
-    if (!moi || miroirMinuteur) return;
+    if (!moi || moi.spectateur || miroirMinuteur) return;
     var attente = Math.max(0, 700 - (Date.now() - miroirDernier));
     miroirMinuteur = setTimeout(function () {
       miroirMinuteur = null; miroirDernier = Date.now();
@@ -664,7 +669,7 @@
     return { jeu: p.jeu || "", phase: p.phase || "", lid: p.lid || "", numero: p.numero || 0, q: p.phase === "question" || p.phase === "action" };
   }
   function sortir() {
-    if (!moi || lireLocal(CLE_SURV)) return;
+    if (!moi || moi.spectateur || lireLocal(CLE_SURV)) return;
     var c = contexte(), s = { eid: moi.eid, debut: db.now(), ctx: c };
     ecrireLocal(CLE_SURV, s);
     db.update("surveillance/" + moi.eid, { etat: "dehors", depuis: TS, enQuestion: c.q, ctxJeu: c.jeu, ctxNumero: c.numero }).catch(function () {});
@@ -702,6 +707,10 @@
   }
   document.addEventListener("click", garderEcran);
 
+  /* Accès pour le Mode Classe (classe-telephone.js) */
+  OLY.telephone = { connecte: connecte, deconnecter: function (m) { deconnecter(m); }, moi: function () { return moi; }, etat: etat,
+    rendre: function (f) { if (moi) rendre(f); else vueConnexion(); } };
+
   /* ------------------------------------------------------------ Écoutes */
   db.ready().then(function () {
     var premier = true;
@@ -718,6 +727,7 @@
       etat.equipes = v || {};
       if (premier) {
         premier = false;
+        if (OLY.CLASSE) { if (OLY.classeDemarrer) OLY.classeDemarrer(); else vueConnexion(); return; }
         /* connexion par QR code : equipe.html?e=<équipe>&c=<code> */
         var prm = new URLSearchParams(location.search), qe = prm.get("e"), qc = prm.get("c");
         if (qe && qc) {

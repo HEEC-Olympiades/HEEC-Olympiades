@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Console — Mode Classe</title>
+  <link rel="stylesheet" href="../css/style.css">
+</head>
+<body class="mode-classe">
+  <div id="blocage" class="accueil cache"></div>
+
+  <div class="cs cache" id="console">
+    <!-- ================= Barre du haut : navigation + accès rapides ================= -->
+    <header class="cs-haut">
+      <div class="cs-marque"><span class="cs-logo">◆</span><div><b>Mode Classe</b><small>Console de l'enseignante</small></div></div>
+      <nav class="cs-nav" id="cs-nav">
+        <button class="actif" data-vue="classe">🎓 Classe</button>
+        <button data-vue="phase1"><span>1</span>Jeux à points</button>
+        <button data-vue="phase2"><span>2</span>Duels &amp; finale</button>
+        <button data-vue="ecran">📺 Écran &amp; son</button>
+        <button data-vue="equipes">👥 Équipes</button>
+        <button data-vue="questions">❓ Questions</button>
+        <button data-vue="jokers">🃏 Jokers</button>
+        <button data-vue="pres">🎬 Présentations</button>
+        <button data-vue="reglages">⚙️ Réglages</button>
+      </nav>
+      <div class="cs-acces">
+        <span class="cs-connectees" id="cs-connectees" title="Téléphones connectés"></span>
+        <button class="btn btn-petit" id="ouvrir-arene" title="Ouvrir l'écran arène">🖥️ Arène</button>
+        <button class="btn btn-petit" id="ouvrir-surveillance" title="Surveillance des téléphones">🕵️</button>
+        <button class="btn btn-petit" id="ouvrir-bots" title="Équipes virtuelles">🤖</button>
+        <button class="btn btn-petit btn-or" id="ouvrir-deroule">📋 Déroulé</button>
+        <span class="note" id="info-mode"></span>
+      </div>
+    </header>
+
+    <!-- ================= Bandeau d'état (toujours visible) ================= -->
+    <div class="cs-etat">
+      <div class="etape-courante" id="etape-courante"></div>
+      <div id="pres-barre" class="pres-barre cache"></div>
+      <div id="joker-barre" class="joker-barre cache"></div>
+    </div>
+
+    <main class="cs-corps">
+      <section class="cs-vue cache" id="v-classe"></section>
+      <!-- ================= Vues Phase 1 / Phase 2 : les jeux ================= -->
+      <section class="cs-vue" id="v-jeux">
+        <div class="cs-jeux">
+          <div class="cs-carte cs-tete-phase">
+            <div class="cs-titre-phase"><h2 id="phase-titre">Phase 1</h2><span class="note" id="phase-sous"></span></div>
+            <div class="cs-puces" id="onglets-jeux"></div>
+            <button class="btn btn-petit" id="choisir-jeux" title="Choisir les jeux affichés dans cette phase">⚙️ Jeux de la phase</button>
+            <div id="choix-jeux" class="cs-choix-jeux cache"></div>
+          </div>
+
+          <!-- Quiz libre -->
+          <div id="o-quiz" class="cs-carte cache"><div id="pilotage"></div></div>
+
+          <!-- Jeu sélectionné -->
+          <div id="o-jeu" class="cs-carte cs-jeu">
+            <div id="jeu-etat"></div>
+            <div class="cs-actions-jeu" id="jeu-boutons"></div>
+            <div id="jeu-suivi" class="cs-suivi"></div>
+            <details class="cs-param" id="jeu-param" open>
+              <summary>Réglages du jeu <span class="note" id="jeu-duree"></span></summary>
+              <div id="jeu-reglages"></div>
+              <div class="note cs-info" id="jeu-info"></div>
+              <div id="jeu-participants"></div>
+            </details>
+          </div>
+        </div>
+
+        <aside class="cs-cote">
+          <div class="cs-carte">
+            <h3>Écran de l'arène</h3>
+            <div class="cs-grille-btn">
+              <button class="btn" data-ecran="lobby">📱 Salle d'attente</button>
+              <button class="btn" data-ecran="classement">🏅 Classement</button>
+              <button class="btn" id="pres-ouverture">🎬 Présentation générale</button>
+              <button class="btn" data-ecran="affiche-debut">🖼️ Affiche d'ouverture</button>
+            </div>
+          </div>
+          <!-- Phase 1 : clôture -->
+          <div class="cs-carte" id="bloc-fin-p1">
+            <h3>🏁 Clôture de la phase 1</h3>
+            <ol class="cs-etapes">
+              <li><button class="btn btn-or" id="aff-final-p1">Classement final de la phase 1</button></li>
+              <li><div class="rangee">
+                <span class="note">Équipes qui continuent</span>
+                <input id="elim-restantes" type="number" min="2" max="40" class="btn btn-petit" style="width:60px">
+                <span class="note">une dalle toutes les</span>
+                <input id="elim-intervalle" type="number" min="0.5" max="10" step="0.5" value="1.5" class="btn btn-petit" style="width:60px"><span class="note">s</span>
+              </div>
+              <div class="rangee" style="margin-top:6px"><button class="btn" id="elim-allumer">💡 Afficher les dalles</button>
+                <button class="btn btn-danger" id="elim-eteindre">⬛ Éteindre une à une</button></div>
+              <p class="note" id="elim-info"></p></li>
+              <li><textarea id="msg-chance" class="btn" rows="2" style="width:100%;text-align:left"></textarea>
+                <button class="btn" id="aff-chance" style="margin-top:6px">💬 Afficher « seconde chance »</button></li>
+              <li><button class="btn" id="aff-lobby2">📱 Salle d'attente de la phase 2</button></li>
+            </ol>
+          </div>
+          <!-- Phase 2 : tournoi -->
+          <div class="cs-carte cache" id="bloc-tournoi">
+            <div id="o-tournoi">
+              <div class="rangee" style="justify-content:space-between">
+                <h3 style="margin:0">🏆 Tournoi</h3>
+                <button class="btn btn-petit btn-or" id="aff-tournoi">📺 Afficher le tableau</button>
+              </div>
+              <p class="note">Huitièmes → quarts → demi-finales, puis repêchage et finale à 3. Le tour suivant se crée tout seul quand le précédent est terminé.</p>
+              <div class="rangee">
+                <button class="btn btn-petit" id="tr-depuis-classement">Reprendre les N premières du classement</button>
+                <button class="btn btn-petit btn-danger" id="tr-raz">Effacer le tournoi</button>
+                <button class="btn btn-petit cache" id="tr-afficher">📺</button>
+              </div>
+              <div id="tr-contenu"></div>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- ================= Écran & son ================= -->
+      <section class="cs-vue cache" id="v-ecran">
+        <div class="cs-grille2">
+          <div class="cs-carte">
+            <h3>Afficher sur l'arène</h3>
+            <div class="cs-grille-btn">
+              <button class="btn" id="aff-lobby">📱 Salle d'attente</button>
+              <button class="btn" id="aff-classement">🏅 Classement</button>
+              <button class="btn btn-or" id="aff-qualifies">Annoncer les qualifiés</button>
+              <button class="btn" id="aff-recompenses">🏆 Palmarès</button>
+            </div>
+            <h3>Message</h3>
+            <div class="rangee">
+              <input id="message-texte" class="btn" style="flex:1;text-align:left" placeholder="Message à afficher (ex. Pause — reprise à 11h20)">
+              <button class="btn" id="aff-message">Afficher</button>
+            </div>
+            <h3>Pause</h3>
+            <div class="rangee">
+              <input id="pause-min" type="number" min="1" max="120" value="15" class="btn btn-petit" style="width:64px"> <span class="note">min</span>
+              <input id="pause-raison" class="btn" style="flex:1;text-align:left" placeholder="Raison (ex. Pause café — fin de la phase 1)">
+            </div>
+            <div class="rangee" style="margin-top:6px">
+              <label class="note"><input type="checkbox" id="pause-classement"> avec le classement</label>
+              <button class="btn btn-or" id="aff-pause">Afficher la pause</button>
+            </div>
+          </div>
+          <div class="cs-carte">
+            <h3>🖼️ Affiches de l'événement</h3>
+            <p class="note">Choisissez une image (PNG ou JPG, par exemple l'affiche exportée en PNG). Elle est enregistrée en ligne et s'affiche en plein écran sur l'arène.</p>
+            <div class="cs-affiches">
+              <div class="cs-affiche">
+                <b>Ouverture</b>
+                <div class="cs-apercu" id="ap-affiche-debut">aucune affiche</div>
+                <input type="file" accept="image/*" data-affiche="debut">
+                <button class="btn btn-or" data-ecran="affiche-debut">📺 Afficher</button>
+              </div>
+              <div class="cs-affiche">
+                <b>Clôture</b>
+                <div class="cs-apercu" id="ap-affiche-fin">aucune affiche</div>
+                <input type="file" accept="image/*" data-affiche="fin">
+                <button class="btn btn-or" data-ecran="affiche-fin">📺 Afficher</button>
+              </div>
+            </div>
+          </div>
+          <div class="cs-carte">
+            <h3>🔊 Son de l'arène</h3>
+            <div class="pile">
+              <label class="note"><input type="checkbox" id="son-musique"> musique d'ambiance</label>
+              <label class="champ">Musique d'ambiance <select id="son-source" class="btn btn-petit"></select></label>
+              <label class="champ">Volume de la musique <input type="range" id="son-vm" min="0" max="1" step="0.05"></label>
+              <label class="champ">Volume des effets <input type="range" id="son-ve" min="0" max="1" step="0.05"></label>
+              <label class="note"><input type="checkbox" id="son-boucles"> boucles Soleil / Carrousel</label>
+              <label class="champ">Volume des boucles <input type="range" id="son-vb" min="0" max="1" step="0.05"></label>
+              <label class="note"><input type="checkbox" id="son-chant"> chant de la poupée (1, 2, 3 Soleil)</label>
+              <div class="rangee"><button class="btn btn-petit" id="son-silence">🔇 Silence</button><button class="btn btn-petit" id="son-test">▶ Tester sur l'arène</button></div>
+            <details class="cs-param"><summary>🎵 Musiques des jeux (pendant le chrono des questions)</summary><div class="note">
+              Déposez dans le dossier <b>son</b> du site un fichier par jeu. Il est joué pendant le chrono de chaque question, coupé quand les réponses se figent, puis relancé à la question suivante (Carrousel : en boucle jusqu'à ce que les salles soient pleines). Sans fichier, la musique d'ambiance continue.
+              <ul><li>1, 2, 3 Soleil : <b>soleil.mp3</b> · Battle royale : <b>battle.mp3</b> · Billes : <b>billes.mp3</b> · Carrousel : <b>carrousel.mp3</b></li>
+              <li>Tir à la corde : <b>corde.mp3</b> · Indices : <b>indices.mp3</b> · Escalier : <b>escalier.mp3</b> · Pont de verre : <b>pont.mp3</b> · Finale : <b>face.mp3</b></li></ul>
+              Chaque jeu a aussi un réglage « Musique pendant le chrono des questions » pour la désactiver.</div></details>
+            </div>
+            <p class="note">Sur l'arène, cliquez une fois sur « Activer le son » (les navigateurs l'exigent). Vos propres fichiers, dans le dossier <code>son</code> du site : <code>ambiance.mp3</code>, <code>ambiance2.mp3</code>, <code>ambiance3.mp3</code>, <code>soleil.mp3</code>, <code>carrousel.mp3</code>, <code>chant.mp3</code>, <code>victoire.mp3</code>.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= Équipes ================= -->
+      <section class="cs-vue cache" id="v-equipes">
+        <div class="cs-grille2 cs-large-droite">
+          <div class="cs-carte" id="o-equipes">
+            <h3>Équipes par école</h3>
+            <p class="note">Une ligne par école : <b>Nom de l'école | Préfixe | Nombre d'équipes</b> (ex. « HEEC Marrakech | HEEC | 6 » donne HEEC001 à HEEC006).</p>
+            <textarea id="ecoles" rows="4" class="btn" style="width:100%;text-align:left" placeholder="FEG Marrakech | FEGM | 6"></textarea>
+            <div class="rangee" style="margin:6px 0">
+              <label class="note">Joueurs par équipe <input id="nb-joueurs" type="number" min="1" max="8" style="width:50px" class="btn btn-petit"></label>
+              <button class="btn btn-petit btn-vert" id="creer-ecoles">Créer / ajuster les équipes par école</button>
+            </div>
+            <div class="rangee" style="margin:8px 0">
+              <label class="note">ou nombre d'équipes <input id="nb-equipes" type="number" min="2" max="40" style="width:56px" class="btn btn-petit"></label>
+              <button class="btn btn-petit" id="creer-equipes">Créer / ajuster</button>
+              <button class="btn btn-petit" id="regenerer-codes">Nouveaux codes (toutes)</button>
+            </div>
+            <h3>Noms des étudiants</h3>
+            <p class="note">Une ligne par équipe : <b>numéro d'équipe ; étudiant 1 ; étudiant 2 ; étudiant 3</b> (ex. « HEEC001 ; Sara Alami ; Omar Bennani ; Lina Idrissi »). L'ordre compte : l'étudiant 1 joue la manche 1 de la finale, etc. Vous pouvez aussi les saisir dans le tableau.</p>
+            <textarea id="membres-lot" rows="5" class="btn" style="width:100%;text-align:left" placeholder="HEEC001 ; Sara Alami ; Omar Bennani ; Lina Idrissi"></textarea>
+            <div class="rangee" style="margin-top:6px"><button class="btn btn-petit btn-vert" id="membres-importer">Enregistrer les noms</button><span class="note" id="membres-msg"></span></div>
+          </div>
+          <div class="cs-carte">
+            <div class="rangee" style="margin-bottom:8px">
+              <span class="note">Sélection :</span>
+              <button class="btn btn-petit" id="sel-toutes">toutes</button>
+              <button class="btn btn-petit" id="sel-aucune">aucune</button>
+              <button class="btn btn-petit" id="sel-eliminees">éliminées</button>
+              <button class="btn btn-petit btn-danger" id="deconnecter-sel">🔌 Déconnecter + nouveau code</button>
+              <button class="btn btn-petit" id="imprimer-cartes">🖨️ Cartes (QR)</button>
+              <button class="btn btn-petit" id="imprimer-etiquettes">🏷️ Étiquettes des boîtes</button>
+            </div>
+            <div id="tableau-equipes"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= Questions ================= -->
+      <section class="cs-vue cache" id="v-questions">
+        <div class="cs-grille2 cs-large-droite">
+          <div class="cs-carte">
+            <h3>Banque de questions</h3>
+            <label class="champ">Importer un fichier de questions (Excel .xlsx ou CSV) — vous pourrez l'ajouter à la banque ou la remplacer
+              <input type="file" id="fichier-csv" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+            </label>
+            <div id="import-msg" class="note"></div>
+            <div class="note">Les fichiers renvoyés par les professeurs (un par jeu) s'importent un par un : choisissez « ajouter ». La colonne <b>jeu</b> réserve chaque question à son jeu.</div>
+            <h3>Banque de mots — jeu des Indices</h3>
+            <label class="champ">Excel .xlsx ou CSV : id ; mot ; variantes ; module ; indice1 ; indice2 ; …
+              <input type="file" id="fichier-mots" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+            </label>
+            <div class="note"><span id="info-mots">aucun mot</span> · <span id="import-mots-msg"></span></div>
+          </div>
+          <div class="cs-carte">
+            <div class="rangee" style="margin-bottom:8px">
+              <select id="filtre-module" class="btn btn-petit"><option value="">Tous les modules</option></select>
+              <label class="note"><input type="checkbox" id="masquer-jouees"> masquer les jouées</label>
+            </div>
+            <div class="liste-questions" id="liste-questions"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= Jokers ================= -->
+      <section class="cs-vue cache" id="v-jokers">
+        <div class="cs-carte" id="o-jokers">
+          <div class="pile">
+            <label class="note"><input type="checkbox" id="jk-actifs"> jokers activés (tirage à la fin de chaque jeu de la phase 1)</label>
+            <label class="champ">Équipes récompensées à la fin de chaque jeu (un joker différent chacune, cumulable)
+              <select id="jk-podium"><option value="1">la 1re seulement</option><option value="2">les 2 premières</option><option value="3">les 3 premières</option></select></label>
+            <label class="champ">Jeu final (jokers interdits) <select id="jk-finale"></select></label>
+            <h3>Jokers en circulation</h3>
+            <div id="jk-liste"></div>
+            <h3>Attribuer un joker à la main</h3>
+            <div class="rangee"><select id="jk-eq" class="btn btn-petit"></select><select id="jk-type" class="btn btn-petit"></select>
+              <button class="btn btn-petit btn-or" id="jk-donner">Attribuer</button></div>
+            <h3>Probabilités de tirage (poids)</h3>
+            <div id="jk-poids" class="grille-poids"></div>
+            <button class="btn btn-petit" id="jk-poids-ok">Enregistrer les probabilités</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= Présentations ================= -->
+      <section class="cs-vue cache" id="v-pres">
+        <div class="cs-carte" id="o-pres">
+          <div class="pile">
+            <div class="rangee">
+              <select id="ed-cle" class="btn btn-petit"></select>
+              <button class="btn btn-petit" id="ed-voir">▶ Lancer sur l'arène</button>
+              <button class="btn btn-petit" id="ed-imprimer">🖨️ Fiche du présentateur</button>
+            </div>
+            <p class="note" id="ed-aide"></p>
+            <div id="ed-liste"></div>
+            <div class="rangee">
+              <button class="btn btn-petit" id="ed-ajouter">＋ Ajouter une diapositive</button>
+              <button class="btn btn-vert" id="ed-enregistrer">Enregistrer</button>
+              <button class="btn btn-petit" id="ed-origine">Revenir au texte d'origine</button>
+            </div>
+            <span class="note" id="ed-msg"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= Réglages ================= -->
+      <section class="cs-vue cache" id="v-reglages">
+        <div class="cs-grille2">
+          <div class="cs-carte" id="o-reglages">
+            <div class="pile">
+              <label class="champ">Titre <input id="r-titre"></label>
+              <label class="champ">Sous-titre <input id="r-sous"></label>
+              <label class="champ">Nombre d'équipes <input id="r-nb" type="number" min="2" max="40"></label>
+              <label class="champ">Points par bonne réponse <input id="r-points" type="number" min="0"></label>
+              <label class="champ">Bonus vitesse (1re, 2e, 3e…) <input id="r-bonus" placeholder="3, 2, 1"></label>
+              <label class="champ">Nombre d'équipes qualifiées <input id="r-qualifies" type="number" min="1"></label>
+              <button class="btn btn-vert" id="r-enregistrer">Enregistrer les réglages</button>
+              <span class="note" id="r-msg"></span>
+            </div>
+          </div>
+          <div class="cs-carte">
+            <h3>En-tête (arène et téléphones)</h3>
+            <div class="zones-entete">
+              <fieldset class="zone-entete"><legend>Gauche</legend>
+                <label class="champ">Texte <textarea data-zone="gauche" rows="2" placeholder="ex. HEEC Marrakech"></textarea></label>
+                <label class="champ">Image / logo <input type="file" accept="image/*" data-image="gauche"></label>
+                <div class="apercu-zone" id="ap-gauche"></div></fieldset>
+              <fieldset class="zone-entete"><legend>Centre</legend>
+                <label class="champ">Texte <textarea data-zone="centre" rows="2" placeholder="ex. Olympiades de la Finance"></textarea></label>
+                <label class="champ">Image / logo <input type="file" accept="image/*" data-image="centre"></label>
+                <div class="apercu-zone" id="ap-centre"></div></fieldset>
+              <fieldset class="zone-entete"><legend>Droite</legend>
+                <label class="champ">Texte <textarea data-zone="droite" rows="2" placeholder="ex. Master 1 — Édition 2026"></textarea></label>
+                <label class="champ">Image / logo <input type="file" accept="image/*" data-image="droite"></label>
+                <div class="apercu-zone" id="ap-droite"></div></fieldset>
+            </div>
+            <span class="note">Les textes sont enregistrés avec le bouton « Enregistrer les réglages ». Les images sont enregistrées dès leur choix.</span>
+            <button class="btn btn-vert" id="r-enregistrer-2">Enregistrer les réglages</button>
+          </div>
+          <div class="cs-carte cs-danger">
+            <h3>Remise à zéro</h3>
+            <p class="note">Efface tous les scores, les jeux, les réponses, les jokers, les éliminations, le tournoi, la surveillance et les cases cochées du déroulé. Conserve les équipes, leurs codes, les noms des étudiants, les banques de questions et de mots, les présentations et les réglages.</p>
+            <button class="btn btn-danger" id="raz-partie">🔄 Tout remettre à zéro pour une nouvelle édition</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="deroule" class="deroule cache">
+    <div class="dr-haut">
+      <b>📋 Déroulé de la journée</b>
+      <span class="dr-prog"><span id="dr-barre"></span></span><span id="dr-compte" class="note"></span>
+      <button class="btn btn-petit" id="dr-edit">✏️ Modifier</button>
+      <button class="btn btn-petit" id="dr-fermer">✕</button>
+    </div>
+    <div id="dr-liste" class="dr-liste"></div>
+    <div class="dr-bas" id="dr-bas"></div>
+  </div>
+  <script>window.OLY_SERVEUR_DEMO = true;</script>
+  <script>window.OLY_RACINE = "classe"; window.OLY_BASE = "../";</script>
+  <script src="../js/config.js"></script>
+  <script src="../js/db.js"></script>
+  <script src="../js/commun.js"></script>
+  <script src="../js/jeux.js"></script>
+  <script src="../js/jokers.js"></script>
+  <script src="../js/presentation.js"></script>
+  <script src="../js/tournoi.js"></script>
+  <script src="../js/lib/xlsx.mini.min.js"></script>
+  <script src="../js/console.js"></script>
+  <script src="../js/classe-console.js"></script>
+</body>
+</html>

@@ -35,6 +35,7 @@
       '<div class="nom">' + (mb.length ? E(mb.map(function (n) { return String(n).split(" ")[0]; }).join(" · ")) : (co ? "connectée" : "en attente")) + '</div></div>';
   }
   function vueLobby() {
+    if (OLY.CLASSE && OLY.classeLobby) { var hc = OLY.classeLobby(urlEquipe(), tuileLobby, etat.equipes); if (hc) return hc; }
     var p = etat.partie || {}, eqs = OLY.listeEquipes(etat.equipes);
     if (p.phase2) {
       var Tq = ((etat.config || {}).tournoi || {}).qualifiees;

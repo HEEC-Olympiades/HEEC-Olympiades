@@ -10,6 +10,29 @@
   window.OLY = window.OLY || {};
 
   var cfg = window.OLY_FIREBASE_CONFIG || {};
+  /* Mode Classe : toutes les données sont rangées sous une « racine » (ex. classe/…)
+     et le stockage local du navigateur est préfixé, pour ne jamais toucher aux Olympiades. */
+  var RACINE = String(window.OLY_RACINE || "").replace(/^\/+|\/+$/g, "");
+  var NS = RACINE ? RACINE + ":" : "";
+  OLY.RACINE = RACINE; OLY.CLASSE = RACINE === "classe"; OLY.BASE = window.OLY_BASE || "";
+  if (NS) {
+    [window.Storage && Storage.prototype].forEach(function (P) {
+      if (!P || P.__olyNS) return;
+      var g = P.getItem, st = P.setItem, rm = P.removeItem;
+      var k = function (x) { x = String(x); return x.indexOf(NS) === 0 ? x : NS + x; };
+      P.getItem = function (x) { return g.call(this, k(x)); };
+      P.setItem = function (x, v) { return st.call(this, k(x), v); };
+      P.removeItem = function (x) { return rm.call(this, k(x)); };
+      P.__olyNS = true;
+    });
+  }
+  /* clé d'un évènement « storage » d'un autre onglet, sans le préfixe ; null si elle appartient à l'autre espace */
+  function cleEvt(key) {
+    if (!key) return null;
+    if (NS) return key.indexOf(NS) === 0 ? key.slice(NS.length) : null;
+    return key.indexOf(":") >= 0 ? null : key;
+  }
+  function prefixe(path) { var p = decoupe(path).join("/"); return RACINE ? (p ? RACINE + "/" + p : RACINE) : p; }
   var modeFirebase = !!(cfg.apiKey && cfg.apiKey !== "A_REMPLIR" && cfg.databaseURL);
   var TS = { ".sv": "timestamp" };   // marqueur « heure du serveur »
 
@@ -57,7 +80,7 @@
         if (s !== l.dernier) { l.dernier = s; try { l.cb(v); } catch (e) { console.error(e); } }
       });
     }
-    window.addEventListener("storage", function (e) { if (e.key === CLE) notifier(); });
+    window.addEventListener("storage", function (e) { if (cleEvt(e.key) === CLE) notifier(); });
 
     /* En démo, chaque onglet joue le rôle d'un appareil distinct */
     var uidDemo = null;
@@ -98,14 +121,15 @@
       });
     }
     window.addEventListener("storage", function (e) {
-      if (!e.key || !e.newValue) return;
-      if (serveur && e.key.indexOf("oly_req_") === 0) {
-        var id = e.key.slice(8), r = JSON.parse(e.newValue), res = appliquer(r.op, r.path, r.val);
-        localStorage.removeItem(e.key);
+      var cle = cleEvt(e.key);
+      if (!cle || !e.newValue) return;
+      if (serveur && cle.indexOf("oly_req_") === 0) {
+        var id = cle.slice(8), r = JSON.parse(e.newValue), res = appliquer(r.op, r.path, r.val);
+        localStorage.removeItem(cle);
         localStorage.setItem("oly_rep_" + id, JSON.stringify({ res: res }));
-      } else if (e.key.indexOf("oly_rep_") === 0) {
-        var idr = e.key.slice(8);
-        if (attentes[idr]) { var f = attentes[idr]; delete attentes[idr]; f(JSON.parse(e.newValue).res); setTimeout(function () { localStorage.removeItem(e.key); }, 0); }
+      } else if (cle.indexOf("oly_rep_") === 0) {
+        var idr = cle.slice(8);
+        if (attentes[idr]) { var f = attentes[idr]; delete attentes[idr]; f(JSON.parse(e.newValue).res); setTimeout(function () { localStorage.removeItem(cle); }, 0); }
       }
     });
 
@@ -143,7 +167,7 @@
         document.head.appendChild(s);
       });
     }
-    function ref(path) { return base.ref(decoupe(path).join("/") || "/"); }
+    function ref(path) { return base.ref(prefixe(path) || "/"); }
 
     return {
       mode: "firebase",

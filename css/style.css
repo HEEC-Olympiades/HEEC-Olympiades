@@ -1427,3 +1427,77 @@ body.en-affiche .arene { padding: 0; }
 .cs-fichier-jeu .note { flex-basis: 100%; }
 .cs-fichier-jeu label.btn { cursor: pointer; }
 #jeu-arene[data-action="joker"] .zone-jeu { display: none; } #jeu-arene[data-action="joker"] .zone-q { flex: 1; display: flex; align-items: center; justify-content: center; }
+
+/* =====================================================================
+   MODE CLASSE
+   ===================================================================== */
+body.mode-classe #cs-nav [data-vue="equipes"], body.mode-classe #cs-nav [data-vue="jokers"],
+body.mode-classe #bloc-fin-p1, body.mode-classe #bloc-tournoi, body.mode-classe #ouvrir-deroule,
+body.mode-classe #etape-courante, body.mode-classe #aff-qualifies { display: none !important; }
+.btn-mini { padding: 2px 7px; font-size: 12px; border-radius: 6px; }
+/* console */
+.cl-cs { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+.cl-cs .cl-large { grid-column: 1 / -1; }
+.cl-cs .champ { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; font-size: 13px; color: var(--texte-2); }
+.cl-cs .champ .btn { text-align: left; }
+.cl-det { margin-top: 10px; }
+.cl-det summary { cursor: pointer; color: var(--or); }
+.cl-seance-info { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; margin-bottom: 8px; }
+.cl-seance-info b { font-size: 18px; }
+.cl-seance-info span { color: var(--texte-2); font-size: 14px; }
+.cl-equipes { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.cl-eq { background: var(--fond-3); border: 1px solid var(--trait); border-radius: 10px; padding: 8px 10px; }
+.cl-eq.trop { border-color: var(--rouge); }
+.cl-eq-t { margin-bottom: 4px; }
+.cl-eq ul { margin: 0; padding-left: 4px; list-style: none; font-size: 14px; }
+.cl-eq li { margin: 3px 0; }
+.cl-eq li.off, .cl-tag.off { opacity: .5; }
+.cl-eq li.on::before, .cl-tag.on::before { content: "● "; color: var(--vert); }
+.cl-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.cl-tag { background: var(--fond-3); border: 1px solid var(--trait); border-radius: 999px; padding: 3px 10px; font-size: 13px; }
+.cl-tard { margin-top: 10px; padding: 8px; border: 1px dashed var(--or); border-radius: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cl-table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.cl-table th, .cl-table td { border-bottom: 1px solid var(--trait); padding: 5px 8px; text-align: left; vertical-align: middle; }
+.cl-table th { color: var(--texte-2); font-weight: normal; }
+.cl-table th small { display: block; font-size: 11px; color: var(--texte-2); }
+.cl-table-notes td:not(:first-child):not(:nth-child(2)), .cl-table-notes th:not(:first-child):not(:nth-child(2)) { text-align: center; }
+.cl-table tr.abs td { opacity: .5; }
+.cl-scroll { overflow-x: auto; max-height: 60vh; overflow-y: auto; margin-top: 8px; }
+.cl-notes-tete { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* téléphone */
+.cl-filtre { width: 100%; box-sizing: border-box; font-size: 18px; padding: 12px; border-radius: 10px; border: 1px solid var(--trait); background: var(--fond-3); color: var(--texte); margin: 8px 0; font-family: var(--police); }
+.cl-noms { display: flex; flex-direction: column; gap: 6px; max-height: 58vh; overflow-y: auto; }
+.cl-nom { text-align: left; font-size: 18px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--trait); background: var(--fond-2); color: var(--texte); }
+.cl-nom small { display: block; font-size: 12px; color: var(--texte-2); }
+.cl-nom:disabled { opacity: .45; }
+.cl-moi { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 4px; border-bottom: 1px solid var(--trait); margin-bottom: 8px; }
+.cl-lien { background: none; border: none; color: var(--or); text-decoration: underline; font-size: 14px; padding: 2px; }
+.cl-carte { background: var(--fond-2); border: 1px solid var(--trait); border-radius: 12px; padding: 12px; margin: 10px 0; }
+.cl-gtitre { font-size: 22px; text-align: center; color: var(--or); margin-bottom: 6px; }
+.cl-membres { list-style: none; padding: 0; margin: 0; font-size: 18px; text-align: center; }
+.cl-membres li { margin: 4px 0; }
+.cl-groupes { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.cl-groupe { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--fond-2); border: 1px solid var(--trait); border-radius: 10px; padding: 10px; }
+.cl-groupe small { display: block; color: var(--texte-2); font-size: 13px; }
+.cl-bandeau { font-size: 13px; color: var(--texte-2); text-align: center; padding: 4px 6px 6px; border-bottom: 1px solid var(--trait); margin-bottom: 6px; }
+.cl-spect { margin-top: 4px; padding: 6px; border-radius: 8px; background: rgba(233, 185, 73, .12); color: var(--or); font-size: 14px; pointer-events: auto; }
+.cl-rep { color: var(--vert); }
+.tel.spectateur > *:not(.cl-bandeau) { pointer-events: none; }
+.tel.spectateur .tel-option, .tel.spectateur .btn-large, .tel.spectateur input, .tel.spectateur .cible-btn { opacity: .55; filter: grayscale(.5); }
+.cl-note { text-align: center; padding: 12px 4px; }
+.cl-note-titre { color: var(--texte-2); }
+.cl-note-nom { font-size: 20px; margin-top: 6px; }
+.cl-note-val { font-size: 72px; color: var(--or); margin: 14px 0; text-shadow: 0 0 24px rgba(233, 185, 73, .35); }
+.cl-note-val small { font-size: 26px; color: var(--texte-2); }
+.cl-note-det { margin: 0 auto; border-collapse: collapse; font-size: 14px; }
+.cl-note-det th, .cl-note-det td { padding: 4px 8px; border-bottom: 1px solid var(--trait); }
+/* arène */
+.cl-arene-groupes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(30vw, 260px), 1fr)); gap: 1.2vh 1vw; margin-top: 2vh; }
+.cl-ag { background: var(--fond-2); border: 1px solid var(--trait); border-radius: 12px; padding: 1vh 1vw; display: flex; flex-direction: column; gap: .4vh; }
+.cl-ag b { color: var(--or); font-size: min(2.6vh, 1.6vw); }
+.cl-ag span { font-size: min(2vh, 1.2vw); }
+.cl-ag i { color: var(--texte-2); font-size: min(1.7vh, 1vw); font-style: normal; }
+.cl-arene-sans { margin-top: 1.5vh; color: var(--texte-2); font-size: min(2vh, 1.2vw); }
+.cl-arene-noms { display: flex; flex-wrap: wrap; gap: .8vh .6vw; margin-top: 2vh; }
+.cl-arene-noms span { background: var(--fond-2); border: 1px solid var(--trait); border-radius: 999px; padding: .6vh 1vw; font-size: min(2vh, 1.2vw); opacity: .55; }
+.cl-arene-noms span.on { opacity: 1; border-color: var(--vert); }

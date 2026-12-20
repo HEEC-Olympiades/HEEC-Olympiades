@@ -242,7 +242,7 @@
     arreterBoucle();
     if (!actif || !ctx || reglages.boucles === false) return;
     if (!fichiersAbsents[nom]) {
-      var a = new Audio("son/" + nom + ".mp3"); a.loop = true;
+      var a = new Audio(OLY.BASE + "son/" + nom + ".mp3"); a.loop = true;
       boucle = { nom: nom, audio: a, arreter: function () { a.onerror = null; a.pause(); a.removeAttribute("src"); } };
       a.onerror = function () { fichiersAbsents[nom] = 1; if (boucle && boucle.audio === a) { boucle = null; if (boucleVoulue === nom) lancerBoucle(nom); } };
       appliquerVolumes();
@@ -258,7 +258,7 @@
   function demarrerMusique() {
     if (!actif) return;
     if (musique) { musique.arreter(); musique = null; }
-    var src = FICHIERS_MUSIQUE[reglages.source];
+    var src = FICHIERS_MUSIQUE[reglages.source]; if (src) src = OLY.BASE + src;
     if (src) {
       if (audioFichier && audioFichier.getAttribute("data-src") !== src) { audioFichier.pause(); audioFichier = null; }
       if (!audioFichier) {
@@ -276,7 +276,7 @@
   function chanter() {
     if (!actif || reglages.silence || reglages.chant === false) return;
     if (!chantAbsent) {
-      var a = new Audio("son/chant.mp3"); a.volume = Math.min(1, (reglages.volEffets != null ? reglages.volEffets : 0.8) + 0.1);
+      var a = new Audio(OLY.BASE + "son/chant.mp3"); a.volume = Math.min(1, (reglages.volEffets != null ? reglages.volEffets : 0.8) + 0.1);
       a.onerror = function () { chantAbsent = true; chanter(); };
       a.play().catch(function () {});
       return;

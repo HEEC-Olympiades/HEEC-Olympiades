@@ -561,6 +561,7 @@
   /* ============================================================ NAVIGATION (vues) */
   var vueCourante = "phase1";
   var VUES = { phase1: "v-jeux", phase2: "v-jeux", ecran: "v-ecran", equipes: "v-equipes", questions: "v-questions", jokers: "v-jokers", pres: "v-pres", reglages: "v-reglages" };
+  if (document.getElementById("v-classe")) VUES.classe = "v-classe";
   function ouvrirVue(v) {
     if (!VUES[v]) return;
     vueCourante = v;
@@ -605,8 +606,8 @@
       jeuOuvert = (actif && l.indexOf(actif) >= 0) ? actif : (l[0] || jeuOuvert);
       cleChamps = ""; cleParticipants = "";
     }
-    $("phase-titre").textContent = ph === 1 ? "Phase 1 — les jeux à points" : "Phase 2 — le tournoi";
-    $("phase-sous").textContent = ph === 1 ? "24 équipes · classement général" : "duels à élimination directe, repêchage et finale à 3";
+    $("phase-titre").textContent = OLY.CLASSE ? (ph === 1 ? "Jeux à points" : "Duels & finale") : (ph === 1 ? "Phase 1 — les jeux à points" : "Phase 2 — le tournoi");
+    $("phase-sous").textContent = OLY.CLASSE ? (ph === 1 ? "chaque jeu compte dans la note de la séance (onglet 🎓 Classe)" : "duels, indices, pont de verre, finale au buzzer") : (ph === 1 ? "24 équipes · classement général" : "duels à élimination directe, repêchage et finale à 3");
     $("bloc-fin-p1").classList.toggle("cache", ph !== 1);
     $("bloc-tournoi").classList.toggle("cache", ph !== 2);
     var cle = ph + "|" + l.join(",") + "|" + jeuOuvert + "|" + l.map(function (id) { var S = SJ(id); return S ? S.etat : ""; }).join(",");
@@ -2579,7 +2580,8 @@
     $("console").classList.remove("cache");
     $("info-mode").textContent = db.mode === "demo" ? "Mode démo" : "";
     var vueSauvee = null; try { vueSauvee = localStorage.getItem("oly_vue_console"); } catch (e) {}
-    ouvrirVue(VUES[vueSauvee] ? vueSauvee : "phase1");
+    ouvrirVue(VUES[vueSauvee] ? vueSauvee : (VUES.classe ? "classe" : "phase1"));
+    if (OLY.classeConsoleDemarrer) OLY.classeConsoleDemarrer();
     db.on("affiches", function (v) { etat.affiches = v || {}; rendreAffiches(); });
 
     db.on("config", function (v) {

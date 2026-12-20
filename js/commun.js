@@ -8,7 +8,7 @@
   OLY.reglages = function (configBase) {
     var r = Object.assign({}, window.OLY_REGLAGES || {}, configBase || {});
     if (!Array.isArray(r.bonusVitesse)) r.bonusVitesse = String(r.bonusVitesse || "").split(/[,; ]+/).filter(Boolean).map(Number);
-    r.nbEquipes = Math.max(2, Math.min(40, Number(r.nbEquipes) || 24));
+    r.nbEquipes = Math.max(2, Math.min(OLY.CLASSE ? 80 : 40, Number(r.nbEquipes) || 24));
     return r;
   };
 
@@ -18,7 +18,7 @@
   OLY.numEq = function (e) { e = e || {}; return e.sigle || OLY.num3(e.num || 0); };
   /* Logos des écoles (dossier img/ecoles) et liste des écoles saisie dans la console */
   OLY.LOGOS = { HEEC: "img/ecoles/HEEC.png", ENCG: "img/ecoles/ENCG.jpg", FEGM: "img/ecoles/FEGM.jpg", FEGK: "img/ecoles/FEGK.jpg" };
-  OLY.logoPrefixe = function (pref) { return OLY.LOGOS[String(pref || "").toUpperCase()] || null; };
+  OLY.logoPrefixe = function (pref) { var l = OLY.LOGOS[String(pref || "").toUpperCase()]; return l ? (OLY.BASE || "") + l : null; };
   OLY.logoEquipe = function (e) { var m = String((e && e.sigle) || "").match(/^[A-Za-z]+/); return m ? OLY.logoPrefixe(m[0]) : null; };
   /* Indices : instant où le dernier indice est apparu (heure serveur, sinon heure de la console) */
   OLY.dernierIndiceA = function (C) {
