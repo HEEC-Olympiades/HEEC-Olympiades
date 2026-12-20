@@ -20,15 +20,18 @@
     var modules = [];
     liste.forEach(function (q) { if (q.module && modules.indexOf(q.module) < 0) modules.push(q.module); });
     var sel = $("filtre-module"), actuel = sel.value;
-    sel.innerHTML = '<option value="">Tous les modules (' + liste.length + ')</option>' +
-      modules.map(function (m) { return '<option' + (m === actuel ? " selected" : "") + '>' + E(m) + '</option>'; }).join("");
+    var jeuxQ = []; liste.forEach(function (q) { if (q.jeu && jeuxQ.indexOf(q.jeu) < 0) jeuxQ.push(q.jeu); });
+    sel.innerHTML = '<option value="">Toutes les questions (' + liste.length + ')</option>' +
+      (jeuxQ.length ? '<optgroup label="Par jeu">' + jeuxQ.map(function (j) { var v = "jeu:" + j, nb = liste.filter(function (q) { return q.jeu === j; }).length;
+        return '<option value="' + v + '"' + (v === actuel ? " selected" : "") + '>' + E((JEUX[j] || {}).nom || j) + ' (' + nb + ')</option>'; }).join("") + '</optgroup>' : "") +
+      '<optgroup label="Par module">' + modules.map(function (m) { return '<option' + (m === actuel ? " selected" : "") + '>' + E(m) + '</option>'; }).join("") + '</optgroup>';
 
     var html = liste.filter(function (q) {
-      return (!filtre || q.module === filtre) && (!masquer || !etat.jouees[q.id]);
+      return (!filtre || (filtre.indexOf("jeu:") === 0 ? q.jeu === filtre.slice(4) : q.module === filtre)) && (!masquer || !etat.jouees[q.id]);
     }).map(function (q) {
       var cl = "item-q" + (q.id === selection ? " choisie" : "") + (etat.jouees[q.id] ? " jouee" : "");
       return '<div class="' + cl + '" data-q="' + E(q.id) + '"><div class="meta">' +
-        (etat.jouees[q.id] ? "✓ jouée (n°" + etat.jouees[q.id] + ") · " : "") + E(q.module) + " · niv. " + E(q.niveau) + " · " + E(q.duree) + " s</div>" +
+        (etat.jouees[q.id] ? "✓ jouée (n°" + etat.jouees[q.id] + ") · " : "") + (q.jeu ? "🎮 " + E((JEUX[q.jeu] || {}).nom || q.jeu) + " · " : "") + E(q.module) + " · niv. " + E(q.niveau) + " · " + E(q.duree) + " s</div>" +
         E(q.texte) + '</div>';
     }).join("");
     $("liste-questions").innerHTML = html || '<p class="note">Aucune question. Importez le fichier modele_questions.csv pour commencer.</p>';
@@ -37,39 +40,67 @@
     });
   }
 
+  /* Lecture d'un fichier .xlsx (feuille « Questions » / « Mots », sinon la première) ou .csv → texte CSV */
+  function lireFichierTableau(f, feuilles, suite) {
+    var lecteur = new FileReader();
+    if (/\.xlsx?$/i.test(f.name)) {
+      lecteur.onload = function () {
+        try {
+          if (!window.XLSX) throw new Error("lecteur Excel non chargé");
+          var wb = XLSX.read(new Uint8Array(lecteur.result), { type: "array" });
+          var nom = wb.SheetNames.filter(function (n) { return feuilles.indexOf(n.toLowerCase().trim()) >= 0; })[0] || wb.SheetNames[0];
+          suite(XLSX.utils.sheet_to_csv(wb.Sheets[nom], { FS: ";", blankrows: false }), null);
+        } catch (e) { suite(null, "Fichier Excel illisible : " + e.message); }
+      };
+      lecteur.readAsArrayBuffer(f);
+    } else {
+      lecteur.onload = function () { suite(String(lecteur.result), null); };
+      lecteur.readAsText(f, "UTF-8");
+    }
+  }
+  function resumeParJeu(qs) {
+    var c = {}; Object.keys(qs).forEach(function (k) { var j = qs[k].jeu || ""; c[j] = (c[j] || 0) + 1; });
+    return Object.keys(c).map(function (j) { return (j ? (JEUX[j] || {}).nom || j : "tous les jeux") + " : " + c[j]; }).join(" · ");
+  }
   $("fichier-csv").onchange = function (ev) {
     var f = ev.target.files[0];
     if (!f) return;
-    var lecteur = new FileReader();
-    lecteur.onload = function () {
-      var r = OLY.questionsDepuisCSV(String(lecteur.result), R().dureeParDefaut);
+    var msg = $("import-msg");
+    lireFichierTableau(f, ["questions", "question"], function (texte, err) {
+      ev.target.value = "";
+      if (err) { msg.innerHTML = '<span class="erreurs">' + E(err) + '</span>'; return; }
+      var r = OLY.questionsDepuisCSV(texte, R().dureeParDefaut);
       var n = Object.keys(r.questions).length;
-      var msg = $("import-msg");
-      if (!n) { msg.innerHTML = '<span class="erreurs">' + E(r.erreurs.join("\n")) + '</span>'; return; }
-      if (Object.keys(etat.questions).length && !confirm("Remplacer les " + Object.keys(etat.questions).length + " questions actuelles par les " + n + " questions du fichier ?")) return;
-      db.set("prive/questions", r.questions).then(function () {
-        msg.innerHTML = '<span class="ok">' + n + ' questions importées.</span>' +
+      if (!n) { msg.innerHTML = '<span class="erreurs">' + E(r.erreurs.join("\n") || "Aucune question remplie dans ce fichier.") + '</span>'; return; }
+      var nAct = Object.keys(etat.questions).length, ajouter = false;
+      if (nAct) {
+        ajouter = confirm("Le fichier « " + f.name + " » contient " + n + " questions.\n\nOK : les AJOUTER aux " + nAct + " questions actuelles (une question de même identifiant est remplacée).\nAnnuler : choisir de remplacer toute la banque.");
+        if (!ajouter && !confirm("Remplacer les " + nAct + " questions actuelles par les " + n + " questions du fichier ?")) return;
+      }
+      var doubles = ajouter ? Object.keys(r.questions).filter(function (k) { return etat.questions[k]; }).length : 0;
+      var ecrit = ajouter ? db.update("prive/questions", r.questions) : db.set("prive/questions", r.questions);
+      ecrit.then(function () {
+        msg.innerHTML = '<span class="ok">' + n + ' questions ' + (ajouter ? "ajoutées" : "importées") + ' (' + E(resumeParJeu(r.questions)) + ').</span>' +
+          (doubles ? '<div class="erreurs">' + doubles + ' identifiant(s) existaient déjà : ces questions ont été remplacées.</div>' : "") +
           (r.erreurs.length ? '<div class="erreurs">' + E(r.erreurs.join("\n")) + '</div>' : "");
         selection = OLY.listeQuestions(r.questions)[0].id;
       });
-      ev.target.value = "";
-    };
-    lecteur.readAsText(f, "UTF-8");
+    });
   };
   $("fichier-mots").onchange = function (ev) {
     var f = ev.target.files[0];
     if (!f) return;
-    var lecteur = new FileReader();
-    lecteur.onload = function () {
-      var r = OLY.motsDepuisCSV(String(lecteur.result)), n = Object.keys(r.mots).length, msg = $("import-mots-msg");
+    lireFichierTableau(f, ["mots", "mot"], function (texte, err) {
+      var msg = $("import-mots-msg");
+      if (err) { msg.innerHTML = '<span class="erreurs">' + E(err) + '</span>'; ev.target.value = ""; return; }
+      var r = OLY.motsDepuisCSV(texte), n = Object.keys(r.mots).length;
       if (!n) { msg.innerHTML = '<span class="erreurs">' + E(r.erreurs.join("\n")) + '</span>'; return; }
       if (Object.keys(etat.mots || {}).length && !confirm("Remplacer les " + Object.keys(etat.mots).length + " mots actuels par les " + n + " mots du fichier ?")) return;
       db.set("prive/mots", r.mots).then(function () {
         msg.innerHTML = '<span class="ok">' + n + ' mots importés.</span>' + (r.erreurs.length ? '<div class="erreurs">' + E(r.erreurs.join("\n")) + '</div>' : "");
       });
       ev.target.value = "";
-    };
-    lecteur.readAsText(f, "UTF-8");
+    });
   };
   $("filtre-module").onchange = rendreQuestions;
   $("masquer-jouees").onchange = rendreQuestions;
@@ -140,7 +171,7 @@
   function suivante(silencieux) {
     var liste = OLY.listeQuestions(etat.questions), filtre = $("filtre-module").value;
     var courante = etat.questions[selection], ordre = courante ? courante.ordre : 0;
-    var candidates = liste.filter(function (q) { return !etat.jouees[q.id] && (!filtre || q.module === filtre); });
+    var candidates = liste.filter(function (q) { return !etat.jouees[q.id] && (!filtre || (filtre.indexOf("jeu:") === 0 ? q.jeu === filtre.slice(4) : q.module === filtre)); });
     var apres = candidates.filter(function (q) { return q.ordre > ordre; });
     var s = apres[0] || candidates[0];
     if (s) { selection = s.id; rendreQuestions(); rendrePilotage(); }
@@ -624,7 +655,7 @@
     cleChamps = cle;
     var cases = [], groupes = { temps: "", regles: "", questions: "" };
     var TEMPS = ["dureeQ", "pause", "tempsMaxMin", "dureeMise", "dureeChoix", "dureeMancheMin", "tour", "dureeIndice", "lecture", "dureeBuzz", "dureeReponse", "penalite", "dureeMembre", "dureeCible", "prolongation"];
-    var QUEST = ["module", "ordre", "nbQuestions", "nbMots", "maxQuestions"];
+    var QUEST = ["module", "ordre", "nbQuestions", "nbMots", "maxQuestions", "nbN1", "nbN2", "nbN3"];
     J.champs.forEach(function (ch) {
       var v = ch.prive ? pv[ch.id] : c[ch.id], dis = verrou ? " disabled" : "", attr = ' data-champ="' + ch.id + '"' + (ch.prive ? ' data-prive="1"' : "") + dis;
       if (ch.type === "case") { cases.push('<label class="cs-coche"><input type="checkbox"' + attr + (v ? " checked" : "") + '> ' + E(ch.label) + '</label>'); return; }
@@ -638,10 +669,11 @@
     });
     var h2 = (groupes.temps ? '<div class="cs-groupe"><h4>⏱ Temps</h4><div class="grille-champs">' + groupes.temps + '</div></div>' : "") +
       (groupes.regles ? '<div class="cs-groupe"><h4>🎯 Règles et points</h4><div class="grille-champs">' + groupes.regles + '</div></div>' : "") +
-      (groupes.questions ? '<div class="cs-groupe"><h4>📚 Questions</h4><div class="grille-champs">' + groupes.questions + '</div></div>' : "") +
+      (groupes.questions ? '<div class="cs-groupe"><h4>📚 Questions</h4><div class="grille-champs">' + groupes.questions + '</div>' + blocFichierJeu(id, verrou) + '</div>' : "") +
       (cases.length ? '<div class="cs-groupe"><h4>✔ Options</h4><div class="cs-cases">' + cases.join("") + '</div></div>' : "") +
       (verrou ? '<p class="note">🔒 Réglages verrouillés pendant le jeu. Pour les changer : « Annuler la préparation » ou « Rejouer ce jeu ».</p>' : "");
     $("jeu-reglages").innerHTML = h2;
+    brancherFichierJeu(id);
     Array.prototype.forEach.call($("jeu-reglages").querySelectorAll("[data-champ]"), function (el) {
       el.addEventListener("change", function () {
         var ch = J.champs.filter(function (x) { return x.id === el.getAttribute("data-champ"); })[0];
@@ -669,12 +701,66 @@
     });
     return { cfg: cfg, prive: pv };
   }
+  /* Fichier de questions propre à un jeu : ses questions lui sont réservées (colonne « jeu » imposée) */
+  var msgFichierJeu = { id: "", html: "" };
+  function msgJeu(id) { return msgFichierJeu.id === id ? msgFichierJeu.html : ""; }
+  function blocFichierJeu(id, verrou) {
+    var J = JEUX[id];
+    if (J.banque === "mots") {
+      var nm = Object.keys(etat.mots || {}).length;
+      return '<div class="cs-fichier-jeu"><b>📄 Fichier des mots de ce jeu</b> <span class="note">' + nm + ' mot' + (nm > 1 ? "s" : "") + ' dans la banque</span>' +
+        (verrou ? "" : '<label class="btn btn-petit">Importer (Excel ou CSV)<input type="file" id="jq-fichier" accept=".csv,.xlsx" hidden></label>') + '<div class="note" id="jq-msg">' + msgJeu(id) + '</div></div>';
+    }
+    var tout = OLY.listeQuestions(etat.questions), propres = tout.filter(function (q) { return q.jeu === id; }).length, communes = tout.filter(function (q) { return !q.jeu; }).length;
+    var nv = [1, 2, 3].map(function (n) { return tout.filter(function (q) { return (!q.jeu || q.jeu === id) && (Number(q.niveau) || 1) === n; }).length; });
+    return '<div class="cs-fichier-jeu"><b>📄 Fichier de questions propre à ce jeu</b> <span class="note">' + propres + ' question' + (propres > 1 ? "s" : "") + ' réservée' + (propres > 1 ? "s" : "") + ' à ce jeu · ' + communes + ' dans la banque commune · disponibles par niveau : ' + nv[0] + ' faciles, ' + nv[1] + ' moyennes, ' + nv[2] + ' difficiles</span>' +
+      (verrou ? "" : '<label class="btn btn-petit">Importer un fichier pour ce jeu (Excel ou CSV)<input type="file" id="jq-fichier" accept=".csv,.xlsx" hidden></label>') + '<div class="note" id="jq-msg">' + msgJeu(id) + '</div></div>';
+  }
+  function brancherFichierJeu(id) {
+    var inp = $("jq-fichier"); if (!inp) return;
+    inp.onchange = function (ev) {
+      var f = ev.target.files[0], msg = $("jq-msg"); if (!f) return;
+      var mots = JEUX[id].banque === "mots";
+      lireFichierTableau(f, mots ? ["mots", "mot"] : ["questions", "question"], function (texte, err) {
+        ev.target.value = "";
+        if (err) { msg.innerHTML = '<span class="erreurs">' + E(err) + '</span>'; return; }
+        if (mots) {
+          var rm = OLY.motsDepuisCSV(texte), nm = Object.keys(rm.mots).length;
+          if (!nm) { msg.innerHTML = '<span class="erreurs">' + E(rm.erreurs.join(" ") || "Aucun mot dans ce fichier.") + '</span>'; return; }
+          if (Object.keys(etat.mots || {}).length && !confirm("Remplacer les mots actuels par les " + nm + " mots du fichier ?")) return;
+          return db.set("prive/mots", rm.mots).then(function () { msgFichierJeu = { id: id, html: '<span class="ok">✅ ' + nm + ' mots importés.</span>' }; cleChamps = ""; rendreJeu(); });
+        }
+        var r = OLY.questionsDepuisCSV(texte, R().dureeParDefaut), qs = {}, n = 0, pre = id.toUpperCase() + "-";
+        Object.keys(r.questions).forEach(function (k) {
+          var q = Object.assign({}, r.questions[k]), nid = k.indexOf(pre) === 0 ? k : pre + k;
+          q.id = nid; q.jeu = id; qs[nid] = q; n++;
+        });
+        if (!n) { msg.innerHTML = '<span class="erreurs">' + E(r.erreurs.join(" ") || "Aucune question remplie dans ce fichier.") + '</span>'; return; }
+        var anciennes = OLY.listeQuestions(etat.questions).filter(function (q) { return q.jeu === id; }), maj = {};
+        var remplacer = anciennes.length && confirm(n + " questions pour « " + JEUX[id].nom + " ».\n\nOK : REMPLACER les " + anciennes.length + " questions déjà réservées à ce jeu.\nAnnuler : les AJOUTER.");
+        if (remplacer) anciennes.forEach(function (q) { maj["prive/questions/" + q.id] = null; });
+        Object.keys(qs).forEach(function (k) { maj["prive/questions/" + k] = qs[k]; });
+        db.update("", maj).then(function () {
+          msgFichierJeu = { id: id, html: '<span class="ok">✅ ' + n + ' questions ' + (remplacer ? "importées (anciennes remplacées)" : "ajoutées") + ' pour ce jeu.</span>' + (r.erreurs.length ? '<div class="erreurs">' + E(r.erreurs.join("\n")) + '</div>' : "") };
+          cleChamps = ""; rendreJeu();
+        });
+      });
+    };
+  }
   function questionsPour(id, c) {
     var l = OLY.listeQuestions(JEUX[id] && JEUX[id].banque === "mots" ? etat.mots : etat.questions).filter(function (q) {
-      return (!c.module || q.module === c.module) && (!c.exclureJouees || !etat.jouees[q.id]) && (id !== "pont" || c.types !== "vf" || q.type === "vf");
+      return (!q.jeu || q.jeu === id) && (!c.module || q.module === c.module) && (!c.exclureJouees || !etat.jouees[q.id]) && (id !== "pont" || c.types !== "vf" || q.type === "vf");
     });
     if (c.ordre === "hasard") for (var i = l.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = l[i]; l[i] = l[j]; l[j] = t; }
     if (c.croissante) l = l.map(function (q, i) { return { q: q, i: i }; }).sort(function (a, b) { return ((Number(a.q.niveau) || 1) - (Number(b.q.niveau) || 1)) || (a.i - b.i); }).map(function (x) { return x.q; });
+    /* répartition par niveau : les faciles d'abord, puis les moyennes, puis les difficiles */
+    var nN = [Number(c.nbN1) || 0, Number(c.nbN2) || 0, Number(c.nbN3) || 0];
+    if (JEUX[id] && JEUX[id].banque !== "mots" && nN[0] + nN[1] + nN[2] > 0) {
+      var res = [];
+      [1, 2, 3].forEach(function (n, k) { res = res.concat(l.filter(function (q) { return (Number(q.niveau) || 1) === n; }).slice(0, nN[k])); });
+      res.niveaux = true;
+      return res;
+    }
     return l;
   }
   /* Durée estimée de chaque jeu, calculée à partir de ses réglages */
@@ -782,13 +868,18 @@
       alert("Un joker est en cours de tirage : attendez la fin de l'animation (quelques secondes)."); return;
     }
     var J = JEUX[id], S = SJ(id), autre = jeuActif();
+    if (J.phase === 2) { try { syncTournoi(); } catch (e) {} }
     if (autre && autre !== id) { alert("Le jeu « " + JEUX[autre].nom + " » est en cours. Terminez-le d'abord."); return; }
     if (!Object.keys(etat.equipes).length) { alert("Créez d'abord les équipes."); return; }
     if (S && S.etat === "termine" && !confirm("Préparer une nouvelle manche efface les résultats actuels de « " + J.nom + " ». Continuer ?")) return;
     var lu = lireChamps(id), c = lu.cfg, l = questionsPour(id, c);
     if (!l.length) { alert(J.banque === "mots" ? "Aucun mot disponible : importez la banque de mots (colonne de gauche, « Banque de mots — jeu des Indices »)." : "Aucune question disponible avec ces critères."); return; }
-    var n = J.phase === 1 ? c.nbQuestions : Math.min(l.length, J.perso ? 400 : 100);
-    if (J.phase === 1 && l.length < n) {
+    var n = l.niveaux ? l.length : J.phase === 1 ? c.nbQuestions : Math.min(l.length, J.perso ? 400 : 100);
+    if (l.niveaux) {
+      var dem = (Number(c.nbN1) || 0) + (Number(c.nbN2) || 0) + (Number(c.nbN3) || 0);
+      if (l.length < dem && !confirm("Répartition demandée : " + dem + " questions, mais seulement " + l.length + " disponibles aux niveaux voulus. Continuer avec " + l.length + " questions ?")) return;
+    }
+    if (J.phase === 1 && !l.niveaux && l.length < n) {
       if (!confirm("Seulement " + l.length + " questions disponibles. Jouer avec " + l.length + " questions ?")) return;
       n = l.length;
     }
@@ -910,8 +1001,7 @@
   function terminerJeu(id, extra) {
     var maj = protegerEliminations(extra || {}, id), J = JEUX[id];
     maj["jeux/" + id + "/etat"] = "termine"; maj["jeux/" + id + "/fin"] = TS;
-    var pioche = J.phase === 1 && jokersActifs() && !estFinale(id) &&
-      !Object.keys(etat.jokers || {}).some(function (k) { return etat.jokers[k].source === id; });
+    var pioche = J.phase === 1 && jokersActifs() && !estFinale(id) && jokersDuJeu(id).length < nbPodium();
     maj.partie = { phase: "fin", jeu: id, debutFin: TS, jokerAVenir: pioche || null };
     db.update("", maj);
   }
@@ -923,7 +1013,7 @@
     var id = p.jeu, S = SJ(id);
     traiterJokersUtilises();
     if (p.phase === "action" && p.action && p.action.type === "joker") return moteurJoker(p);
-    if (p.phase === "fin" && p.jokerAVenir && p.debutFin && db.now() > p.debutFin + 7000 && !envoyes["jk:" + id + p.debutFin]) return tirerJokerFin(id);
+    if (p.phase === "fin" && p.jokerAVenir && p.debutFin && db.now() > p.debutFin + (p.jokerSuivant ? 2500 : 7000) && !envoyes["jk:" + id + p.debutFin]) return tirerJokerFin(id);
     if (!S || S.etat !== "en_cours") return;
     if (p.phase === "compte") {
       if (p.debut && db.now() > p.debut + 4100 && !envoyes["compte:" + p.debut]) { envoyes["compte:" + p.debut] = 1; demarrerApresCompte(id); }
@@ -1075,7 +1165,7 @@
     tour: function (maj, m) {
       var S = SJ("carrousel"), J = JEUX.carrousel, c = cfgJ("carrousel");
       maj["jeux/carrousel/manche"] = { num: m, salles: J.nbSalles(S, m), parSalle: J.parSalle(S, m) };
-      maj.partie = { phase: "carrousel_tour", jeu: "carrousel", manche: m, manches: Number(c.manches) || 1, debut: TS, dureeMs: (Number(c.tour) || 8) * 1000,
+      maj.partie = { phase: "carrousel_tour", jeu: "carrousel", manche: m, manches: Number(c.manches) || 1, debut: TS, debutLocal: db.now(), dureeMs: Math.max(5, Number(c.tour) || 8) * 1000,
                      salles: J.nbSalles(S, m), parSalle: J.parSalle(S, m) };
     },
     demarrer: function () {
@@ -1139,7 +1229,7 @@
         } else self.questionR(maj, S, x.eid, pen, { res: "faux" });
       });
       var parTemps = (M.debut && now > M.debut + (Number(c.dureeMancheMin) || 5) * 60000) || tempsEcoule("carrousel");
-      if (ordre >= cap) return this.bilan(S, maj);
+      if (ordre >= cap) return this.bilan(S, maj, "pleines");
       if (parTemps) {
         /* chrono de la manche écoulé : les places restantes vont aux équipes qui ont le plus de bonnes réponses (sans bonus) */
         var S2 = JSON.parse(JSON.stringify(S));
@@ -1160,11 +1250,11 @@
           sal2[k3].push(e2); ordre++;
           maj["jeux/carrousel/equipes/" + e2 + "/places/" + m] = { salle: k3, ordre: ordre, t: now - (M.debut || now), auto: true };
         });
-        return this.bilan(S, maj);
+        return this.bilan(S, maj, "temps");
       }
       if (change) db.update("", maj);
     },
-    bilan: function (S, extra) {
+    bilan: function (S, extra, raison) {
       var maj = extra || {}, m = JEUX.carrousel.mancheNum(S);
       if (envoyes["cbil:" + S.debut + m]) return;
       envoyes["cbil:" + S.debut + m] = 1;
@@ -1172,7 +1262,7 @@
       Object.keys(maj).forEach(function (k) { if (k.indexOf("jeux/carrousel/q/") === 0) delete maj[k]; });
       maj["jeux/carrousel/manche/fermee"] = true; maj["jeux/carrousel/manche/finA"] = TS;
       maj["jeux/carrousel/manchesJouees"] = m;
-      maj.partie = { phase: "carrousel_bilan", jeu: "carrousel", manche: m, manches: Number(cfgJ("carrousel").manches) || 1, debut: TS, dureeMs: 9000 };
+      maj.partie = { phase: "carrousel_bilan", jeu: "carrousel", manche: m, manches: Number(cfgJ("carrousel").manches) || 1, debut: TS, debutLocal: db.now(), dureeMs: 15000, raison: raison || "pleines" };
       db.update("", maj);
     },
     finManche: function (S) {
@@ -1674,18 +1764,24 @@
   }
 
   /* Tirage à la fin d'un jeu de la phase 1 */
+  /* Jokers du podium : les N premières équipes du jeu reçoivent chacune un joker différent, tiré au sort (cumulable) */
+  function nbPodium() { var n = Number((etat.config || {}).jokersPodium); return n >= 1 && n <= 3 ? n : 3; }
+  function jokersDuJeu(id) { return Object.keys(etat.jokers || {}).map(function (k) { return etat.jokers[k]; }).filter(function (j) { return j.source === id; }); }
   function tirerJokerFin(id) {
-    var S = SJ(id), J = JEUX[id];
+    var S = SJ(id);
     envoyes["jk:" + id + (etat.partie.debutFin || "")] = 1;
-    var deja = Object.keys(etat.jokers || {}).map(function (k) { return etat.jokers[k]; });
-    if (deja.some(function (j) { return j.source === id; })) return;
-    var gagnant = OLY.classementJeu(id, S)[0];
-    if (!gagnant) return;
-    var type = OLY.tirerJoker(deja.map(function (j) { return j.type; }), etat.config && etat.config.jokersPoids);
+    var deja = Object.keys(etat.jokers || {}).map(function (k) { return etat.jokers[k]; }), duJeu = jokersDuJeu(id);
+    var rang = duJeu.length;
+    if (rang >= nbPodium()) return;
+    var cl = OLY.classementJeu(id, S), eid = cl[rang];
+    if (!eid) return db.set("partie/jokerAVenir", null);
+    var typesJeu = duJeu.map(function (j) { return j.type; }), poids = etat.config && etat.config.jokersPoids;
+    var type = OLY.tirerJoker(deja.map(function (j) { return j.type; }), poids);
+    if (typesJeu.indexOf(type) >= 0) type = OLY.tirerJoker(typesJeu, poids);
     var def = JK[type], jid = OLY.idUnique(), maj = {};
-    maj["jokers/" + jid] = { eid: gagnant, type: type, source: id, etat: def.mode === "immediat" ? "en_cours" : "dispo", usages: def.usages || 1, tire: TS };
+    maj["jokers/" + jid] = { eid: eid, type: type, source: id, rang: rang + 1, etat: def.mode === "immediat" ? "en_cours" : "dispo", usages: def.usages || 1, tire: TS };
     maj.partie = { phase: "action", jeu: id, action: { cle: "joker-" + jid, type: "joker", debut: TS,
-      dureeMs: 0, joker: { jid: jid, eid: gagnant, type: type } } };
+      dureeMs: 0, joker: { jid: jid, eid: eid, type: type, rang: rang + 1, sur: Math.min(nbPodium(), cl.length) } } };
     db.update("", maj);
   }
   function finirJoker(p) {
@@ -1725,8 +1821,9 @@
     var p = etat.partie || {}, a = p.action;
     if (!a || a.type !== "joker") return;
     var go = function () {
-      var pp = etat.partie || {};
-      db.set("partie", { phase: "fin", jeu: pp.jeu, joker: { texte: (pp.action && pp.action.resultat) || "" } });
+      var pp = etat.partie || {}, jj = pp.jeu, encore = jj && JEUX[jj] && jokersActifs() && jokersDuJeu(jj).length < Math.min(nbPodium(), OLY.classementJeu(jj, SJ(jj)).length);
+      db.set("partie", { phase: "fin", jeu: jj, joker: { texte: (pp.action && pp.action.resultat) || "" },
+        jokerAVenir: encore || null, jokerSuivant: encore || null, debutFin: encore ? TS : null });
     };
     if (!a.applique) {
       if (cibleForcee) { var m = {}; m["actions/" + a.cle + "/" + a.joker.eid] = cibleForcee; etat.actionsCourantes = Object.assign({}, etat.actionsCourantes, (function () { var o = {}; o[a.joker.eid] = cibleForcee; return o; })()); db.update("", m); }
@@ -1799,7 +1896,7 @@
     var cle = JSON.stringify([etat.jokers, eqs.map(function (e) { return e.id + e.nom; }), etat.config && etat.config.finale, etat.config && etat.config.jokersActifs, etat.config && etat.config.jokersPoids]);
     if (cle === cleJk) return;
     cleJk = cle;
-    $("jk-actifs").checked = jokersActifs();
+    $("jk-actifs").checked = jokersActifs(); $("jk-podium").value = String(nbPodium());
     $("jk-finale").innerHTML = OLY.ORDRE_JEUX.map(function (id) { return '<option value="' + id + '"' + (id === OLY.jeuFinal(etat.config) ? " selected" : "") + '>' + E(JEUX[id].nom) + '</option>'; }).join("");
     var l = Object.keys(etat.jokers || {}).map(function (k) { return Object.assign({ id: k }, etat.jokers[k]); });
     $("jk-liste").innerHTML = l.length ? '<table class="t"><tr><th>Équipe</th><th>Joker</th><th>Source</th><th>État</th><th></th></tr>' + l.map(function (j) {
@@ -1818,6 +1915,7 @@
     }).join("");
   }
   $("jk-actifs").onchange = function () { db.set("config/jokersActifs", this.checked); };
+  $("jk-podium").onchange = function () { db.set("config/jokersPodium", Number(this.value)); };
   $("jk-finale").onchange = function () { db.set("config/finale", this.value); };
   $("jk-donner").onclick = function () {
     var t = $("jk-type").value, maj = {};

@@ -263,11 +263,22 @@
     zoneQ: function (p, S, ctx) {
       var J = OLY.JEUX.carrousel, m = J.mancheNum(S), c = OLY.cfgJeu("carrousel", S), N = Number(c.justesRequises) || 1;
       var libres = J.capacite(S, m) - J.assis(S, m).length;
-      if (p.phase === "carrousel_tour") return '<div class="cr-annonce"><h2>🎠 Manche ' + m + ' / ' + (p.manches || 1) + '</h2><p><b>' + J.nbSalles(S, m) + ' salles</b> de <b>' + J.parSalle(S, m) + ' équipes</b> · ' + N + ' bonne' + (N > 1 ? "s" : "") + ' réponse' + (N > 1 ? "s" : "") + ' pour quitter le carrousel</p><div class="pret">Le carrousel démarre…</div></div>';
+      if (p.phase === "carrousel_tour") {
+        return '<div class="cr-intro"><div class="cri-boite"><div class="cri-manche">🎠 Manche ' + m + ' <small>/ ' + (p.manches || 1) + '</small></div>' +
+          '<div class="cri-details"><div><b>' + J.nbSalles(S, m) + '</b><span>salle' + (J.nbSalles(S, m) > 1 ? "s" : "") + '</span></div>' +
+          '<div><b>' + J.parSalle(S, m) + '</b><span>équipe' + (J.parSalle(S, m) > 1 ? "s" : "") + ' par salle</span></div>' +
+          '<div><b>' + N + '</b><span>bonne' + (N > 1 ? "s" : "") + ' réponse' + (N > 1 ? "s" : "") + ' pour entrer</span></div>' +
+          '<div><b>' + J.capacite(S, m) + '</b><span>places pour ' + J.actifs(S).length + ' équipes</span></div></div>' +
+          '<div class="cri-cd" id="cr-cd"></div><div class="cri-go">Préparez vos téléphones !</div></div></div>';
+      }
       if (p.phase === "carrousel_bilan") {
-        var assis = J.assis(S, m).length, dehors = Object.keys(S.equipes).length - assis;
-        return '<div class="cr-annonce"><h2>🚪 Fin de la manche ' + m + '</h2><p><b>' + assis + '</b> équipe' + (assis > 1 ? "s" : "") + ' dans les salles · <b>' + dehors + '</b> restée' + (dehors > 1 ? "s" : "") + ' sur le carrousel</p>' +
-          '<div class="pret">' + (m < (p.manches || 1) ? "Manche suivante…" : "Dernière manche terminée") + '</div></div>';
+        var assis = J.assis(S, m).length, dehorsL = J.actifs(S), dehors = dehorsL.length, salL = J.salles(S, m);
+        return '<div class="cr-bilan"><div class="crb-stamp">' + (p.raison === "temps" ? "⏱️ Fin du chrono de la manche" : "🔒 Toutes les salles sont pleines") + '</div>' +
+          '<div class="crb-boite"><h2>Fin de la manche ' + m + ' <small>/ ' + (p.manches || 1) + '</small></h2><div class="crb-salles">' +
+          salL.map(function (l, k) { return '<div class="crb-salle"><b>Salle ' + (k + 1) + '</b><small>+' + J.pointsSalle(S, k) + ' pts</small><div>' +
+            (l.length ? l.map(function (e) { var plc = ((S.equipes[e] || {}).places || {})[m] || {}; return '<i class="' + (plc.auto ? "auto" : "") + '">' + eqNum(ctx, e) + '</i>'; }).join("") : "<em>vide</em>") + '</div></div>'; }).join("") +
+          '</div><div class="crb-dehors">' + (dehors ? "🎠 Restées sur le carrousel (" + dehors + ") : " + dehorsL.map(function (e) { return eqNum(ctx, e); }).join(" · ") : "Aucune équipe n'est restée sur le carrousel") + '</div>' +
+          '<div class="crb-suite" id="cr-suite"></div></div></div>';
       }
       if (p.phase === "carrousel_rythme") return '<div class="cr-barre"><span>🎠 Manche <b>' + m + '</b></span><span>⏱ <b id="cr-chrono">—</b></span><span><b>' + libres + '</b> place' + (libres > 1 ? "s" : "") + ' libre' + (libres > 1 ? "s" : "") + '</span><span>✔ <b>' + N + '</b> bonne' + (N > 1 ? "s" : "") + ' réponse' + (N > 1 ? "s" : "") + ' pour sortir</span></div>';
       return null;
@@ -309,14 +320,34 @@
       }).join("");
       if (roue && roue.getAttribute("data-h") !== hR) {
         roue.setAttribute("data-h", hR); roue.innerHTML = hR;
-        /* les étiquettes restent droites : leur contre-rotation est calée sur l'instant où la roue a commencé à tourner */
-        if (!roue.getAttribute("data-t0")) roue.setAttribute("data-t0", String(Date.now()));
-        var dl = -(((Date.now() - Number(roue.getAttribute("data-t0"))) % 18000) / 1000) + "s";
-        roue.style.animationDelay = dl;
-        Array.prototype.forEach.call(roue.querySelectorAll(".cr-cheval2 b"), function (b) { b.style.animationDelay = dl; });
+        /* les étiquettes restent droites : leur contre-rotation est calée exactement sur la rotation de la roue */
+        var ra = roue.getAnimations ? roue.getAnimations()[0] : null;
+        if (ra) Array.prototype.forEach.call(roue.querySelectorAll(".cr-cheval2 b"), function (b) {
+          var ba = b.getAnimations()[0]; if (!ba) return;
+          ba.currentTime = ra.currentTime; ba.playbackRate = ra.playbackRate; if (ra.playState === "paused") ba.pause();
+        });
       }
       var sc = q$(root, ".cr-scene2");
-      if (sc) sc.classList.toggle("arret", !enJeu || !riders.length);
+      if (sc) {
+        /* le manège tourne pendant le compte à rebours et le jeu, puis ralentit doucement jusqu'à l'arrêt */
+        var tourne = (enJeu || p.phase === "carrousel_tour") && riders.length, anims = sc.getAnimations ? sc.getAnimations({ subtree: true }) : [];
+        sc.classList.remove("arret");
+        if (tourne) {
+          if (sc.getAttribute("data-ralenti")) { sc.removeAttribute("data-ralenti"); if (sc._ral) clearInterval(sc._ral); }
+          anims.forEach(function (a) { if (a.playState === "paused") a.play(); a.playbackRate = p.phase === "carrousel_tour" ? 0.5 : 1; });
+        } else if (!sc.getAttribute("data-ralenti")) {
+          sc.setAttribute("data-ralenti", "1");
+          if (!anims.length) sc.classList.add("arret");
+          else {
+            var t0r = Date.now(), r0 = anims[0].playbackRate || 1;
+            sc._ral = setInterval(function () {
+              var k = Math.max(0, 1 - (Date.now() - t0r) / 2600), all = sc.getAnimations({ subtree: true });
+              all.forEach(function (a) { a.playbackRate = r0 * k * k; });
+              if (k <= 0) { clearInterval(sc._ral); all.forEach(function (a) { a.pause(); }); sc.setAttribute("data-ralenti", "2"); }
+            }, 80);
+          }
+        } else if (sc.getAttribute("data-ralenti") === "2") anims.forEach(function (a) { if (a.playState !== "paused") a.pause(); });
+      }
       var lg = q$(root, "#cr-legende");
       if (lg) lg.textContent = riders.length ? riders.length + " équipe" + (riders.length > 1 ? "s" : "") + " sur le carrousel" : "Toutes les équipes sont dans les salles";
     }

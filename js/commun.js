@@ -83,6 +83,15 @@
 
   function sansAccent(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim(); }
 
+  /* Colonne « jeu » : nom ou identifiant du jeu → identifiant (null si inconnu, "" si vide ou « tous ») */
+  OLY.jeuDepuisNom = function (nom) {
+    var t = sansAccent(nom).replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+    if (!t || t === "tous" || t === "tous les jeux") return "";
+    var T = [["soleil", "soleil"], ["battle", "battle"], ["bille", "billes"], ["carrousel", "carrousel"], ["carousel", "carrousel"], ["corde", "corde"],
+      ["indice", "indices"], ["escalier", "escalier"], ["pont", "pont"], ["buzzer", "face"], ["finale", "face"], ["face", "face"], ["quiz", "libre"], ["libre", "libre"]];
+    for (var i = 0; i < T.length; i++) if (t.indexOf(T[i][0]) >= 0) return T[i][1];
+    return null;
+  };
   /* Transforme le CSV en questions. Colonnes attendues :
      id ; module ; niveau ; type ; question ; A ; B ; C ; D ; reponse ; duree ; explication */
   OLY.questionsDepuisCSV = function (texte, dureeDefaut) {
@@ -110,8 +119,10 @@
       if (!options[rep]) { erreurs.push("Ligne " + n + " : réponse « " + v("reponse") + " » invalide (attendu : " + Object.keys(options).join(", ") + ")."); return; }
 
       var id = (v("id") || ("q" + n)).replace(/[.#$\[\]\/]/g, "-");
+      var jeu = OLY.jeuDepuisNom(v("jeu"));
+      if (v("jeu") && jeu === null) erreurs.push("Ligne " + n + " : jeu « " + v("jeu") + " » inconnu — la question reste disponible pour tous les jeux.");
       questions[id] = {
-        id: id, ordre: k + 1,
+        id: id, ordre: k + 1, jeu: jeu || "",
         module: v("module"), niveau: Number(v("niveau")) || 1, type: type,
         texte: texteQ, options: options, reponse: rep,
         duree: Number(String(v("duree")).replace(",", ".")) || dureeDefaut || 30,

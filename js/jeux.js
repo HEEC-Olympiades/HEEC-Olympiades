@@ -215,7 +215,7 @@
   J.billes = {
     id: "billes", num: 3, nom: "Les Billes", phase: 1, aScore: true, avecParticipants: true,
     REGLAGES: Object.assign({}, COMMUNS, { nbQuestions: 30, dureeQ: 30, tempsMaxMin: 30, nbParticipants: 0, dureeMise: 15,
-      billesDepart: 10, miseMax: 5, bonusVitesse: [1, 1, 1], bonusFin: [10, 8, 6, 4, 2] }),
+      billesDepart: 10, miseMax: 10, bonusVitesse: [1, 1, 1], bonusFin: [10, 8, 6, 4, 2] }),
     champs: [{ id: "nbQuestions", label: "Nombre de questions", type: "nombre" },
              { id: "tempsMaxMin", label: "Temps maximum (min)", type: "nombre" },
              { id: "nbParticipants", label: "Équipes en jeu (0 = toutes)", type: "nombre", participants: true },
@@ -621,7 +621,7 @@
     id: "carrousel", num: 4, nom: "Le Carrousel", phase: 1, aScore: true, avecParticipants: true, reserve: true,
     rythme: true,
     REGLAGES: Object.assign({}, COMMUNS, { nbQuestions: 150, dureeQ: 20, pause: 3, tempsMaxMin: 20, nbParticipants: 0, manches: 3,
-      salles: [6, 5, 4], groupes: [3], justesRequises: 3, pointsBonne: 2, points: [10, 8, 6, 5, 4, 3], dureeMancheMin: 5, tour: 4,
+      salles: [6, 5, 4], groupes: [3], justesRequises: 3, pointsBonne: 2, points: [10, 8, 6, 5, 4, 3], dureeMancheMin: 5, tour: 8,
       bonusFin: [], ordre: "hasard", mode: "rythme", penalite: 5 }),
     champs: [{ id: "justesRequises", label: "Bonnes réponses à cumuler pour entrer dans une salle", type: "nombre" },
              { id: "penalite", label: "Attente après une erreur (s)", type: "nombre" },
@@ -631,6 +631,7 @@
              { id: "pointsBonne", label: "Points par bonne réponse", type: "nombre" },
              { id: "points", label: "Bonus selon la salle (1re salle remplie, 2e, 3e…) — seulement pour les équipes entrées par leurs bonnes réponses", type: "liste" },
              { id: "dureeMancheMin", label: "Chrono d'une manche (min)", type: "nombre" },
+             { id: "tour", label: "Compte à rebours avant chaque manche (s)", type: "nombre" },
              { id: "tempsMaxMin", label: "Temps maximum du jeu (min)", type: "nombre" },
              { id: "nbQuestions", label: "Réserve de questions", type: "nombre" },
              { id: "nbParticipants", label: "Équipes en jeu (0 = toutes)", type: "nombre", participants: true }].concat(CHAMPS_COMMUNS.filter(function (c) { return c.id !== "autoValider" && c.id !== "dureeFichier"; })),
@@ -929,6 +930,24 @@
     fini: function (S) { return S.etat === "termine"; }
   };
 
+  /* Musique jouée pendant le chrono de chaque question (fichier son/<jeu>.mp3) */
+  OLY.PHASES_MUSIQUE = { libre: ["question"], soleil: ["question"], battle: ["question"], billes: ["question"], corde: ["question"], escalier: ["question"],
+    carrousel: ["question", "carrousel_rythme"], indices: ["indices"], pont: ["pont"], face: ["action"], biscuits: ["question"], cartes: ["question"], sablier: ["question"] };
+  Object.keys(J).forEach(function (id) {
+    var j = J[id];
+    j.REGLAGES = Object.assign({ musique: "fichier" }, j.REGLAGES);
+    /* Répartition des questions par niveau : d'abord les faciles, puis les moyennes, puis les difficiles */
+    if (j.banque !== "mots" && !(j.champs || []).some(function (c) { return c.id === "nbN1"; })) {
+      j.REGLAGES = Object.assign({ nbN1: 0, nbN2: 0, nbN3: 0 }, j.REGLAGES);
+      j.champs = (j.champs || []).concat([
+        { id: "nbN1", label: "Questions faciles (niveau 1) — 0 partout = pas de répartition", type: "nombre" },
+        { id: "nbN2", label: "Questions moyennes (niveau 2)", type: "nombre" },
+        { id: "nbN3", label: "Questions difficiles (niveau 3)", type: "nombre" }]);
+    }
+    if (!(j.champs || []).some(function (c) { return c.id === "musique"; }))
+      j.champs = (j.champs || []).concat([{ id: "musique", label: "Musique pendant le chrono des questions" + (id === "carrousel" ? " (en boucle jusqu'à ce que les salles soient pleines)" : ""),
+        type: "choix", options: [["fichier", "Oui : fichier son/" + id + ".mp3" + (id === "soleil" || id === "carrousel" ? " (sinon mélodie intégrée)" : "")], ["aucune", "Non : garder la musique d'ambiance"]] }]);
+  });
   OLY.JEUX = J;
   OLY.ORDRE_JEUX = ["libre", "soleil", "battle", "billes", "carrousel", "biscuits", "cartes", "corde", "indices", "escalier", "sablier", "pont", "face"].filter(function (id) { return J[id]; });
   /* « Jeu 3 · Les Billes », « Repêchage · Pont de verre », « Finale · … » */

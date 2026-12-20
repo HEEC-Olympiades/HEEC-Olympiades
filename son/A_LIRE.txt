@@ -1,15 +1,22 @@
 Fichiers son (facultatifs) — à déposer dans ce dossier « son »
 
-1) Musiques d'ambiance : ambiance.mp3, ambiance2.mp3, ambiance3.mp3
+1) Musique de chaque jeu, jouée pendant le chrono de chaque question
+   (coupée quand les réponses se figent, relancée à la question suivante) :
+     soleil.mp3      1, 2, 3 Soleil (sans fichier : mélodie intégrée)
+     battle.mp3      Battle royale
+     billes.mp3      Les Billes
+     carrousel.mp3   Le Carrousel (en boucle jusqu'à ce que les salles soient pleines ; sans fichier : mélodie intégrée)
+     corde.mp3       Tir à la corde
+     indices.mp3     Les Indices
+     escalier.mp3    L'Escalier
+     pont.mp3        Pont de verre
+     face.mp3        Finale au buzzer
+   Sans fichier, la musique d'ambiance continue. Chaque jeu a un réglage pour désactiver sa musique.
+
+2) Musiques d'ambiance : ambiance.mp3, ambiance2.mp3, ambiance3.mp3
    Console → Écran & son → « Musique d'ambiance » : choisissez « Mon fichier … ».
-   Sans fichier, l'arène joue une ambiance générée (Suspense, Tambours, Électro, Compte à rebours).
+3) Chant de la poupée (1, 2, 3 Soleil) : chant.mp3 (sinon voix de synthèse coréenne)
+4) Musique de victoire (fin de la finale) : victoire.mp3 (sinon fanfare générée)
 
-2) Boucle du jeu 1, 2, 3 Soleil : soleil.mp3
-3) Boucle du Carrousel : carrousel.mp3
-4) Chant de la poupée (1, 2, 3 Soleil) : chant.mp3
-   Sans fichier, une voix de synthèse coréenne le prononce (si le navigateur en dispose).
-5) Musique de victoire (fin de la finale) : victoire.mp3
-   Sans fichier, une fanfare originale est générée.
-
-Les noms doivent être exactement ceux-ci (en minuscules). La musique d'ambiance se tait pendant les boucles.
-Conseil : fichiers de moins de 5 Mo. Vérifiez que vous avez le droit d'utiliser les musiques choisies.
+Les noms doivent être exactement ceux-ci (en minuscules). Fichiers de moins de 5 Mo conseillés.
+Vérifiez que vous avez le droit d'utiliser les musiques choisies.

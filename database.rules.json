@@ -27,6 +27,13 @@
         "vu": {
           ".write": "auth != null && root.child('liaisons/' + $eid + '/' + root.child('prive/equipes/' + $eid + '/code').val()).val() == auth.uid",
           ".validate": "newData.val() == now"
+        },
+        "membres": {
+          ".write": "auth != null && root.child('liaisons/' + $eid + '/' + root.child('prive/equipes/' + $eid + '/code').val()).val() == auth.uid",
+          ".validate": "newData.hasChildren() || !newData.exists()",
+          "$i": {
+            ".validate": "$i.matches(/^[0-5]$/) && newData.isString() && newData.val().length <= 60"
+          }
         }
       }
     },

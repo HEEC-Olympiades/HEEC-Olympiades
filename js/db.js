@@ -50,9 +50,10 @@
     }
     function sauver(etat) { localStorage.setItem(CLE, JSON.stringify(etat)); notifier(); }
     function notifier() {
-      var etat = charger();
-      ecouteurs.forEach(function (l) {
-        var v = lire(etat, l.path), s = JSON.stringify(v);
+      /* l'état est relu pour chaque écouteur : une écriture faite par un écouteur
+         (écriture imbriquée) ne doit pas être suivie d'une valeur périmée */
+      ecouteurs.slice().forEach(function (l) {
+        var v = lire(charger(), l.path), s = JSON.stringify(v);
         if (s !== l.dernier) { l.dernier = s; try { l.cb(v); } catch (e) { console.error(e); } }
       });
     }

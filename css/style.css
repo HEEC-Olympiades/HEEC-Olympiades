@@ -1350,3 +1350,80 @@ body.en-affiche .arene { padding: 0; }
 .cr-cheval2.int b { top: 27%; }
 .cr-cheval2 b { min-width: 5vh; height: 4.6vh; font-size: 1.55vh; }
 .ff-place.r2 .ff-socle small, .ff-place.r3 .ff-socle small { color: #1d1f26; }
+
+/* ===== MISE À JOUR 15 — salle des joueurs adaptée au projecteur ===== */
+.lobby { grid-template-columns: minmax(0, 1fr) min(36vh, 26vw); gap: 2.4vw; align-items: start; }
+.lobby > div:first-child { min-width: 0; }
+.lobby h2 { font-size: min(4.4vh, 3vw); }
+.lobby .consigne { font-size: min(2.4vh, 1.6vw); margin-bottom: 2vh; }
+.lobby-qr { padding: 1.4vh; position: sticky; top: 2vh; }
+.lobby-qr #qr svg { width: 100%; height: auto; display: block; }
+.lobby-qr .url { font-size: min(1.5vh, 1vw); }
+.le-ligne { grid-template-columns: min(9vw, 14vh) minmax(0, 1fr); gap: .8vw; }
+.le-ecole { font-size: min(1.9vh, 1.2vw); font-weight: bold; color: var(--or); letter-spacing: .03em; }
+.lobby .grille-joueurs, .le-ligne .grille-joueurs { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: min(1.2vh, .7vw); }
+.lobby .joueur { padding: min(1vh, .7vw) .3vw; min-width: 0; }
+.lobby .joueur .num { font-size: min(3.6vh, 1.8vw); white-space: nowrap; letter-spacing: 0; }
+.lobby .joueur .nom { font-size: min(1.5vh, .95vw); }
+.mises { display: grid; grid-template-columns: repeat(5, 56px); gap: 10px; justify-content: center; }
+.mises .mise-btn { width: 56px; height: 56px; font-size: 22px; }
+.diapo-cadre { align-items: safe center; overflow: hidden; }
+/* diapositive « Démonstration » */
+.dp-demo .dp-titre { margin-bottom: 2.4vh; }
+.dm-corps { display: grid; grid-template-columns: 1.15fr 1fr; gap: 3vw; align-items: center; max-width: 90vw; margin: 0 auto; }
+.dm-avant { font-size: 2.6vh; color: var(--or); margin-bottom: 1.6vh; padding: 1vh 1.4vw; border: 2px dashed var(--or); border-radius: 12px; animation: dp-entre .6s both; }
+.dm-q { background: linear-gradient(160deg, rgba(255,255,255,.08), rgba(255,255,255,.02)); border: 1px solid var(--trait); border-radius: 18px; padding: 2.4vh 2vw; animation: dp-entre .6s both; }
+.dm-meta { font-size: 2vh; color: var(--texte-2); margin-bottom: 1vh; }
+.dm-texte { font-size: 3.4vh; font-weight: bold; line-height: 1.25; margin-bottom: 2vh; }
+.dm-options { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2vh 1vw; }
+.dm-opt { display: flex; align-items: center; gap: .8vw; font-size: 2.6vh; padding: 1.2vh 1vw; border-radius: 12px; border: 2px solid var(--trait); background: rgba(0,0,0,.25); animation: dp-entre .5s both; }
+.dm-opt span { flex: none; width: 4vh; height: 4vh; border-radius: 50%; display: grid; place-items: center; background: var(--fond-3); font-weight: bold; }
+.dm-opt.bonne { animation: dp-entre .5s both, dm-bonne .6s 3s forwards; }
+@keyframes dm-bonne { to { background: rgba(23,166,115,.35); border-color: #2bd17e; box-shadow: 0 0 2.4vh rgba(43,209,126,.5); } }
+.dm-opt:not(.bonne) { animation: dp-entre .5s both, dm-eteint .6s 3s forwards; }
+@keyframes dm-eteint { to { opacity: .45; } }
+.dm-etapes { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 1.6vh; counter-reset: e; }
+.dm-etapes li { font-size: 2.9vh; line-height: 1.3; padding: 1.4vh 1.4vw; border-radius: 14px; border-left: 6px solid var(--rose); background: linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.02)); animation: dp-entre .6s both; }
+.dm-mot ol { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 1.2vh; }
+.dm-mot li { font-size: 2.8vh; padding: 1.2vh 1.2vw; border-radius: 12px; background: rgba(247,181,18,.08); border: 1px solid rgba(247,181,18,.4); animation: dp-entre .6s both; }
+.dm-mot li b { color: #F7B512; margin-right: .6vw; }
+.dm-reponse { margin-top: 2vh; text-align: center; font-size: 5vh; font-weight: 800; letter-spacing: .12em; color: #2bd17e; text-shadow: 0 0 3vh rgba(43,209,126,.5); animation: dp-entre .8s both; }
+.jk-rang { text-align: center; font-size: 3vh; color: var(--or); letter-spacing: .1em; text-transform: uppercase; margin-bottom: 1vh; }
+/* ===== Carrousel : compte à rebours de manche et bilan en surimpression ===== */
+#jeu-arene[data-jeu="carrousel"] { position: relative; }
+#jeu-arene[data-jeu="carrousel"][data-phase="carrousel_tour"] .zone-q,
+#jeu-arene[data-jeu="carrousel"][data-phase="carrousel_bilan"] .zone-q { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+#jeu-arene[data-jeu="carrousel"][data-phase="carrousel_tour"] .zone-jeu { filter: blur(2px) brightness(.55); transition: filter .6s; }
+.cr-intro, .cr-bilan { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; }
+.cri-boite, .crb-boite { background: linear-gradient(160deg, rgba(20,12,24,.94), rgba(10,8,14,.94)); border: 2px solid var(--or); border-radius: 2.4vh; padding: 3vh 3vw; box-shadow: 0 0 6vh rgba(233,185,73,.25); text-align: center; max-width: 86vw; animation: dp-entre .6s both; }
+.cri-manche { font-size: 7vh; font-weight: 800; color: var(--or); text-shadow: 0 0 3vh rgba(233,185,73,.45); }
+.cri-manche small { font-size: 3.6vh; color: var(--texte-2); }
+.cri-details { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.4vw; margin: 2.4vh 0; }
+.cri-details div { background: rgba(255,255,255,.05); border: 1px solid var(--trait); border-radius: 1.6vh; padding: 1.6vh 1vw; display: flex; flex-direction: column; gap: .6vh; }
+.cri-details b { font-size: 6vh; color: #fff; line-height: 1; } .cri-details span { font-size: 2.1vh; color: var(--texte-2); }
+.cri-cd { font-size: 16vh; font-weight: 800; line-height: 1; color: #fff; text-shadow: 0 0 4vh rgba(229,51,111,.7); min-height: 16vh; }
+.cri-cd.pop { animation: fa-pop .9s ease-out; }
+.cri-go { font-size: 3vh; color: var(--vert); letter-spacing: .08em; text-transform: uppercase; }
+.crb-stamp { font-size: 6vh; font-weight: 800; color: #ff4d4d; border: .6vh solid #ff4d4d; border-radius: 1.4vh; padding: 1vh 2.4vw; background: rgba(10,8,12,.85); transform: rotate(-4deg); animation: crb-tampon .5s cubic-bezier(.2,1.6,.4,1) .3s both, crb-part .5s ease-in 2.6s forwards; }
+@keyframes crb-tampon { from { transform: rotate(-4deg) scale(3); opacity: 0; } to { transform: rotate(-4deg) scale(1); opacity: 1; } }
+@keyframes crb-part { to { transform: rotate(-4deg) scale(.6); opacity: 0; height: 0; padding: 0; margin: -2vh; border-width: 0; } }
+.crb-boite { opacity: 0; animation: dp-entre .7s 3s forwards; }
+.crb-boite h2 { margin: 0 0 2vh; font-size: 5vh; color: var(--or); } .crb-boite h2 small { font-size: 3vh; color: var(--texte-2); }
+.crb-salles { display: flex; flex-wrap: wrap; gap: 1.2vh 1vw; justify-content: center; }
+.crb-salle { min-width: 14vw; background: rgba(255,255,255,.05); border: 1px solid var(--trait); border-radius: 1.4vh; padding: 1.2vh 1vw; }
+.crb-salle b { font-size: 2.6vh; } .crb-salle small { margin-left: .6vw; color: var(--vert); font-size: 2vh; }
+.crb-salle div { display: flex; gap: .5vw; justify-content: center; flex-wrap: wrap; margin-top: 1vh; }
+.crb-salle i { font-style: normal; font-weight: bold; font-size: 2.2vh; padding: .4vh .8vw; border-radius: 99px; background: var(--rose); color: #fff; }
+.crb-salle i.auto { background: #4b5263; } .crb-salle em { color: var(--texte-2); font-size: 2vh; }
+.crb-dehors { margin-top: 2vh; font-size: 2.4vh; color: var(--texte-2); }
+.crb-suite { margin-top: 1.6vh; font-size: 3.6vh; font-weight: bold; color: var(--vert); min-height: 4vh; }
+/* salle des dalles par école */
+.dalles-ecoles { display: flex; flex-direction: column; gap: 1.6vh; }
+.de-ligne { display: grid; grid-template-columns: min(10vw, 16vh) minmax(0, 1fr); gap: 1vw; align-items: center; }
+.de-ecole { font-size: min(2.2vh, 1.4vw); font-weight: bold; color: var(--or); text-align: center; }
+.dalles-ecoles .dalles { gap: min(1.4vh, 1vw); }
+.dalles-ecoles .dalle .dl-num { font-size: min(3.4vh, 2vw); }
+.cs-fichier-jeu { margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--trait); border-radius: 10px; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.cs-fichier-jeu .note { flex-basis: 100%; }
+.cs-fichier-jeu label.btn { cursor: pointer; }
+#jeu-arene[data-action="joker"] .zone-jeu { display: none; } #jeu-arene[data-action="joker"] .zone-q { flex: 1; display: flex; align-items: center; justify-content: center; }

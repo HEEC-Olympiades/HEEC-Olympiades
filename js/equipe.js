@@ -491,10 +491,47 @@
       .catch(function () { trayMsg = "Joker refusé."; rendre(true); });
   }
 
+  /* Après la connexion : saisie des prénoms et noms des étudiants de l'équipe (finale, palmarès) */
+  var nomsEnCours = false, nomsErreur = "";
+  function nomsAFaire() {
+    if (!moi) return false;
+    if (lireLocal("oly_noms_" + moi.eid + "_" + moi.code) && OLY.membres(etat.equipes[moi.eid] || {}).length) return false;
+    var p = etat.partie || {};
+    if (p.jeu && p.phase !== "fin" && p.phase !== "depart") return false;   /* jamais en plein jeu */
+    return true;
+  }
+  function vueNoms() {
+    var e = etat.equipes[moi.eid] || {}, mb = OLY.membres(e), n = Math.max(1, Number((etat.config || {}).joueurs) || 3), h = "";
+    h += '<h1>' + E(OLY.numEq(e)) + '</h1><p class="centre">Entrez le <b>prénom et le nom</b> des ' + n + ' étudiants de votre équipe.<br><span class="note">L\'ordre compte : l\'étudiant 1 joue la 1re manche de la finale, l\'étudiant 2 la 2e, etc.</span></p>';
+    for (var i = 0; i < n; i++) h += '<label class="champ">Étudiant ' + (i + 1) + '<input class="nom-etudiant" data-i="' + i + '" maxlength="50" autocomplete="off" placeholder="Prénom Nom" value="' + E(mb[i] || "") + '"></label>';
+    if (nomsErreur) h += '<p class="centre ko">' + E(nomsErreur) + '</p>';
+    h += '<button class="btn-large btn-rose" id="noms-ok"' + (nomsEnCours ? " disabled" : "") + '>' + (nomsEnCours ? "Enregistrement…" : "Valider") + '</button>';
+    return h;
+  }
+  function brancherNoms() {
+    var b = document.getElementById("noms-ok"); if (!b) return;
+    b.onclick = function () {
+      var l = Array.prototype.map.call(document.querySelectorAll(".nom-etudiant"), function (x) { return x.value.replace(/\s+/g, " ").trim(); });
+      if (l.some(function (x) { return x.length < 3; })) { nomsErreur = "Remplissez le prénom et le nom de chaque étudiant."; dernierHTML = ""; rendre(true); return; }
+      nomsEnCours = true; nomsErreur = ""; dernierHTML = ""; rendre(true);
+      var maj = {}; maj["equipes/" + moi.eid + "/membres"] = l;
+      var ctl = db.mode === "demo" ? verifierLiaisonDemo(moi.eid) : Promise.resolve();
+      ctl.then(function () { return db.update("", maj); })
+        .then(function () { ecrireLocal("oly_noms_" + moi.eid + "_" + moi.code, 1); })
+        .catch(function () { nomsErreur = "Enregistrement impossible. Réessayez."; })
+        .then(function () { nomsEnCours = false; dernierHTML = ""; rendre(true); });
+    };
+  }
   function rendre(force) {
     if (!moi) return;
     var p = etat.partie || { phase: "lobby" }, html;
     if (!etat.equipes[moi.eid]) { deconnecter("Les équipes ont été recréées. Reconnectez-vous avec votre nouveau code."); return; }
+    if (nomsAFaire()) {
+      var hn = vueNoms();
+      if (force || hn !== dernierHTML) { var foc = document.activeElement && document.activeElement.classList.contains("nom-etudiant");
+        if (!foc || force) { dernierHTML = hn; app.innerHTML = hn; brancherNoms(); } }
+      return;
+    }
     if (p.phase === "pause") p = Object.assign({}, p, { jeu: null });
     var S = p.jeu && etat.jeux[p.jeu], J = S && OLY.JEUX[p.jeu], stJ = J && J.statut(S, moi.eid, etat.equipes);
     if (J && !J.perso && S.equipes && !S.equipes[moi.eid]) stJ = { negatif: true, titre: "Hors jeu", texte: "Votre équipe ne participe pas à cette manche. Regardez l'arène." };
@@ -505,7 +542,7 @@
     else if (J && p.jeu === "carrousel" && p.phase === "carrousel_tour") html = vueAttente("🎠 Manche " + (p.manche || 1) + " / " + (p.manches || 1), "Le carrousel tourne… " + (p.salles || "?") + " salles de " + (p.parSalle || "?") + " équipes. Dès que la question tombe : répondez juste et vite pour entrer dans une salle !");
     else if (J && p.jeu === "carrousel" && p.phase === "carrousel_bilan") {
       var plC = J.placeCourante(S, moi.eid);
-      html = vueAttente("Fin de la manche " + (p.manche || 1), plC ? "Votre équipe était dans la salle " + (plC.salle + 1) + " : +" + J.pointsSalle(S, plC.salle) + " points. Total : " + ((S.equipes[moi.eid] || {}).points || 0) + " pts." : "Votre équipe n'a pas trouvé de salle : 0 point sur cette manche.", !plC);
+      html = vueAttente("Fin de la manche " + (p.manche || 1), plC ? "Votre équipe était dans la salle " + (plC.salle + 1) + " : +" + J.pointsSalle(S, plC.salle) + " points. Total : " + Math.round(J.score(S.equipes[moi.eid] || {}, S)) + " pts." : "Votre équipe n'a pas trouvé de salle : 0 point sur cette manche.", !plC);
     }
     else if (J && stJ && (p.phase !== "revelation" || !((etat.resultats[p.lid] || {}).equipes || {})[moi.eid])) html = vueAttente(stJ.titre, stJ.texte, stJ.negatif);
     else if (J && p.phase === "depart") html = vueAttente(OLY.titreJeu(p.jeu) || J.nom, (OLY.titreJeu(p.jeu) ? J.nom + " — " : "") + "préparez-vous, regardez l'écran.");

@@ -171,6 +171,11 @@
               <label class="champ">Volume des boucles <input type="range" id="son-vb" min="0" max="1" step="0.05"></label>
               <label class="note"><input type="checkbox" id="son-chant"> chant de la poupée (1, 2, 3 Soleil)</label>
               <div class="rangee"><button class="btn btn-petit" id="son-silence">🔇 Silence</button><button class="btn btn-petit" id="son-test">▶ Tester sur l'arène</button></div>
+            <details class="cs-param"><summary>🎵 Musiques des jeux (pendant le chrono des questions)</summary><div class="note">
+              Déposez dans le dossier <b>son</b> du site un fichier par jeu. Il est joué pendant le chrono de chaque question, coupé quand les réponses se figent, puis relancé à la question suivante (Carrousel : en boucle jusqu'à ce que les salles soient pleines). Sans fichier, la musique d'ambiance continue.
+              <ul><li>1, 2, 3 Soleil : <b>soleil.mp3</b> · Battle royale : <b>battle.mp3</b> · Billes : <b>billes.mp3</b> · Carrousel : <b>carrousel.mp3</b></li>
+              <li>Tir à la corde : <b>corde.mp3</b> · Indices : <b>indices.mp3</b> · Escalier : <b>escalier.mp3</b> · Pont de verre : <b>pont.mp3</b> · Finale : <b>face.mp3</b></li></ul>
+              Chaque jeu a aussi un réglage « Musique pendant le chrono des questions » pour la désactiver.</div></details>
             </div>
             <p class="note">Sur l'arène, cliquez une fois sur « Activer le son » (les navigateurs l'exigent). Vos propres fichiers, dans le dossier <code>son</code> du site : <code>ambiance.mp3</code>, <code>ambiance2.mp3</code>, <code>ambiance3.mp3</code>, <code>soleil.mp3</code>, <code>carrousel.mp3</code>, <code>chant.mp3</code>, <code>victoire.mp3</code>.</p>
           </div>
@@ -218,13 +223,14 @@
         <div class="cs-grille2 cs-large-droite">
           <div class="cs-carte">
             <h3>Banque de questions</h3>
-            <label class="champ">Importer un fichier CSV (remplace la banque actuelle)
-              <input type="file" id="fichier-csv" accept=".csv,text/csv">
+            <label class="champ">Importer un fichier de questions (Excel .xlsx ou CSV) — vous pourrez l'ajouter à la banque ou la remplacer
+              <input type="file" id="fichier-csv" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
             </label>
             <div id="import-msg" class="note"></div>
+            <div class="note">Les fichiers renvoyés par les professeurs (un par jeu) s'importent un par un : choisissez « ajouter ». La colonne <b>jeu</b> réserve chaque question à son jeu.</div>
             <h3>Banque de mots — jeu des Indices</h3>
-            <label class="champ">CSV : id ; mot ; variantes ; module ; indice1 ; indice2 ; …
-              <input type="file" id="fichier-mots" accept=".csv,text/csv">
+            <label class="champ">Excel .xlsx ou CSV : id ; mot ; variantes ; module ; indice1 ; indice2 ; …
+              <input type="file" id="fichier-mots" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
             </label>
             <div class="note"><span id="info-mots">aucun mot</span> · <span id="import-mots-msg"></span></div>
           </div>
@@ -242,7 +248,9 @@
       <section class="cs-vue cache" id="v-jokers">
         <div class="cs-carte" id="o-jokers">
           <div class="pile">
-            <label class="note"><input type="checkbox" id="jk-actifs"> jokers activés (pioche à la fin de chaque jeu de la phase 1)</label>
+            <label class="note"><input type="checkbox" id="jk-actifs"> jokers activés (tirage à la fin de chaque jeu de la phase 1)</label>
+            <label class="champ">Équipes récompensées à la fin de chaque jeu (un joker différent chacune, cumulable)
+              <select id="jk-podium"><option value="1">la 1re seulement</option><option value="2">les 2 premières</option><option value="3">les 3 premières</option></select></label>
             <label class="champ">Jeu final (jokers interdits) <select id="jk-finale"></select></label>
             <h3>Jokers en circulation</h3>
             <div id="jk-liste"></div>
@@ -339,6 +347,7 @@
   <script src="js/jokers.js"></script>
   <script src="js/presentation.js"></script>
   <script src="js/tournoi.js"></script>
+  <script src="js/lib/xlsx.mini.min.js"></script>
   <script src="js/console.js"></script>
 </body>
 </html>

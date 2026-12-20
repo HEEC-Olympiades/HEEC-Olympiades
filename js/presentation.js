@@ -13,7 +13,7 @@
     ["titre", "Titre (grand titre et logos)"], ["liste", "Liste à puces"], ["faire", "À faire ✅"], ["eviter", "À éviter ⛔"],
     ["deroule", "Déroulé (horaire | étape)"], ["connexion", "Connexion (QR code)"], ["jokers", "Jokers (cartes)"],
     ["image", "Image en grand"], ["ecoles", "Écoles participantes (logos)"], ["pret", "Prêts ? (écran final)"]
-  ];
+  , ["demo", "Démonstration (question d'exemple)"]];
 
   /* ------------------------------------------------ présentation générale */
   OLY.ouvertureDefaut = function () {
@@ -38,7 +38,7 @@
         "⚔️ Phase 2 : face-à-face à élimination directe, comme un tournoi",
         "🔁 Repêchage : toutes les équipes éliminées jouent au Pont de verre ; la meilleure rejoint la finale",
         "🔔 Finale à 3 au buzzer, une manche par étudiant",
-        "🃏 La 1re équipe de chaque jeu de la phase 1 pioche un joker"],
+        "🃏 Les 3 premières équipes de chaque jeu de la phase 1 gagnent chacune un joker"],
         notes: "Les règles de chaque jeu seront expliquées juste avant le jeu." },
       { type: "connexion", titre: "Connectez-vous maintenant", lignes: [
         "Scannez le QR code ou tapez l'adresse",
@@ -61,7 +61,7 @@
         "Recharger la page ou fermer le navigateur",
         "Donner votre code d'équipe à quelqu'un d'autre"],
         notes: "Rappeler que le jury voit en direct si une équipe quitte le jeu." },
-      { type: "jokers", titre: "Les jokers", lignes: ["La 1re équipe de chaque jeu de la phase 1 en pioche un au hasard", "Pas de joker pendant la finale"],
+      { type: "jokers", titre: "Les jokers", lignes: ["Les 3 premières équipes de chaque jeu de la phase 1 reçoivent chacune un joker différent, tiré au sort", "Les jokers se cumulent", "Pas de joker pendant la finale"],
         notes: "Les jokers « à utiliser » se trouvent derrière le bouton doré 🃏 du téléphone, pendant une question." },
       { type: "pret", titre: "Bonne chance à toutes les équipes !", sous: "Que les Olympiades commencent", lignes: [], notes: "" }
     ];
@@ -297,6 +297,38 @@
     { type: "pret", titre: "Prêts ?", sous: "La main sur le buzzer", lignes: [] }
   ];
 
+  /* ---------- Démonstration : une question d'exemple et ce qui se passe ensuite ---------- */
+  var QD = {
+    tn: { texte: "La trésorerie nette est égale à :", options: { A: "FR − BFR", B: "BFR − FR", C: "FR + BFR", D: "Capitaux propres − Dettes" }, bonne: "A", module: "Diagnostic financier", niveau: 1 },
+    per: { texte: "Une action cote 120 DH et son bénéfice par action est de 8 DH. Quel est son PER ?", options: { A: "960", B: "112", C: "15", D: "0,07" }, bonne: "C", module: "Évaluation d'entreprise", niveau: 2 },
+    va: { texte: "10 000 DH placés 2 ans à 5 % (intérêts composés). Valeur acquise ?", options: { A: "11 000 DH", B: "11 025 DH", C: "10 500 DH", D: "11 050 DH" }, bonne: "B", module: "Mathématiques financières", niveau: 1 },
+    roe: { texte: "Quel ratio mesure la rentabilité des capitaux propres ?", options: { A: "ROA", B: "BFR", C: "ROE", D: "DSO" }, bonne: "C", module: "Diagnostic financier", niveau: 1 },
+    van: { texte: "Une VAN positive signifie que le projet :", options: { A: "Détruit de la valeur", B: "Crée de la valeur", C: "Est sans risque", D: "A un TRI nul" }, bonne: "B", module: "Choix d'investissement", niveau: 2 },
+    audit: { texte: "Laquelle de ces affirmations sur l'audit légal est FAUSSE ?", options: { A: "Il est réalisé par un commissaire aux comptes", B: "Il aboutit à une opinion sur les comptes", C: "Il garantit l'absence totale de fraude", D: "Il s'appuie sur des sondages" }, bonne: "C", module: "Audit", niveau: 2 },
+    liq: { texte: "Le ratio de liquidité générale se calcule par :", options: { A: "Résultat net / CA", B: "Dettes / Capitaux propres", C: "Capitaux propres / Total bilan", D: "Actif circulant / Dettes à court terme" }, bonne: "D", module: "Diagnostic financier", niveau: 2 },
+    medaf: { texte: "Modèle reliant la rentabilité attendue d'une action à son bêta :", options: { A: "Gordon-Shapiro", B: "Le MEDAF", C: "Black-Scholes", D: "Le modèle de Baumol" }, bonne: "B", module: "Marchés financiers", niveau: 3 }
+  };
+  var DEMOS = {
+    libre: { q: "tn", lignes: ["📱 Chaque équipe choisit sa réponse sur son téléphone", "⏱️ Le chrono s'écoule, les réponses se figent", "✅ Réponse A : les équipes justes marquent des points"] },
+    soleil: { q: "tn", lignes: ["🟢 Feu vert : la poupée a le dos tourné, vous répondez sur le téléphone", "🔴 Feu rouge : la poupée se retourne, les réponses sont figées", "✅ Réponse A : les équipes justes avancent de {pasBonne} pas (bonus pour les plus rapides)", "❌ Faux : vous restez sur place · 😴 pas de réponse : vous reculez"] },
+    battle: { q: "per", lignes: ["📱 Toutes les équipes encore en vie répondent à la même question", "✅ Réponse C (120 ÷ 8 = 15) : les équipes justes marquent des points", "💔 Erreur ou pas de réponse : un cœur en moins", "⬛ Plus de cœur : la dalle s'éteint, l'équipe est éliminée"] },
+    billes: { q: "va", avant: "Avant la question, vous voyez seulement : « Mathématiques financières · niveau 1 »", lignes: ["🎲 Vous misez de 1 à {miseMax} billes, sans connaître la question", "📱 La question s'affiche et vous répondez", "✅ Réponse B : vous gagnez autant de billes que votre mise", "❌ Faux : vous perdez les billes misées"] },
+    carrousel: { q: "roe", lignes: ["🎠 Le manège tourne : chaque équipe reçoit ses propres questions sur son téléphone", "✅ Réponse C : +1 bonne réponse… il en faut {justesRequises} pour quitter le manège", "🚪 L'équipe entre alors dans la première salle ouverte", "❌ Erreur : quelques secondes de pénalité avant la question suivante"] },
+    corde: { q: "van", lignes: ["⚔️ Deux équipes face à face reçoivent la même question", "✅ Réponse B : une seule équipe a juste ? Elle tire la corde d'un cran", "⚡ Les deux ont juste ? La plus rapide tire", "🏁 À la fin du chrono, l'équipe qui a tiré le plus loin se qualifie"] },
+    indices: { mot: { indices: ["Je reviens chaque année", "Je dépends du résultat de l'exercice", "L'assemblée générale décide de mon montant", "Je rémunère l'actionnaire"], mot: "DIVIDENDE" },
+               lignes: ["🔎 Les indices apparaissent un par un, du plus vague au plus précis", "⌨️ Chaque équipe tape sa réponse une seule fois", "🏆 Trouvé au 1er indice : le plus de points ; au dernier : le moins", "❌ Réponse fausse : 0 point pour ce mot"] },
+    escalier: { q: "audit", lignes: ["📱 Les 4 équipes répondent à la même question", "✅ Réponse C (l'affirmation FAUSSE) : +1 marche", "⬇️ Erreur : vous redescendez · 💥 trop d'erreurs : chute", "🔒 Une fois dans le jeu, vous pouvez sécuriser votre marche"] },
+    pont: { q: "liq", lignes: ["📱 Chaque équipe avance à son rythme, avec ses propres questions", "✅ Réponse D : vous avancez d'une dalle", "❌ Erreur : nouvelle question sur la même dalle… qui se fissure", "💥 Trop d'erreurs sur une dalle : la vitre se brise"] },
+    face: { q: "medaf", lignes: ["🔢 « QUESTION N° 1 » s'affiche, puis 3 secondes de compte à rebours", "📖 Lecture de la question, puis le buzzer s'active", "🔴 Le plus rapide à buzzer répond : réponse B, le point est pour lui", "➡️ S'il se trompe, la main passe au suivant"] }
+  };
+  Object.keys(DEMOS).forEach(function (id) {
+    if (!R[id]) return;
+    var D = DEMOS[id], d = { type: "demo", titre: "Démonstration", demo: id, lignes: D.lignes.slice(), notes: "Montrer l'exemple, attendre que la bonne réponse s'allume, puis commenter ce qui se passe ligne par ligne." };
+    var k = R[id].length - 1; if (R[id][k].type !== "pret") k = R[id].length;
+    R[id].splice(k, 0, d);
+  });
+  OLY.demoJeu = function (id) { var D = DEMOS[id] || {}; return { q: D.q ? QD[D.q] : null, mot: D.mot || null, avant: D.avant || "" }; };
+
   var NOTES = {
     titre: "Annoncer le jeu et son objectif en une phrase. Préciser si c'est un jeu à points (phase 1) ou éliminatoire (phase 2).",
     liste: "Lire chaque point en le montrant à l'écran. Donner un exemple concret pour la règle la plus importante.",
@@ -362,7 +394,8 @@
   OLY.diaposEnCours = function (partie, pres, config) {
     if (!partie || partie.phase !== "presentation") return [];
     var cle = partie.type === "regles" ? partie.jeuP : "ouverture", r = OLY.reglages(config);
-    var vals = Object.assign({ titre: r.titre || "", sousTitre: r.sousTitre || "", nbEquipes: r.nbEquipes, joueurs: (config || {}).joueurs || 3 }, partie.vals || {});
+    var vals = Object.assign({ titre: r.titre || "", sousTitre: r.sousTitre || "", nbEquipes: r.nbEquipes, joueurs: (config || {}).joueurs || 3 },
+      (partie.type === "regles" && OLY.cfgJeu && OLY.JEUX && OLY.JEUX[partie.jeuP]) ? OLY.valeursJeu(partie.jeuP, OLY.cfgJeu(partie.jeuP, null)) : {}, partie.vals || {});
     return OLY.listeDiapos(pres, cle).filter(function (d) { return !d.masque; }).map(function (d) { return OLY.preparerDiapo(d, vals); });
   };
 
@@ -420,6 +453,20 @@
       }).join("") + '</div>' + (lignes.length ? '<div class="dp-pied-liste">' + lignes.map(E).join(" · ") + '</div>' : "") + '</div>';
     } else if (d.type === "image") {
       h = '<div class="dp dp-img">' + titre + (img || '<p class="note">Ajoutez une image dans la console.</p>') + lignes.map(function (l) { return '<div class="dp-sous petit">' + E(l) + '</div>'; }).join("") + '</div>';
+    } else if (d.type === "demo") {
+      var DM = OLY.demoJeu(d.demo || ctx.jeu), q = DM.q, cible = "";
+      if (DM.mot) {
+        cible = '<div class="dm-mot"><ol>' + DM.mot.indices.map(function (t, i) { return '<li style="animation-delay:' + (0.4 + i * 1.1).toFixed(1) + 's"><b>Indice ' + (i + 1) + '</b> ' + E(t) + '</li>'; }).join("") + '</ol>' +
+          '<div class="dm-reponse" style="animation-delay:' + (0.6 + DM.mot.indices.length * 1.1).toFixed(1) + 's">' + E(DM.mot.mot) + '</div></div>';
+      } else if (q) {
+        cible = (DM.avant ? '<div class="dm-avant">' + E(DM.avant) + '</div>' : "") +
+          '<div class="dm-q"><div class="dm-meta">' + E(q.module) + ' · niveau ' + q.niveau + '</div><div class="dm-texte">' + E(q.texte) + '</div><div class="dm-options">' +
+          Object.keys(q.options).map(function (L, i) { return '<div class="dm-opt' + (L === q.bonne ? " bonne" : "") + '" style="animation-delay:' + (0.5 + i * 0.25).toFixed(2) + 's"><span>' + L + '</span>' + E(q.options[L]) + '</div>'; }).join("") +
+          '</div></div>';
+      }
+      var d0 = DM.mot ? 0.8 + DM.mot.indices.length * 1.1 : 3.6;
+      h = '<div class="dp dp-demo">' + titre + '<div class="dm-corps">' + cible + '<ol class="dm-etapes">' + lignes.map(function (l, i) {
+        return '<li style="animation-delay:' + (d0 + i * 0.9).toFixed(1) + 's">' + E(l) + '</li>'; }).join("") + '</ol></div></div>';
     } else if (d.type === "pret") {
       h = '<div class="dp dp-pret"><div class="dp-pret-titre">' + E(d.titre || "Prêts ?") + '</div>' + (d.sous ? '<div class="dp-sous">' + E(d.sous) + '</div>' : "") +
         lignes.map(function (l) { return '<div class="dp-sous petit">' + E(l) + '</div>'; }).join("") + img + '</div>';

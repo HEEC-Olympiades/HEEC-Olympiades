@@ -231,7 +231,7 @@
     } }
   };
   function boucleGeneree(nom) {
-    var P = PARTITIONS[nom] || PARTITIONS.soleil, i = 0, prochain = ctx.currentTime + 0.1;
+    var P = PARTITIONS[nom], i = 0, prochain = ctx.currentTime + 0.1;
     var minuteur = setInterval(function () {
       if (!ctx) return;
       while (prochain < ctx.currentTime + 0.25) { try { P.voix(i, prochain); } catch (e) {} i++; prochain += P.pas; }
@@ -247,9 +247,10 @@
       a.onerror = function () { fichiersAbsents[nom] = 1; if (boucle && boucle.audio === a) { boucle = null; if (boucleVoulue === nom) lancerBoucle(nom); } };
       appliquerVolumes();
       a.play().catch(function () {});
-    } else {
+    } else if (PARTITIONS[nom]) {
       boucle = boucleGeneree(nom); appliquerVolumes();
     }
+    /* pas de fichier ni de mélodie intégrée : la musique d'ambiance continue */
   }
   function arreterBoucle() { if (boucle) { try { boucle.arreter(); } catch (e) {} boucle = null; appliquerVolumes(); } }
 
