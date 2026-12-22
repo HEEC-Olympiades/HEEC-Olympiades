@@ -245,6 +245,7 @@
   function rendre() {
     $("bt-demarrer").textContent = R.marche ? "⏹ Arrêter les équipes virtuelles" : "▶ Démarrer les équipes virtuelles";
     $("bt-demarrer").className = "btn " + (R.marche ? "btn-danger" : "btn-vert");
+    if (OLY.botsBouton) OLY.botsBouton($("bt-demarrer"));
     $("bt-acc-val").textContent = R.acc + " %";
     var tot = OLY.totaux(etat.equipes, etat.resultats, etat.jeux), l = eqs();
     var cle = JSON.stringify([l.map(function (e) { return e.id + e.nom; }), R, tot, journal]);
@@ -276,7 +277,7 @@
     $("bt-toutes").onclick = function () { if (!R.marche) tout(function () { return true; }); };
     $("bt-aucune").onclick = function () { if (!R.marche) tout(function () { return false; }); };
     $("bt-sauf1").onclick = function () { if (!R.marche) tout(function (e) { return e.num !== 1; }); };
-    $("bt-demarrer").onclick = function () { if (R.marche) arreter(); else demarrer(); };
+    $("bt-demarrer").onclick = function () { if (OLY.botsClic) return OLY.botsClic(); if (R.marche) arreter(); else demarrer(); };
   }
 
   db.ready().then(function () {

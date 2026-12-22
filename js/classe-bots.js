@@ -79,17 +79,37 @@
   }
   /* les équipes dont le répondant est virtuel sont jouées par l'ordinateur */
   var signature = "";
+  function equipesVirtuelles() {
+    var S = C.seance, veut = {};
+    if (S && S.ouverte && S.verrou)
+      Object.keys(C.affect || {}).forEach(function (u) { var a = C.affect[u]; if (a && a.role === "repondant" && estBot(u) && a.seance === S.id) veut[a.eid] = true; });
+    return veut;
+  }
   function synchroJeu(force) {
     if (!API) return;
-    var S = C.seance, veut = {};
-    if (S && S.ouverte && S.verrou && RG.auto)
-      Object.keys(C.affect || {}).forEach(function (u) { var a = C.affect[u]; if (a && a.role === "repondant" && estBot(u) && a.seance === S.id) veut[a.eid] = true; });
-    var sig = Object.keys(veut).sort().join(",");
+    var veut = equipesVirtuelles(), sig = Object.keys(veut).sort().join(",");
     if (sig === signature && !force) return;
     signature = sig;
     API.R.actives = veut; API.sauver();
     if (!sig) { if (API.R.marche) API.arreter(); API.rendre(); return; }
-    setTimeout(function () { if (API.R.marche) API.arreter(); API.demarrer(); API.rendre(); }, 600);
+    if (RG.auto) setTimeout(function () { if (API.R.marche) API.arreter(); API.demarrer(); API.rendre(); }, 600);
+    else API.rendre();
+  }
+  /* Bouton « Démarrer » de la page : adapté au Mode Classe */
+  OLY.botsBouton = function (b) {
+    var S = C.seance;
+    if (!S || !S.ouverte) { b.textContent = "⏳ Ouvrez une séance dans la console"; b.className = "btn"; }
+    else if (!S.verrou) { b.textContent = "⏳ Validez les joueurs dans la console (onglet 🎓 Classe) : le jeu démarrera tout seul"; b.className = "btn"; }
+    else if (!Object.keys(equipesVirtuelles()).length) { b.textContent = "Aucune équipe n'est jouée par un étudiant virtuel"; b.className = "btn"; }
+  };
+  function clicDemarrer() {
+    var S = C.seance;
+    if (!S || !S.ouverte) { alert("Ouvrez d'abord une séance dans la console (onglet 🎓 Classe)."); return; }
+    if (!S.verrou) { alert("Les étudiants virtuels sont connectés. Il reste à cliquer sur « ✅ Valider les joueurs » (ou « Valider les groupes ») dans la console, onglet 🎓 Classe : ils joueront alors automatiquement."); return; }
+    if (API.R.marche) { API.arreter(); return; }
+    var veut = equipesVirtuelles();
+    if (!Object.keys(veut).length) { alert("Aucune équipe n'a un téléphone répondant virtuel."); return; }
+    API.R.actives = veut; API.sauver(); API.demarrer();
   }
   function rendre() {
     var S = C.seance, l = bots();
@@ -106,6 +126,7 @@
     db.on("groupes", function (v) { C.groupes = v || {}; });
     db.on("affect", function (v) { C.affect = v || {}; synchroJeu(); rendre(); });
     setInterval(battement, 5000);
+    OLY.botsClic = clicDemarrer;   /* le bouton « Démarrer » de la page suit la logique de la classe */
     setInterval(function () { try { formerGroupes(); } catch (e) {} }, 1200);
   });
 })();
