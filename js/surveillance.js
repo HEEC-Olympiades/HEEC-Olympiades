@@ -96,7 +96,7 @@
       if (direct && !alertesAvant[eid]) bip = true;
       alertesAvant[eid] = direct;
 
-      c.className = "sv-carte " + st.code + (direct ? " clignote" : "") + (alerte ? " alerte" : "") + (enJeu(eid) ? "" : " hors-manche");
+      c.className = "sv-carte " + st.code + (direct ? " clignote" : "") + (alerte ? " alerte" : "") + (enJeu(eid) ? "" : " hors-manche") + (sv.aide ? " aide" : "");
       c.querySelector(".sv-statut").textContent = st.txt;
       c.querySelector(".sv-stats").innerHTML = 'Sorties : <b>' + (sv.sorties || 0) + '</b>' +
         (sv.sortiesQ ? ' <span class="ko">(dont ' + sv.sortiesQ + ' pendant une question)</span>' : "") +
@@ -128,12 +128,37 @@
     $("sv-partie").textContent = p.jeu ? nomJeu(p.jeu) + (p.numero ? " · question " + p.numero : "") + " · " + libellePhase(p.phase) + (p.phase === "question" && r > 0 ? " · " + Math.ceil(r / 1000) + " s" : "")
       : libellePhase(p.phase);
     if (bip && $("sv-son").checked) bipper();
+    aides();
     journal();
   }
   function libellePhase(ph) {
     return { lobby: "Salle d'attente", question: "question en cours", cloture: "réponses closes", revelation: "révélation", action: "choix sur les téléphones",
       compte: "décompte", fin: "fin du jeu", classement: "classement", pause: "pause", message: "message", recompenses: "palmarès",
       depart: "départ" }[ph] || ph || "";
+  }
+
+  /* Demandes d'assistance envoyées depuis les téléphones */
+  var cleAides = "", dernierBipAide = 0;
+  function aides() {
+    var now = db.now(), l = Object.keys(etat.surv).filter(function (eid) { return (etat.surv[eid] || {}).aide && etat.equipes[eid]; })
+      .sort(function (a, b) { return etat.surv[a].aide - etat.surv[b].aide; });
+    var z = $("sv-aides");
+    z.classList.toggle("cache", !l.length);
+    var h = l.map(function (eid) {
+      var e = etat.equipes[eid], m = OLY.membres(e);
+      return '<div class="sv-aide"><span class="sv-aide-ic">🆘</span><b>' + OLY.numEq(e) + '</b> ' + E(e.nom || "") +
+        (m.length ? ' <span class="note">(' + E(m.join(", ")) + ')</span>' : "") +
+        ' demande de l\'aide <span class="note">· il y a ' + duree(now - etat.surv[eid].aide) + '</span>' +
+        '<button class="btn btn-petit btn-vert" data-aide-ok="' + eid + '">✔ Pris en charge</button></div>';
+    }).join("");
+    if (h !== cleAides) {
+      cleAides = h; z.innerHTML = h;
+      Array.prototype.forEach.call(z.querySelectorAll("[data-aide-ok]"), function (b) {
+        b.onclick = function () { db.set("surveillance/" + b.getAttribute("data-aide-ok") + "/aide", null); };
+      });
+    }
+    if (l.length && $("sv-son").checked && now - dernierBipAide > 4000) { dernierBipAide = now; bipper(); }
+    document.title = (l.length ? "🆘 (" + l.length + ") " : "") + "Surveillance";
   }
 
   var cleJournal = "";

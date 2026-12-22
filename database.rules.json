@@ -34,6 +34,10 @@
           "$i": {
             ".validate": "$i.matches(/^[0-5]$/) && newData.isString() && newData.val().length <= 60"
           }
+        },
+        "nom": {
+          ".write": "auth != null && root.child('liaisons/' + $eid + '/' + root.child('prive/equipes/' + $eid + '/code').val()).val() == auth.uid",
+          ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 30"
         }
       }
     },
@@ -121,6 +125,10 @@
         },
         "dehorsMs": {
           ".validate": "newData.isNumber()"
+        },
+        "aide": {
+          ".read": "auth != null && root.child('liaisons/' + $eid + '/' + root.child('prive/equipes/' + $eid + '/code').val()).val() == auth.uid",
+          ".validate": "newData.val() == now"
         }
       }
     },
@@ -205,6 +213,10 @@
             "$i": {
               ".validate": "$i.matches(/^[0-5]$/) && newData.isString() && newData.val().length <= 60"
             }
+          },
+          "nom": {
+            ".write": "auth != null && root.child('classe/liaisons/' + $eid + '/' + root.child('classe/prive/equipes/' + $eid + '/code').val()).val() == auth.uid",
+            ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 30"
           }
         }
       },
@@ -292,6 +304,10 @@
           },
           "dehorsMs": {
             ".validate": "newData.isNumber()"
+          },
+          "aide": {
+            ".read": "auth != null && root.child('classe/liaisons/' + $eid + '/' + root.child('classe/prive/equipes/' + $eid + '/code').val()).val() == auth.uid",
+            ".validate": "newData.val() == now"
           }
         }
       },

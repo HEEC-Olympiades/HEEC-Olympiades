@@ -22,16 +22,18 @@
     if (S.verrou) {
       var eqs = OLY.listeEquipes(equipes);
       corps = '<div class="grille-joueurs">' + eqs.map(function (e) { return tuile(e); }).join("") + '</div>';
-    } else if (S.mode === "groupes") {
-      var gids = Object.keys(C.groupes || {}).filter(function (g) { return uids.some(function (u) { return pres[u].groupe === g; }); });
-      var sans = uids.filter(function (u) { return !(pres[u].groupe && C.groupes[pres[u].groupe]); });
-      corps = '<div class="cl-arene-groupes">' + gids.map(function (g) {
-        var mb = uids.filter(function (u) { return pres[u].groupe === g; });
-        return '<div class="cl-ag"><b>' + E(C.groupes[g].nom) + '</b><span>' + mb.map(function (u) { return E(prenom(pres[u].mat)); }).join(" · ") + '</span><i>' + mb.length + ' / ' + (S.tailleMax || 3) + '</i></div>';
-      }).join("") + '</div>' + (sans.length ? '<div class="cl-arene-sans">Sans groupe : ' + sans.map(function (u) { return E(prenom(pres[u].mat)); }).join(", ") + '</div>' : "");
     } else {
-      corps = '<div class="cl-arene-noms">' + uids.sort(function (a, b) { return nomC(pres[a].mat).localeCompare(nomC(pres[b].mat), "fr"); })
-        .map(function (u) { return '<span class="' + (enLigne(pres[u]) ? "on" : "") + '">' + E(nomC(pres[u].mat)) + '</span>'; }).join("") + '</div>';
+      /* une dalle par étudiant de la liste : grise en attente, verte dès qu'il est connecté */
+      var parMat = {}; uids.forEach(function (u) { parMat[pres[u].mat] = u; });
+      var mats = Object.keys(S.liste || {}).sort(function (a, b) {
+        var A = S.liste[a] || {}, B = S.liste[b] || {}; return ((A.nom || "") + (A.prenom || "")).localeCompare((B.nom || "") + (B.prenom || ""), "fr"); });
+      var taille = mats.length > 48 ? " t3" : mats.length > 30 ? " t2" : mats.length > 18 ? " t1" : "";
+      corps = '<div class="cl-dalles' + taille + '">' + mats.map(function (m) {
+        var u = parMat[m], p = u && pres[u], on = enLigne(p), e = S.liste[m] || {};
+        var g = p && p.groupe && C.groupes[p.groupe] ? C.groupes[p.groupe].nom : "";
+        return '<div class="cl-dalle' + (on ? " on" : (p ? " parti" : "")) + '"><b>' + E(e.prenom || e.nom || m) + '</b><span>' + E(e.nom || "") + '</span>' +
+          (S.mode === "groupes" ? '<i>' + (g ? "👥 " + E(g) : (on ? "sans groupe" : "")) + '</i>' : "") + '</div>';
+      }).join("") + '</div>';
     }
     return '<div class="lobby"><div><h2>' + E(S.nom || "Séance") + '</h2>' +
       '<div class="consigne">' + (S.verrou ? (S.mode === "groupes" ? "Groupes validés. " : "Joueurs validés. ") + "Le jeu va commencer !" :

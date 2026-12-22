@@ -237,6 +237,9 @@
     if (Object.keys(m).length) db.update("", m).catch(function () {});
   }
 
+  /* accès pour le Mode Classe (classe-bots.js) */
+  OLY.botsAPI = { R: R, etat: etat, demarrer: function () { demarrer(); }, arreter: function () { arreter(); }, rendre: function () { cleListe = ""; rendre(); }, sauver: function () { sauver(); } };
+
   /* ---------------------------------------------------------- affichage */
   var cleListe = "";
   function rendre() {

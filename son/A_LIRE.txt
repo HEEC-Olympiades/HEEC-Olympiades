@@ -1,5 +1,10 @@
 Fichiers son (facultatifs) — à déposer dans ce dossier « son »
 
+NOUVEAU : vous pouvez aussi importer le son de chaque jeu directement depuis la console
+(réglages du jeu → « 🎵 Son pendant le chrono des questions » → « Importer un son pour ce jeu »),
+sans passer par GitHub. Le son importé reste dans le navigateur de la console : ouvrez l'arène
+sur le même ordinateur.
+
 1) Musique de chaque jeu, jouée pendant le chrono de chaque question
    (coupée quand les réponses se figent, relancée à la question suivante) :
      soleil.mp3      1, 2, 3 Soleil (sans fichier : mélodie intégrée)

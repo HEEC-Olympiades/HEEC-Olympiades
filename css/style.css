@@ -1501,3 +1501,32 @@ body.mode-classe #etape-courante, body.mode-classe #aff-qualifies { display: non
 .cl-arene-noms { display: flex; flex-wrap: wrap; gap: .8vh .6vw; margin-top: 2vh; }
 .cl-arene-noms span { background: var(--fond-2); border: 1px solid var(--trait); border-radius: 999px; padding: .6vh 1vw; font-size: min(2vh, 1.2vw); opacity: .55; }
 .cl-arene-noms span.on { opacity: 1; border-color: var(--vert); }
+
+/* ===== Assistance (bouton des téléphones, alertes de la surveillance) ===== */
+.btn-aide { background: #3a1420; color: #ffd6df; border: 1px solid #ff4d6d; border-radius: 99px; padding: 7px 11px; font-family: var(--police); font-size: 14px; cursor: pointer; }
+.btn-aide.envoyee { background: #ff4d6d; color: #fff; animation: aide-pulse 1.2s infinite; }
+@keyframes aide-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 77, 109, .6); } 50% { box-shadow: 0 0 0 8px rgba(255, 77, 109, 0); } }
+.sv-aides { margin: 10px 16px; display: flex; flex-direction: column; gap: 8px; }
+.sv-aide { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #4a0f1c; border: 2px solid #ff4d6d; border-radius: 10px; padding: 10px 14px; font-size: 18px; animation: aide-pulse 1.2s infinite; }
+.sv-aide .btn { margin-left: auto; }
+.sv-aide-ic { font-size: 26px; }
+.sv-carte.aide { outline: 4px solid #ff4d6d; outline-offset: 2px; }
+.btn-alerte-aide { background: #ff4d6d !important; color: #fff !important; animation: aide-pulse 1.2s infinite; }
+.cs-son-jeu { margin-top: 8px; }
+.cs-son-jeu .rangee { margin: 6px 0; }
+/* Mode Classe : dalles des étudiants dans la salle d'attente */
+.cl-dalles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(10.5vw, 170px), 1fr)); gap: 1vh .7vw; margin-top: 2vh; }
+.cl-dalle { background: rgba(255, 255, 255, .04); border: 2px solid rgba(255, 255, 255, .12); border-radius: 12px; padding: .9vh .6vw; text-align: center; opacity: .55; transition: all .4s; overflow: hidden; }
+.cl-dalle b { display: block; font-size: min(2.3vh, 1.35vw); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cl-dalle span { display: block; font-size: min(1.6vh, .95vw); color: var(--texte-2); letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cl-dalle i { display: block; font-style: normal; font-size: min(1.5vh, .9vw); color: var(--or); margin-top: .3vh; min-height: 1.2em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cl-dalle.on { opacity: 1; border-color: var(--vert); background: rgba(27, 180, 110, .18); box-shadow: 0 0 14px rgba(40, 220, 140, .45); }
+.cl-dalle.parti { opacity: .8; border-color: var(--or); }
+.cl-dalles.t1 .cl-dalle { padding: .6vh .4vw; }
+.cl-dalles.t2 { grid-template-columns: repeat(auto-fill, minmax(min(8.5vw, 140px), 1fr)); gap: .7vh .5vw; }
+.cl-dalles.t2 .cl-dalle b { font-size: min(1.9vh, 1.1vw); }
+.cl-dalles.t3 { grid-template-columns: repeat(auto-fill, minmax(min(7vw, 115px), 1fr)); gap: .5vh .4vw; }
+.cl-dalles.t3 .cl-dalle { padding: .4vh .3vw; border-radius: 8px; }
+.cl-dalles.t3 .cl-dalle b { font-size: min(1.6vh, .95vw); }
+.cl-dalles.t3 .cl-dalle span, .cl-dalles.t3 .cl-dalle i { font-size: min(1.2vh, .75vw); }
+.cl-reorg { margin-top: 10px; padding: 8px 10px; border: 1px dashed var(--trait); border-radius: 10px; }

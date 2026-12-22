@@ -488,7 +488,7 @@
       OLY.son.jouer("impact"); OLY.FX.flash("rgba(255,215,100,.55)", 900); OLY.FX.confettis(260);
       feuArtifice = setInterval(function () { OLY.FX.confettis(120); OLY.son.jouer("feuArtifice"); }, 2200);
     } else if (!finale && feuArtifice) { clearInterval(feuArtifice); feuArtifice = null; }
-    OLY.son.boucle(bcl);
+    OLY.son.boucle(bcl, bcl && bcl !== "victoire" ? OLY.cfgJeu(p.jeu, Sm || {}).musique : "auto");
     if (p.jeu === "soleil" && ph === "cloture") OLY.son.jouer("poupee");
     OLY.son.attenuer(ph === "question" || ph === "action" && p.action && p.action.type === "buzz");
     if (ph === "cloture" && ancien && ancien.indexOf("question|") === 0) {

@@ -128,30 +128,33 @@
     musique = { arreter: function () { clearInterval(minuteur); noeuds.forEach(function (n) { try { n.stop(); } catch (e) {} }); } };
   }
   /* ---------- autres ambiances générées (compositions originales) ---------- */
-  function kick(t, f0, vol) {
+  function kick(t, f0, vol, bus) {
     var k = ctx.createOscillator(), kg = ctx.createGain();
     k.frequency.setValueAtTime(f0 || 110, t); k.frequency.exponentialRampToValueAtTime(38, t + 0.3);
     kg.gain.setValueAtTime(vol || 0.3, t); kg.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
-    k.connect(kg); kg.connect(busMusique); k.start(t); k.stop(t + 0.45);
+    k.connect(kg); kg.connect(bus || busMusique); k.start(t); k.stop(t + 0.45);
   }
-  function souffle(t, duree, vol, f) {
+  function souffle(t, duree, vol, f, bus) {
     var n = Math.floor(ctx.sampleRate * duree), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
     for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
     var s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = b; fl.type = "bandpass"; fl.frequency.value = f || 2500; g.gain.value = vol;
-    s.connect(fl); fl.connect(g); g.connect(busMusique); s.start(t);
+    s.connect(fl); fl.connect(g); g.connect(bus || busMusique); s.start(t);
   }
-  function tonMus(type, f, t, duree, vol, fFin) {
+  function tonMus(type, f, t, duree, vol, fFin, bus) {
     var o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(f, t); if (fFin) o.frequency.exponentialRampToValueAtTime(fFin, t + duree);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + duree);
-    o.connect(g); g.connect(busMusique); o.start(t); o.stop(t + duree + 0.05);
+    o.connect(g); g.connect(bus || busMusique); o.start(t); o.stop(t + duree + 0.05);
   }
-  function demarrerVariante(style) {
+  function demarrerVariante(style, busV) {
+    var bus = busV || busMusique;
+    var K = function (t, f0, vol) { kick(t, f0, vol, bus); }, Sf = function (t, d, vol, f) { souffle(t, d, vol, f, bus); },
+      T = function (type, f, t, d, vol, fFin) { tonMus(type, f, t, d, vol, fFin, bus); };
     var pas = 0, prochain = ctx.currentTime + 0.1, noeuds = [];
     var PAS = style === "tambours" ? 0.2 : style === "electro" ? 0.125 : 0.5;
     if (style !== "horloge") {   /* nappe grave commune */
-      var fl = ctx.createBiquadFilter(); fl.type = "lowpass"; fl.frequency.value = style === "electro" ? 500 : 300; fl.connect(busMusique);
+      var fl = ctx.createBiquadFilter(); fl.type = "lowpass"; fl.frequency.value = style === "electro" ? 500 : 300; fl.connect(bus);
       (style === "electro" ? [49, 73.4] : [41.2, 61.7]).forEach(function (f) {
         var o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sawtooth"; o.frequency.value = f; g.gain.value = 0.05; o.connect(g); g.connect(fl); o.start(); noeuds.push(o);
       });
@@ -163,24 +166,26 @@
         var t = prochain, i = pas;
         if (style === "tambours") {
           var motif = [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0];
-          if (motif[i % 16]) kick(t, 95, 0.32);
-          if (i % 8 === 4) souffle(t, 0.18, 0.25, 1800);
-          if (i % 2 === 1 && Math.random() < 0.5) souffle(t, 0.05, 0.12, 5000);
-          if (i % 32 === 0) tonMus("sine", 82.4, t, 3, 0.12, 80);
+          if (motif[i % 16]) K(t, 95, 0.32);
+          if (i % 8 === 4) Sf(t, 0.18, 0.25, 1800);
+          if (i % 2 === 1 && Math.random() < 0.5) Sf(t, 0.05, 0.12, 5000);
+          if (i % 32 === 0) T("sine", 82.4, t, 3, 0.12, 80);
         } else if (style === "electro") {
-          if (i % 4 === 0) kick(t, 120, 0.3);
-          if (i % 4 === 2) souffle(t, 0.04, 0.12, 7000);
-          if (i % 2 === 0) { var m = basseE[Math.floor(i / 8) % basseE.length] + (i % 8 === 6 ? 12 : 0); tonMus("square", hz(m), t, 0.11, 0.06); }
-          if (i % 16 === 8 && Math.random() < 0.7) tonMus("sawtooth", hz(64 + [0, 3, 7, 10][Math.floor(Math.random() * 4)]), t, 0.5, 0.035);
+          if (i % 4 === 0) K(t, 120, 0.3);
+          if (i % 4 === 2) Sf(t, 0.04, 0.12, 7000);
+          if (i % 2 === 0) { var m = basseE[Math.floor(i / 8) % basseE.length] + (i % 8 === 6 ? 12 : 0); T("square", hz(m), t, 0.11, 0.06); }
+          if (i % 16 === 8 && Math.random() < 0.7) T("sawtooth", hz(64 + [0, 3, 7, 10][Math.floor(Math.random() * 4)]), t, 0.5, 0.035);
         } else {   /* horloge : tic-tac + battement de cœur + tension */
-          tonMus("square", i % 2 ? 1000 : 1400, t, 0.03, 0.08);
-          if (i % 4 === 0) { kick(t, 70, 0.28); kick(t + 0.18, 60, 0.2); }
-          if (i % 16 === 0) tonMus("sine", 110, t, 7, 0.06, 116);
+          T("square", i % 2 ? 1000 : 1400, t, 0.03, 0.08);
+          if (i % 4 === 0) { K(t, 70, 0.28); K(t + 0.18, 60, 0.2); }
+          if (i % 16 === 0) T("sine", 110, t, 7, 0.06, 116);
         }
         pas++; prochain += PAS;
       }
     }, 60);
-    musique = { arreter: function () { clearInterval(minuteur); noeuds.forEach(function (n) { try { n.stop(); } catch (e) {} }); } };
+    var h = { arreter: function () { clearInterval(minuteur); noeuds.forEach(function (n) { try { n.stop(); } catch (e) {} }); } };
+    if (bus === busMusique) musique = h;
+    return h;
   }
 
   /* ---------- boucles de jeu : mélodies ORIGINALES (fallback si pas de fichier) ---------- */
@@ -238,9 +243,24 @@
     }, 60);
     return { nom: nom, arreter: function () { clearInterval(minuteur); } };
   }
+  var STYLES_BOUCLE = { tambours: 1, electro: 1, horloge: 1 }, modeVoulu = "auto";
+  function lancerAudio(nom, src, siErreur) {
+    var a = new Audio(src); a.loop = true;
+    boucle = { nom: nom, audio: a, arreter: function () { a.onerror = null; a.pause(); a.removeAttribute("src"); } };
+    a.onerror = function () { if (boucle && boucle.audio === a) { boucle = null; appliquerVolumes(); if (siErreur) siErreur(); } };
+    appliquerVolumes();
+    a.play().catch(function () {});
+  }
   function lancerBoucle(nom) {
     arreterBoucle();
     if (!actif || !ctx || reglages.boucles === false) return;
+    var mode = modeVoulu || "auto", local = OLY.sonsLocaux && OLY.sonsLocaux.url(nom);
+    if (mode === "fichier") mode = "auto";
+    if (STYLES_BOUCLE[mode]) { boucle = demarrerVariante(mode, busBoucle); boucle.nom = nom; appliquerVolumes(); return; }
+    if (mode === "melodie") { if (PARTITIONS[nom]) { boucle = boucleGeneree(nom); appliquerVolumes(); } return; }
+    if (mode === "importe") { if (local) lancerAudio(nom, local, null); return; }
+    if (mode === "auto" && local) { lancerAudio(nom, local, function () { if (boucleVoulue === nom) { modeVoulu = "dossier"; lancerBoucle(nom); } }); return; }
+    /* dossier son/ (puis mélodie du jeu si elle existe) */
     if (!fichiersAbsents[nom]) {
       var a = new Audio(OLY.BASE + "son/" + nom + ".mp3"); a.loop = true;
       boucle = { nom: nom, audio: a, arreter: function () { a.onerror = null; a.pause(); a.removeAttribute("src"); } };
@@ -298,12 +318,22 @@
     actif: function () { return actif; },
     jouer: function (nom) { if (actif && ctx && EFFETS[nom] && !reglages.silence) { try { EFFETS[nom](); } catch (e) {} } },
     /* Boucle de jeu : jouée tant qu'on ne l'arrête pas (la musique d'ambiance se tait pendant ce temps) */
-    boucle: function (nom) {
-      boucleVoulue = nom || null;
+    boucle: function (nom, mode) {
+      var m = mode || "auto";
+      if (nom && boucle && boucle.nom === nom && modeVoulu === m) return;
+      boucleVoulue = nom || null; modeVoulu = m;
       if (!nom) { arreterBoucle(); return; }
-      if (boucle && boucle.nom === nom) return;
       lancerBoucle(nom);
     },
+    /* écoute d'essai depuis la console (10 s) */
+    essai: function (nom, mode) {
+      if (!init()) return;
+      if (ctx.state === "suspended") ctx.resume();
+      var avant = actif; actif = true; boucleVoulue = nom; modeVoulu = mode || "auto"; lancerBoucle(nom);
+      clearTimeout(OLY.son._essai);
+      OLY.son._essai = setTimeout(function () { boucleVoulue = null; arreterBoucle(); actif = avant; }, 10000);
+    },
+    arreterEssai: function () { clearTimeout(OLY.son._essai); boucleVoulue = null; arreterBoucle(); },
     stopBoucle: function () { boucleVoulue = null; arreterBoucle(); },
     chant: chanter,
     /* essai depuis la console : effet + chant */

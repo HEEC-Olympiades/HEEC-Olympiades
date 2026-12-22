@@ -41,13 +41,20 @@
     return p.catch(function () { deconnecter("Votre accès a été fermé (code changé par le jury ou utilisé sur un autre téléphone)."); });
   }
   function deconnecter(msg) {
-    moi = null; ecrireLocal(CLE_LOCALE, null);
+    moi = null; ecrireLocal(CLE_LOCALE, null); ecouterAide(null);
     if (minuteurVu) { clearInterval(minuteurVu); minuteurVu = null; }
     vueConnexion(msg || "");
   }
+  var aideEnCours = null, stopAide = null;
+  function ecouterAide(eid) {
+    if (stopAide) { stopAide(); stopAide = null; }
+    aideEnCours = null;
+    if (!eid) return;
+    stopAide = db.on("surveillance/" + eid + "/aide", function (v) { aideEnCours = v || null; if (moi) rendre(true); });
+  }
   function connecte(eid, code, spectateur) {
     moi = { eid: eid, code: code, spectateur: !!spectateur }; if (!OLY.CLASSE) ecrireLocal(CLE_LOCALE, moi);
-    app.classList.toggle("spectateur", !!spectateur);
+    app.classList.toggle("spectateur", !!spectateur); if (!spectateur) ecouterAide(eid); else ecouterAide(null);
     battement();
     if (minuteurVu) clearInterval(minuteurVu);
     minuteurVu = setInterval(battement, 5000);
@@ -235,6 +242,7 @@
       etatsJk += '<div class="bandeau-biscuit' + (resteB <= 0 ? " danger" : "") + '">🍪 ' + (resteB <= 0 ? "Attention : la prochaine erreur casse votre biscuit !" : "Encore " + resteB + " erreur" + (resteB > 1 ? "s" : "") + " permise" + (resteB > 1 ? "s" : "") + " avant la casse") + '</div>';
     }
     return '<div class="tel-entete"><div class="num">' + OLY.numEq(eq) + '</div>' +
+      (moi.spectateur ? "" : '<button class="btn-aide' + (aideEnCours ? " envoyee" : "") + '" data-aide="1">' + (aideEnCours ? "🆘 Demandée" : "🆘 Aide") + '</button>') +
       (mesJk.length ? '<button class="btn-jokers" data-tray="1">🃏 ' + mesJk.length + '</button>' : "") +
       '<div class="nom">' + E(eq.nom || "") + '<br><b>' + (info ? E(info) : total + ' pts') + '</b></div></div>' + etatsJk;
   }
@@ -502,9 +510,12 @@
     if (p.jeu && p.phase !== "fin" && p.phase !== "depart") return false;   /* jamais en plein jeu */
     return true;
   }
+  var nomEquipeSaisi = null;
   function vueNoms() {
     var e = etat.equipes[moi.eid] || {}, mb = OLY.membres(e), n = Math.max(1, Number((etat.config || {}).joueurs) || 3), h = "";
-    h += '<h1>' + E(OLY.numEq(e)) + '</h1><p class="centre">Entrez le <b>prénom et le nom</b> des ' + n + ' étudiants de votre équipe.<br><span class="note">L\'ordre compte : l\'étudiant 1 joue la 1re manche de la finale, l\'étudiant 2 la 2e, etc.</span></p>';
+    h += '<h1>' + E(OLY.numEq(e)) + '</h1>';
+    h += '<label class="champ">Nom de votre équipe<input id="nom-equipe" maxlength="24" autocomplete="off" placeholder="ex. Les Auditeurs" value="' + E(nomEquipeSaisi != null ? nomEquipeSaisi : (e.nom || "")) + '"></label>';
+    h += '<p class="centre">Entrez le <b>prénom et le nom</b> des ' + n + ' étudiants de votre équipe.<br><span class="note">L\'ordre compte : l\'étudiant 1 joue la 1re manche de la finale, l\'étudiant 2 la 2e, etc.</span></p>';
     for (var i = 0; i < n; i++) h += '<label class="champ">Étudiant ' + (i + 1) + '<input class="nom-etudiant" data-i="' + i + '" maxlength="50" autocomplete="off" placeholder="Prénom Nom" value="' + E(mb[i] || "") + '"></label>';
     if (nomsErreur) h += '<p class="centre ko">' + E(nomsErreur) + '</p>';
     h += '<button class="btn-large btn-rose" id="noms-ok"' + (nomsEnCours ? " disabled" : "") + '>' + (nomsEnCours ? "Enregistrement…" : "Valider") + '</button>';
@@ -514,9 +525,11 @@
     var b = document.getElementById("noms-ok"); if (!b) return;
     b.onclick = function () {
       var l = Array.prototype.map.call(document.querySelectorAll(".nom-etudiant"), function (x) { return x.value.replace(/\s+/g, " ").trim(); });
+      var ne = (document.getElementById("nom-equipe") || {}).value; ne = String(ne || "").replace(/\s+/g, " ").trim().slice(0, 24); nomEquipeSaisi = ne;
+      if (ne.length < 2) { nomsErreur = "Donnez un nom à votre équipe (2 caractères au moins)."; dernierHTML = ""; rendre(true); return; }
       if (l.some(function (x) { return x.length < 3; })) { nomsErreur = "Remplissez le prénom et le nom de chaque étudiant."; dernierHTML = ""; rendre(true); return; }
       nomsEnCours = true; nomsErreur = ""; dernierHTML = ""; rendre(true);
-      var maj = {}; maj["equipes/" + moi.eid + "/membres"] = l;
+      var maj = {}; maj["equipes/" + moi.eid + "/membres"] = l; maj["equipes/" + moi.eid + "/nom"] = ne;
       var ctl = db.mode === "demo" ? verifierLiaisonDemo(moi.eid) : Promise.resolve();
       ctl.then(function () { return db.update("", maj); })
         .then(function () { ecrireLocal("oly_noms_" + moi.eid + "_" + moi.code, 1); })
@@ -588,6 +601,16 @@
     var so = document.getElementById("secu-oui"); if (so) so.onclick = envoyerSecu;
     var sn = document.getElementById("secu-non"); if (sn) sn.onclick = function () { secuConfirm = false; rendre(true); };
     var bn = document.getElementById("ind-non"); if (bn) bn.onclick = function () { indConfirm = false; rendre(true); setTimeout(function () { var x = document.getElementById("ind-saisie"); if (x) x.focus(); }, 30); };
+    Array.prototype.forEach.call(app.querySelectorAll("[data-aide]"), function (b) {
+      b.onclick = function () {
+        if (!moi) return;
+        if (aideEnCours) {
+          if (confirm("Annuler votre demande d'assistance ?")) db.set("surveillance/" + moi.eid + "/aide", null);
+          return;
+        }
+        if (confirm("Appeler un membre de l'organisation ? Quelqu'un viendra vous voir.")) db.set("surveillance/" + moi.eid + "/aide", db.TS).catch(function () { alert("La demande n'a pas pu être envoyée. Levez la main !"); });
+      };
+    });
     Array.prototype.forEach.call(app.querySelectorAll("[data-tray]"), function (b) {
       b.onclick = function () { trayOuvert = b.getAttribute("data-tray") === "1"; trayCible = null; trayMsg = ""; rendre(true); };
     });

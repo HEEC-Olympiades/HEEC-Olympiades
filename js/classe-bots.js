@@ -1,0 +1,111 @@
+/* =========================================================================
+   MODE CLASSE — étudiants virtuels (pour tester une séance sans la classe)
+   - se connectent comme des étudiants (choix du nom dans la liste)
+   - forment leurs groupes en mode groupes
+   - quand leur téléphone est « répondant », leur équipe joue automatiquement
+   À ouvrir dans le même navigateur que la console (page « 🤖 Équipes virtuelles »).
+   ========================================================================= */
+(function () {
+  "use strict";
+  if (!OLY.CLASSE) return;
+  var db = OLY.db, E = OLY.echap, TS = db.TS;
+  var $ = function (id) { return document.getElementById(id); };
+  var C = { seance: null, presences: {}, groupes: {}, affect: {} };
+  var CLE = "oly_cl_bots", RG = Object.assign({ auto: true, nb: 10 }, lire() || {});
+  var API = OLY.botsAPI;
+  if (API && !API.R.actives) { API.R.actives = {}; API.sauver(); }
+
+  function lire() { try { return JSON.parse(localStorage.getItem(CLE)); } catch (e) { return null; } }
+  function sauver() { try { localStorage.setItem(CLE, JSON.stringify(RG)); } catch (e) {} }
+  function estBot(u) { return String(u).indexOf("bot-") === 0; }
+  function bots() { return Object.keys(C.presences).filter(function (u) { return estBot(u) && C.presences[u]; }); }
+  function liste() { return (C.seance && C.seance.liste) || {}; }
+  function membres(g) { return Object.keys(C.presences).filter(function (u) { return C.presences[u] && C.presences[u].groupe === g; }); }
+  var LETTRES = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+  /* ------------------------------------------------------------- interface */
+  var carte = document.createElement("section");
+  carte.className = "carte bt-reglages"; carte.id = "cl-bots";
+  carte.innerHTML = '<h3 style="margin-top:0">🎓 Étudiants virtuels — Mode Classe</h3>' +
+    '<div id="clb-etat" class="note"></div>' +
+    '<div class="rangee"><label class="champ">Nombre d\'étudiants virtuels à connecter <input type="number" id="clb-nb" min="1" max="80" style="width:80px"></label>' +
+    '<button class="btn btn-vert" id="clb-connecter">➕ Connecter</button><button class="btn btn-danger" id="clb-retirer">➖ Retirer tous les étudiants virtuels</button></div>' +
+    '<label class="note"><input type="checkbox" id="clb-auto"> faire jouer automatiquement les équipes dont le téléphone répondant est virtuel</label>' +
+    '<p class="note">Les étudiants virtuels prennent des noms de la liste qui ne sont pas encore connectés. En mode groupes, ils créent et rejoignent des groupes tout seuls. ' +
+    'Vous pouvez mélanger : de vrais téléphones (ou des onglets « Étudiant ») et des étudiants virtuels. Réglez leur niveau avec les curseurs ci-dessous.</p>';
+  var page = $("bots");
+  if (page) page.insertBefore(carte, page.querySelector(".bt-reglages"));
+  $("clb-nb").value = RG.nb; $("clb-auto").checked = !!RG.auto;
+  $("clb-nb").onchange = function () { RG.nb = Math.max(1, Number(this.value) || 1); sauver(); };
+  $("clb-auto").onchange = function () { RG.auto = this.checked; sauver(); synchroJeu(true); };
+
+  $("clb-connecter").onclick = function () {
+    var S = C.seance;
+    if (!S || !S.ouverte) { alert("Ouvrez d'abord une séance dans la console (onglet 🎓 Classe)."); return; }
+    var pris = {}; Object.keys(C.presences).forEach(function (u) { if (C.presences[u]) pris[C.presences[u].mat] = 1; });
+    var libres = Object.keys(liste()).filter(function (m) { return !pris[m]; });
+    if (!libres.length) { alert("Tous les étudiants de la liste sont déjà connectés."); return; }
+    libres = libres.sort(function () { return Math.random() - 0.5; }).slice(0, Math.max(1, Number(RG.nb) || 1));
+    var m = {};
+    libres.forEach(function (mat) { m["presences/bot-" + mat] = { mat: mat, vu: TS }; });
+    db.update("", m).catch(function (e) { alert("Connexion impossible : " + e.message); });
+  };
+  $("clb-retirer").onclick = function () {
+    var l = bots(); if (!l.length) return;
+    if (!confirm("Retirer les " + l.length + " étudiants virtuels de la séance ?")) return;
+    var m = {};
+    l.forEach(function (u) { m["presences/" + u] = null; m["affect/" + u] = null; if (C.groupes[u]) m["groupes/" + u] = null; });
+    db.update("", m);
+  };
+
+  /* ------------------------------------------------- comportement des bots */
+  function battement() {
+    var l = bots(); if (!l.length || !C.seance || !C.seance.ouverte) return;
+    var m = {}; l.forEach(function (u) { m["presences/" + u + "/vu"] = TS; });
+    db.update("", m).catch(function () {});
+  }
+  /* en mode groupes, un étudiant virtuel sans groupe rejoint un groupe incomplet ou en crée un */
+  function formerGroupes() {
+    var S = C.seance;
+    if (!S || !S.ouverte || S.verrou || S.mode !== "groupes") return;
+    var max = Number(S.tailleMax) || 3, sans = bots().filter(function (u) { var g = C.presences[u].groupe; return !g || !C.groupes[g]; });
+    if (!sans.length) return;
+    var u = sans[Math.floor(Math.random() * sans.length)];
+    var ouverts = Object.keys(C.groupes).filter(function (g) { var n = membres(g).length; return C.groupes[g] && n > 0 && n < max; });
+    if (ouverts.length && Math.random() < 0.75) { db.update("presences/" + u, { groupe: ouverts[Math.floor(Math.random() * ouverts.length)] }); return; }
+    var n = Object.keys(C.groupes).length;
+    db.set("groupes/" + u, { nom: "Groupe virtuel " + (LETTRES[n % 26] + (n >= 26 ? Math.floor(n / 26) : "")) })
+      .then(function () { return db.update("presences/" + u, { groupe: u }); }).catch(function () {});
+  }
+  /* les équipes dont le répondant est virtuel sont jouées par l'ordinateur */
+  var signature = "";
+  function synchroJeu(force) {
+    if (!API) return;
+    var S = C.seance, veut = {};
+    if (S && S.ouverte && S.verrou && RG.auto)
+      Object.keys(C.affect || {}).forEach(function (u) { var a = C.affect[u]; if (a && a.role === "repondant" && estBot(u) && a.seance === S.id) veut[a.eid] = true; });
+    var sig = Object.keys(veut).sort().join(",");
+    if (sig === signature && !force) return;
+    signature = sig;
+    API.R.actives = veut; API.sauver();
+    if (!sig) { if (API.R.marche) API.arreter(); API.rendre(); return; }
+    setTimeout(function () { if (API.R.marche) API.arreter(); API.demarrer(); API.rendre(); }, 600);
+  }
+  function rendre() {
+    var S = C.seance, l = bots();
+    var nb = Object.keys(liste()).length, co = Object.keys(C.presences).filter(function (u) { return C.presences[u]; }).length;
+    $("clb-etat").innerHTML = !S || !S.ouverte ? "Aucune séance ouverte." :
+      '<b>' + E(S.nom) + '</b> · ' + E(S.classeNom || "") + ' · ' + (S.mode === "groupes" ? "groupes de " + S.tailleMax + " max." : "individuel") +
+      ' · ' + co + ' / ' + nb + ' connectés, dont <b>' + l.length + '</b> virtuels · ' + (S.verrou ? "🔒 validé" : "🟢 connexions ouvertes") +
+      (signature ? ' · 🤖 ' + signature.split(",").length + ' équipe(s) jouée(s) par l\'ordinateur' : "");
+  }
+
+  db.ready().then(function () {
+    db.on("seance", function (v) { C.seance = v; rendre(); synchroJeu(); });
+    db.on("presences", function (v) { C.presences = v || {}; rendre(); });
+    db.on("groupes", function (v) { C.groupes = v || {}; });
+    db.on("affect", function (v) { C.affect = v || {}; synchroJeu(); rendre(); });
+    setInterval(battement, 5000);
+    setInterval(function () { try { formerGroupes(); } catch (e) {} }, 1200);
+  });
+})();

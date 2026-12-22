@@ -654,7 +654,7 @@
     var cle = id + "|" + verrou + "|" + mods.join(",") + "|" + JSON.stringify(SJ(id) && SJ(id).config) + JSON.stringify(pv);
     if (cle === cleChamps) return;
     cleChamps = cle;
-    var cases = [], groupes = { temps: "", regles: "", questions: "" };
+    var cases = [], groupes = { temps: "", regles: "", questions: "", son: "" };
     var TEMPS = ["dureeQ", "pause", "tempsMaxMin", "dureeMise", "dureeChoix", "dureeMancheMin", "tour", "dureeIndice", "lecture", "dureeBuzz", "dureeReponse", "penalite", "dureeMembre", "dureeCible", "prolongation"];
     var QUEST = ["module", "ordre", "nbQuestions", "nbMots", "maxQuestions", "nbN1", "nbN2", "nbN3"];
     J.champs.forEach(function (ch) {
@@ -666,15 +666,16 @@
       else if (ch.type === "choix") h += '<select' + attr + '>' + ch.options.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === v ? " selected" : "") + '>' + E(o[1]) + '</option>'; }).join("") + '</select>';
       else if (ch.type === "module") h += '<select' + attr + '><option value="">Tous les modules</option>' + mods.map(function (m) { return '<option' + (m === v ? " selected" : "") + '>' + E(m) + '</option>'; }).join("") + '</select>';
       h += '</label>';
-      groupes[TEMPS.indexOf(ch.id) >= 0 ? "temps" : QUEST.indexOf(ch.id) >= 0 ? "questions" : "regles"] += h;
+      groupes[ch.id === "musique" ? "son" : TEMPS.indexOf(ch.id) >= 0 ? "temps" : QUEST.indexOf(ch.id) >= 0 ? "questions" : "regles"] += h;
     });
     var h2 = (groupes.temps ? '<div class="cs-groupe"><h4>⏱ Temps</h4><div class="grille-champs">' + groupes.temps + '</div></div>' : "") +
       (groupes.regles ? '<div class="cs-groupe"><h4>🎯 Règles et points</h4><div class="grille-champs">' + groupes.regles + '</div></div>' : "") +
       (groupes.questions ? '<div class="cs-groupe"><h4>📚 Questions</h4><div class="grille-champs">' + groupes.questions + '</div>' + blocFichierJeu(id, verrou) + '</div>' : "") +
+      (groupes.son ? '<div class="cs-groupe"><h4>🎵 Son pendant le chrono des questions</h4><div class="grille-champs">' + groupes.son + '</div>' + blocSonJeu(id) + '</div>' : "") +
       (cases.length ? '<div class="cs-groupe"><h4>✔ Options</h4><div class="cs-cases">' + cases.join("") + '</div></div>' : "") +
       (verrou ? '<p class="note">🔒 Réglages verrouillés pendant le jeu. Pour les changer : « Annuler la préparation » ou « Rejouer ce jeu ».</p>' : "");
     $("jeu-reglages").innerHTML = h2;
-    brancherFichierJeu(id);
+    brancherFichierJeu(id); brancherSonJeu(id);
     Array.prototype.forEach.call($("jeu-reglages").querySelectorAll("[data-champ]"), function (el) {
       el.addEventListener("change", function () {
         var ch = J.champs.filter(function (x) { return x.id === el.getAttribute("data-champ"); })[0];
@@ -705,6 +706,40 @@
   /* Fichier de questions propre à un jeu : ses questions lui sont réservées (colonne « jeu » imposée) */
   var msgFichierJeu = { id: "", html: "" };
   function msgJeu(id) { return msgFichierJeu.id === id ? msgFichierJeu.html : ""; }
+  /* ---------- son du chrono importé pour ce jeu (gardé dans ce navigateur) ---------- */
+  function infoSonJeu(id) {
+    var m = OLY.sonsLocaux && OLY.sonsLocaux.meta(id);
+    return m ? '✅ Son importé : <b>' + E(m.fichier) + '</b> (' + (m.taille >= 1048576 ? (Math.round(m.taille / 104857.6) / 10).toString().replace(".", ",") + ' Mo)' : Math.max(1, Math.round(m.taille / 1024)) + ' Ko)') : "Aucun son importé pour ce jeu.";
+  }
+  function blocSonJeu(id) {
+    return '<div class="cs-son-jeu"><div class="note" id="sj-info">' + infoSonJeu(id) + '</div><div class="rangee">' +
+      '<label class="btn btn-petit">🎵 Importer un son pour ce jeu<input type="file" id="sj-fichier" accept="audio/*,.mp3,.m4a,.wav,.ogg" hidden></label>' +
+      '<button class="btn btn-petit" id="sj-ecouter">▶ Écouter 10 s</button><button class="btn btn-petit" id="sj-stop">⏹</button>' +
+      '<button class="btn btn-petit btn-danger" id="sj-suppr">🗑 Retirer le son importé</button></div>' +
+      '<p class="note">Le son importé est gardé dans ce navigateur : ouvrez l\'arène sur le même ordinateur que la console. « Écouter » suit le choix de la liste ci-dessus.</p></div>';
+  }
+  function brancherSonJeu(id) {
+    var f = $("sj-fichier"); if (!f || !OLY.sonsLocaux) return;
+    var maj = function () { var z = $("sj-info"); if (z) z.innerHTML = infoSonJeu(id); };
+    f.onchange = function (ev) {
+      var fi = ev.target.files[0]; ev.target.value = ""; if (!fi) return;
+      $("sj-info").textContent = "Import en cours…";
+      OLY.sonsLocaux.enregistrer(id, fi).then(function () {
+        maj();
+        var s = $("jeu-reglages").querySelector('[data-champ="musique"]');
+        if (s && (s.value === "aucune" || s.value === "dossier" || s.value === "melodie")) { s.value = "importe"; s.dispatchEvent(new Event("change")); }
+      }).catch(function (e) { $("sj-info").innerHTML = '<span class="erreurs">' + E(e.message) + '</span>'; });
+    };
+    $("sj-ecouter").onclick = function () {
+      var s = $("jeu-reglages").querySelector('[data-champ="musique"]'), mode = s ? s.value : "auto";
+      if (mode === "aucune") { alert("Ce jeu est réglé sur « Aucune » : choisissez un son dans la liste."); return; }
+      if (mode === "importe" && !OLY.sonsLocaux.url(id)) { alert("Aucun son importé pour ce jeu."); return; }
+      if (OLY.son) OLY.son.essai(id, mode);
+    };
+    $("sj-stop").onclick = function () { if (OLY.son) OLY.son.arreterEssai(); };
+    $("sj-suppr").onclick = function () { if (OLY.sonsLocaux.meta(id) && confirm("Retirer le son importé pour ce jeu ?")) OLY.sonsLocaux.supprimer(id).then(maj); };
+    if (!brancherSonJeu.ecoute) { brancherSonJeu.ecoute = true; OLY.sonsLocaux.surChangement(function () { var z = $("sj-info"); if (z && jeuOuvert) z.innerHTML = infoSonJeu(jeuOuvert); }); }
+  }
   function blocFichierJeu(id, verrou) {
     var J = JEUX[id];
     if (J.banque === "mots") {
@@ -2582,6 +2617,13 @@
     var vueSauvee = null; try { vueSauvee = localStorage.getItem("oly_vue_console"); } catch (e) {}
     ouvrirVue(VUES[vueSauvee] ? vueSauvee : (VUES.classe ? "classe" : "phase1"));
     if (OLY.classeConsoleDemarrer) OLY.classeConsoleDemarrer();
+    /* demandes d'assistance des téléphones : pastille rouge sur le bouton Surveillance */
+    db.on("surveillance", function (v) {
+      var n = 0; Object.keys(v || {}).forEach(function (eid) { if ((v[eid] || {}).aide) n++; });
+      var b = $("ouvrir-surveillance"); if (!b) return;
+      b.textContent = n ? "🆘 " + n : "🕵️"; b.classList.toggle("btn-alerte-aide", !!n);
+      b.title = n ? n + " demande" + (n > 1 ? "s" : "") + " d'assistance : ouvrez la surveillance" : "Surveillance des téléphones";
+    });
     db.on("affiches", function (v) { etat.affiches = v || {}; rendreAffiches(); });
 
     db.on("config", function (v) {

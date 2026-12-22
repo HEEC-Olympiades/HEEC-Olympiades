@@ -935,7 +935,7 @@
     carrousel: ["question", "carrousel_rythme"], indices: ["indices"], pont: ["pont"], face: ["action"], biscuits: ["question"], cartes: ["question"], sablier: ["question"] };
   Object.keys(J).forEach(function (id) {
     var j = J[id];
-    j.REGLAGES = Object.assign({ musique: "fichier" }, j.REGLAGES);
+    j.REGLAGES = Object.assign({ musique: "auto" }, j.REGLAGES);
     /* Répartition des questions par niveau : d'abord les faciles, puis les moyennes, puis les difficiles */
     if (j.banque !== "mots" && !(j.champs || []).some(function (c) { return c.id === "nbN1"; })) {
       j.REGLAGES = Object.assign({ nbN1: 0, nbN2: 0, nbN3: 0 }, j.REGLAGES);
@@ -946,7 +946,10 @@
     }
     if (!(j.champs || []).some(function (c) { return c.id === "musique"; }))
       j.champs = (j.champs || []).concat([{ id: "musique", label: "Musique pendant le chrono des questions" + (id === "carrousel" ? " (en boucle jusqu'à ce que les salles soient pleines)" : ""),
-        type: "choix", options: [["fichier", "Oui : fichier son/" + id + ".mp3" + (id === "soleil" || id === "carrousel" ? " (sinon mélodie intégrée)" : "")], ["aucune", "Non : garder la musique d'ambiance"]] }]);
+        type: "choix", options: [["auto", "Automatique : mon son importé, sinon son/" + id + ".mp3" + (id === "soleil" || id === "carrousel" ? ", sinon la mélodie du jeu" : "")],
+          ["importe", "Mon son importé (bouton ci-dessous)"], ["dossier", "Fichier du dossier son/" + id + ".mp3"]]
+          .concat(id === "soleil" || id === "carrousel" ? [["melodie", "Mélodie intégrée du jeu"]] : [])
+          .concat([["tambours", "Son généré : tambours de l'arène"], ["electro", "Son généré : électro"], ["horloge", "Son généré : horloge (tic-tac)"], ["aucune", "Aucun : garder la musique d'ambiance"]]) }]);
   });
   OLY.JEUX = J;
   OLY.ORDRE_JEUX = ["libre", "soleil", "battle", "billes", "carrousel", "biscuits", "cartes", "corde", "indices", "escalier", "sablier", "pont", "face"].filter(function (id) { return J[id]; });

@@ -12,7 +12,7 @@
   var db = OLY.db, E = OLY.echap, TS = db.TS;
   var $ = function (id) { return document.getElementById(id); };
   var K = {
-    classes: {}, historique: {}, seance: null, presences: {}, groupes: {}, equipes: {}, codes: {}, liaisons: {},
+    classes: {}, historique: {}, archives: {}, seance: null, presences: {}, groupes: {}, equipes: {}, codes: {}, liaisons: {},
     jeux: {}, resultats: {}, partie: null, affect: {}, notesPub: {}, config: null, cidSel: "", reglNotes: {}
   };
   var vue = null, cleRendu = "", minuteur = null;
@@ -111,6 +111,15 @@
     }
     return out;
   }
+  function orgLabel(S) { S = S || K.seance || {}; return S.mode === "groupes" ? "groupes de " + (S.tailleMax || 3) : "individuel"; }
+  /* jeux archivés (organisation précédente de la séance) puis jeux de l'organisation en cours */
+  function colonnes() {
+    var arch = Object.keys(K.archives || {}).map(function (k) { return K.archives[k]; }).filter(Boolean).sort(function (a, b) { return (a.ordre || 0) - (b.ordre || 0); })
+      .map(function (a) { return { id: a.id, nom: a.nom, aScore: !!a.aScore, posees: a.posees || 0, meilleur: a.meilleur || 0, termine: true, archive: true, parMat: a.parMat || {} }; });
+    var cour = jeuxJoues();
+    if (arch.length) cour.forEach(function (g) { g.nom = g.nom + " — " + orgLabel(); });
+    return arch.concat(cour);
+  }
   function reglageJeu(g) {
     var r = (K.reglNotes || {})[g.id] || {}, base = (K.reglNotes || {}).base || "points";
     var defMax = base === "justes" ? g.posees : (g.aScore ? g.meilleur : g.posees);
@@ -123,18 +132,22 @@
     return m;
   }
   function calculNotes() {
-    var S = K.seance || {}, liste = S.liste || {}, base = (K.reglNotes || {}).base || "points", jeux = jeuxJoues(), eq = equipeDe();
+    var S = K.seance || {}, liste = S.liste || {}, base = (K.reglNotes || {}).base || "points", jeux = colonnes(), eq = equipeDe();
+    var presentArch = {}; jeux.forEach(function (g) { if (g.archive) Object.keys(g.parMat).forEach(function (m) { presentArch[m] = 1; }); });
     var cols = jeux.map(function (g) { return Object.assign({ g: g }, reglageJeu(g)); }).filter(function (c) { return c.inclus; });
     var sc = 0; cols.forEach(function (c) { sc += c.coef; });
     var lignes = Object.keys(liste).sort(sortNoms(liste)).map(function (mat) {
-      var eid = eq[mat], det = [], somme = 0;
+      var eid = eq[mat], present = !!eid || !!presentArch[mat], det = [], somme = 0;
       cols.forEach(function (c) {
-        var v = !eid ? null : (base === "justes" ? (c.g.justes[eid] || 0) : (Number(c.g.pts[eid]) || 0));
+        var v;
+        if (!present) v = null;
+        else if (c.g.archive) { var pm = c.g.parMat[mat]; v = pm ? (base === "justes" ? (pm.justes || 0) : (Number(pm.pts) || 0)) : 0; }
+        else v = !eid ? 0 : (base === "justes" ? (c.g.justes[eid] || 0) : (Number(c.g.pts[eid]) || 0));
         var ratio = (v == null || !(c.max > 0)) ? 0 : Math.max(0, Math.min(1, v / c.max));
         somme += c.coef * ratio;
         det.push({ id: c.g.id, jeu: c.g.nom, pts: v == null ? "—" : arrondi(v, 2), max: arrondi(c.max, 2), coef: c.coef });
       });
-      var note = !eid ? null : (sc > 0 ? arrondi(20 * somme / sc, 2) : 0);
+      var note = !present ? null : (sc > 0 ? arrondi(20 * somme / sc, 2) : 0);
       var e = liste[mat] || {};
       return { mat: mat, nom: e.nom || "", prenom: e.prenom || "", eid: eid || "", equipe: eid ? ((K.equipes[eid] || {}).nom || "") : "", note: note, detail: det };
     });
@@ -150,7 +163,7 @@
     var id = "s" + Date.now().toString(36);
     var maj = {
       seance: { id: id, cid: cid, classeNom: cl.nom || cid, nom: nom, mode: mode, tailleMax: taille, ouverte: true, verrou: false, liste: cl.etudiants, date: TS },
-      presences: null, groupes: null, affect: null, notesPub: null,
+      presences: null, groupes: null, affect: null, notesPub: null, "prive/archives": null,
       equipes: null, "prive/equipes": null, liaisons: null,
       partie: { phase: "lobby" }, resultats: null, reponses: null, repondu: null, jeux: null, actions: null, "prive/jouees": null, "prive/jeux": null,
       jokers: null, jokersUse: null, effets: null, annonces: null, "config/sauvees": null, "config/elim": null, "config/tournoi": null, surveillance: null,
@@ -208,10 +221,36 @@
     maj["seance/verrou"] = true;
     return db.update("", maj);
   }
-  function rouvrirGroupes() {
-    if (jeuEnCours()) { alert("Un jeu est en cours : terminez-le d'abord."); return; }
-    if (!confirm("Rouvrir la formation des groupes ? Les équipes actuelles sont supprimées (et leurs points de jeu avec). À faire avant de jouer.")) return;
-    db.update("", { "seance/verrou": false, equipes: null, "prive/equipes": null, liaisons: null, affect: null, jeux: null, resultats: null, reponses: null, repondu: null, partie: { phase: "lobby" } });
+  /* Changer d'organisation en cours de séance (individuel ↔ groupes, taille des groupes).
+     Les jeux déjà joués sont archivés étudiant par étudiant : ils restent dans la note. */
+  function reorganiser(mode, taille) {
+    var S = K.seance; if (!S) return;
+    if (jeuEnCours()) { alert("Un jeu est en cours ou préparé : terminez-le (ou annulez sa préparation) d'abord."); return; }
+    taille = Math.max(2, Math.min(6, Number(taille) || 3));
+    var joues = jeuxJoues();
+    var txt = mode === "groupes" ? "Passer en groupes de " + taille + " étudiants maximum ? Les étudiants forment leurs nouveaux groupes sur leur téléphone, puis vous validez."
+      : "Passer en individuel ? Chaque étudiant connecté jouera seul (vous validez les joueurs).";
+    if (!confirm(txt + (joues.length ? "\n\nLes " + joues.length + " jeu(x) déjà joué(s) sont gardés dans la note de chaque étudiant." : ""))) return;
+    var maj = {}, eq = equipeDe(), t0 = Date.now();
+    joues.forEach(function (g, i) {
+      var key = "a" + (t0 + i).toString(36) + g.id, parMat = {};
+      Object.keys(eq).forEach(function (mat) {
+        var eid = eq[mat];
+        if (g.pts[eid] != null || g.justes[eid] != null) parMat[mat] = { pts: Number(g.pts[eid]) || 0, justes: g.justes[eid] || 0 };
+      });
+      maj["prive/archives/" + key] = { id: key, jeu: g.id, nom: g.nom + " — " + orgLabel(S), aScore: !!g.aScore, posees: g.posees, meilleur: g.meilleur, parMat: parMat, ordre: t0 + i };
+      var r = (K.reglNotes || {})[g.id];
+      if (r) { maj["prive/notesReglages/" + key] = r; maj["prive/notesReglages/" + g.id] = null; }
+    });
+    Object.keys(K.presences || {}).forEach(function (u) { maj["presences/" + u + "/groupe"] = null; maj["presences/" + u + "/prendre"] = null; });
+    Object.assign(maj, {
+      "seance/mode": mode, "seance/tailleMax": taille, "seance/verrou": false, groupes: null,
+      equipes: null, "prive/equipes": null, liaisons: null, affect: null, notesPub: null,
+      jeux: null, resultats: null, reponses: null, repondu: null, actions: null, partie: { phase: "lobby" },
+      surveillance: null, pontRep: null, carrRep: null, indicesRep: null, escalierSecu: null, "prive/jeux": null,
+      "config/joueurs": mode === "groupes" ? taille : 1, "config/nbEquipes": 2
+    });
+    db.update("", maj).then(function () { message(""); });
   }
   /* Changer le téléphone qui répond pour un groupe */
   function changerRepondant(eid, nouvelUid) {
@@ -381,14 +420,21 @@
       h = '<div class="cl-seance-info"><b>' + E(S.nom) + '</b><span>' + E(S.classeNom) + ' · ' + (S.mode === "groupes" ? "groupes de " + S.tailleMax + " max." : "individuel") + '</span>' +
         '<span>' + nP + ' / ' + Object.keys(S.liste || {}).length + ' étudiants connectés</span>' +
         '<span>' + (S.verrou ? "🔒 " + (S.mode === "groupes" ? "groupes validés" : "joueurs validés") : "🟢 connexions ouvertes") + '</span></div>' +
-        '<div class="rangee">' + (S.verrou ? '<button class="btn" id="cl-rouvrir">↩️ Rouvrir ' + (S.mode === "groupes" ? "les groupes" : "les inscriptions") + '</button>' :
-          '<button class="btn btn-or" id="cl-valider">✅ Valider ' + (S.mode === "groupes" ? "les groupes" : "les joueurs") + ' et passer aux jeux</button>') +
+        '<div class="rangee">' + (S.verrou ? "" : '<button class="btn btn-or" id="cl-valider">✅ Valider ' + (S.mode === "groupes" ? "les groupes" : "les joueurs") + ' et passer aux jeux</button>') +
         '<button class="btn btn-danger" id="cl-fermer">⏹ Fermer la séance</button></div>' +
+        '<div class="cl-reorg"><b>🔄 Organisation des prochains jeux</b>' +
+          '<div class="rangee"><select id="cl-reorg-mode" class="btn"><option value="individuel"' + (S.mode !== "groupes" ? " selected" : "") + '>Individuel</option>' +
+          '<option value="groupes"' + (S.mode === "groupes" ? " selected" : "") + '>Groupes formés par les étudiants</option></select>' +
+          '<label class="note">taille max. <input type="number" id="cl-reorg-taille" min="2" max="6" value="' + (S.tailleMax || 2) + '" class="btn" style="width:64px"></label>' +
+          '<button class="btn" id="cl-reorg">Appliquer</button></div>' +
+          '<p class="note">Entre deux jeux : par exemple un jeu en individuel, puis le suivant en groupes de 2. Les points déjà gagnés restent dans la note.</p></div>' +
         '<p class="note">Les étudiants scannent le QR code de la salle d\'attente (bouton « 📱 Salle d\'attente » des jeux) puis choisissent leur nom.</p>';
     }
-    var z = $("cl-seance"); if (z.getAttribute("data-h") !== h) { z.setAttribute("data-h", h); z.innerHTML = h; }
+    var z = $("cl-seance"), ae = document.activeElement;
+    if (ae && z.contains(ae) && /SELECT|INPUT/.test(ae.tagName)) return;   /* ne pas gêner un choix en cours */
+    if (z.getAttribute("data-h") !== h) { z.setAttribute("data-h", h); z.innerHTML = h; }
     if ($("cl-valider")) $("cl-valider").onclick = function () { construireEquipes(false); };
-    if ($("cl-rouvrir")) $("cl-rouvrir").onclick = rouvrirGroupes;
+    if ($("cl-reorg")) $("cl-reorg").onclick = function () { reorganiser($("cl-reorg-mode").value, $("cl-reorg-taille").value); };
     if ($("cl-fermer")) $("cl-fermer").onclick = fermerSeance;
     $("cl-nouvelle").open = !S || !S.ouverte;
   }
@@ -463,7 +509,7 @@
     var z = $("cl-notes"), S = K.seance;
     if (!S) { z.innerHTML = '<p class="note">—</p>'; return; }
     var ae = document.activeElement; if (ae && z.contains(ae) && ae.tagName === "INPUT") return;   /* ne pas gêner la saisie */
-    var N = calculNotes(), tous = jeuxJoues(), base = N.base;
+    var N = calculNotes(), tous = colonnes(), base = N.base;
     var h = '<div class="rangee"><label class="champ">Base de la note<select id="cl-base" class="btn">' +
       '<option value="points"' + (base === "points" ? " selected" : "") + '>Points obtenus dans les jeux</option>' +
       '<option value="justes"' + (base === "justes" ? " selected" : "") + '>Bonnes réponses (sur le nombre de questions posées)</option></select></label></div>';
@@ -539,7 +585,7 @@
     ecoute("prive/classes", "classes"); ecoute("prive/historique", "historique"); ecoute("seance", "seance");
     ecoute("presences", "presences"); ecoute("groupes", "groupes"); ecoute("equipes", "equipes"); ecoute("prive/equipes", "codes");
     ecoute("liaisons", "liaisons"); ecoute("jeux", "jeux"); ecoute("resultats", "resultats"); ecoute("partie", "partie");
-    ecoute("affect", "affect"); ecoute("prive/notesReglages", "reglNotes"); ecoute("config", "config");
+    ecoute("affect", "affect"); ecoute("prive/notesReglages", "reglNotes"); ecoute("config", "config"); ecoute("prive/archives", "archives");
     if (minuteur) clearInterval(minuteur);
     minuteur = setInterval(rendreBientot, 4000);   /* statut « connecté » */
   };
