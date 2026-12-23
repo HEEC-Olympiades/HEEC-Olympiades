@@ -10,7 +10,7 @@
   var db = OLY.db, TS = db.TS;
   function $(id) { return document.getElementById(id); }
   function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  var ECOLES_DEFAUT = "FEG Marrakech | FEGM | 6\nFEG El Kelâa | FEGK | 6\nENCG Marrakech | ENCG | 6\nHEEC Marrakech | HEEC | 6";
+  var ECOLES_DEFAUT = "ENCG Marrakech | ENCG | 6\nFEG El Kelâa des Sraghna | FEGK | 6\nFEG Marrakech | FEGM | 6\nHEEC Marrakech | HEEC | 6";
   var DEFAUT = { evenement: "2026-12-29T09:00", heureFin: "13:00", lieu: "HEEC Marrakech" };
   var S = { cfg: null, ecoles: null, insc: {}, noms: {}, equipes: {} };
 

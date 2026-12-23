@@ -484,7 +484,7 @@
     var eqs = OLY.listeEquipes(etat.equipes), cfg = etat.config || {}, el = cfg.elim || {};
     if (document.activeElement !== $("nb-equipes") && eqs.length) $("nb-equipes").value = eqs.length;
     if (document.activeElement !== $("ecoles")) {
-      var txtE = cfg.ecoles != null ? cfg.ecoles : "FEG Marrakech | FEGM | 6\nFEG El Kelâa | FEGK | 6\nENCG Marrakech | ENCG | 6\nHEEC Marrakech | HEEC | 6";
+      var txtE = cfg.ecoles != null ? cfg.ecoles : "ENCG Marrakech | ENCG | 6\nFEG El Kelâa des Sraghna | FEGK | 6\nFEG Marrakech | FEGM | 6\nHEEC Marrakech | HEEC | 6";
       if ($("ecoles").value !== txtE) $("ecoles").value = txtE;
     }
     if (document.activeElement !== $("nb-joueurs")) $("nb-joueurs").value = Number(cfg.joueurs) || 3;

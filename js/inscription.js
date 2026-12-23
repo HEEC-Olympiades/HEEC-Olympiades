@@ -12,7 +12,7 @@
   function E(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function qa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
 
-  var ECOLES_DEFAUT = "FEG Marrakech | FEGM | 6\nFEG El Kelâa | FEGK | 6\nENCG Marrakech | ENCG | 6\nHEEC Marrakech | HEEC | 6";
+  var ECOLES_DEFAUT = "ENCG Marrakech | ENCG | 6\nFEG El Kelâa des Sraghna | FEGK | 6\nFEG Marrakech | FEGM | 6\nHEEC Marrakech | HEEC | 6";
   var DEFAUT = { evenement: "2026-12-29T09:00", heureFin: "13:00", lieu: "HEEC Marrakech" };
   var INDICES = [
     "Avancez… mais sachez vous arrêter à temps.",
@@ -23,9 +23,7 @@
     "Chaque pas compte. Certains plus que d'autres."
   ];
   var MATIERES = ["Comptabilité", "Analyse financière", "Finance d'entreprise", "Fiscalité", "Mathématiques financières", "Marchés financiers"];
-  var IDEES = ["Les Fonds Propres", "Cash Flow Squad", "Les Amortis", "Team EBITDA", "Effet de Levier", "Les Dividendes", "Bull Run",
-    "Les Actifs Courants", "Seuil de Rentabilité", "Les Golden Shares", "Black Swans", "Taux Zéro", "Les Liquidités", "Return on Brains",
-    "Les Comptes Justes", "Bilan Positif", "Les Capitaux Patients", "Marge Nette", "Les Haussiers", "Plus-Value", "Les Provisions", "Free Cash Flow"];
+  var IDEES = ["Les Intouchables", "Les Indomptables", "Les Insaisissables", "Trio Infernal", "Les Trois Mousquetaires", "Les Derniers Debout", "Les Survivants", "Feu Vert", "Sang-Froid", "Zéro Faute", "Les Cerveaux en Feu", "Les Stratèges", "Les Têtes Chercheuses", "Les Électrons Libres", "Échec et Mat", "Plan B", "Code Rouge", "Mission Accomplie", "Les Outsiders", "Les Imbattables", "Les Increvables", "Les Audacieux", "Les Visionnaires", "Les Alchimistes", "Les Magiciens du Chiffre", "Les Ninjas du Bilan", "Les Rois du Calcul", "Les Génies du Chrono", "Les Fous du Chrono", "Les Lions de l'Atlas", "Les Faucons de Marrakech", "Les Gazelles Rapides", "Les Fennecs", "Les Aigles Royaux", "Les Phénix", "Les Titans", "Les Samouraïs", "Les Comètes", "Les Météores", "Les Ombres", "Les Fantômes du Classement", "Le Triangle d'Or", "Les As de Cœur", "Le Dernier Round", "Les Survivants du 29", "Les Joueurs de l'Ombre", "Les Conquérants", "Les Pionniers", "Les Sans Limites", "Team Sang-Froid", "Cash Flow Squad", "Effet de Levier", "Les Bilans Positifs", "Les Haussiers", "Les Dividendes", "Return on Brains"];
   var MOTS_A_VERIFIER = ["con", "conne", "connard", "connasse", "pute", "putain", "merde", "encul", "salop", "nique", "niqu", "batard", "bâtard", "bordel",
     "chienne", "pd", "fdp", "ntm", "tg", "zebi", "zeb", "zab", "9a7ba", "qahba", "kahba", "7mar", "hmar", "zamel", "zml", "tabon", "t9wad", "fuck", "shit", "bitch", "dick", "sex", "porn"];
   function sansAccents(t) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
