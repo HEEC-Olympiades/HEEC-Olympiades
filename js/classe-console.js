@@ -95,6 +95,11 @@
       var parQ = {}, justes = {}, posees = {};
       Object.keys(S.equipes).forEach(function (eid) { justes[eid] = 0; posees[eid] = lids.length; });
       lids.forEach(function (l) { var r = (K.resultats[l] || {}).equipes || {}; Object.keys(r).forEach(function (eid) { if (r[eid].correct) justes[eid] = (justes[eid] || 0) + 1; }); });
+      if (id === "inseparables") {   /* questions de binôme : chaque binôme a joué à son rythme */
+        var mx = 0; Object.keys(S.equipes).forEach(function (eid) { justes[eid] = Number(S.equipes[eid].reussites) || 0; mx = Math.max(mx, Number(S.equipes[eid].manches) || 0); });
+        Object.keys(S.equipes).forEach(function (eid) { posees[eid] = mx; });
+        lids = new Array(mx);
+      }
       var pts;
       if (J.aScore) pts = OLY.scoreJeu(id, S);
       else { pts = {}; Object.keys(S.equipes).forEach(function (eid) { pts[eid] = justes[eid] || 0; }); }
@@ -167,7 +172,7 @@
       equipes: null, "prive/equipes": null, liaisons: null,
       partie: { phase: "lobby" }, resultats: null, reponses: null, repondu: null, jeux: null, actions: null, "prive/jouees": null, "prive/jeux": null,
       jokers: null, jokersUse: null, effets: null, annonces: null, "config/sauvees": null, "config/elim": null, "config/tournoi": null, surveillance: null,
-      pontRep: null, carrRep: null, indicesRep: null, escalierSecu: null, "prive/notesReglages": null,
+      pontRep: null, carrRep: null, indicesRep: null, escalierSecu: null, insepRep: null, "prive/notesReglages": null,
       "config/titre": nom, "config/sousTitre": (cl.nom || "") + " — " + dateFr(), "config/jokersActifs": false,
       "config/joueurs": mode === "groupes" ? taille : 1, "config/nbEquipes": 2,
       "config/phasesJeux": { p1: ["libre", "soleil", "battle", "billes", "carrousel", "biscuits", "cartes", "sablier"], p2: ["corde", "indices", "escalier", "pont", "face"] }
@@ -322,7 +327,7 @@
       "seance/mode": mode, "seance/tailleMax": taille, "seance/verrou": false, groupes: null,
       equipes: null, "prive/equipes": null, liaisons: null, affect: null, notesPub: null,
       jeux: null, resultats: null, reponses: null, repondu: null, actions: null, partie: { phase: "lobby" },
-      surveillance: null, pontRep: null, carrRep: null, indicesRep: null, escalierSecu: null, "prive/jeux": null,
+      surveillance: null, pontRep: null, carrRep: null, indicesRep: null, escalierSecu: null, insepRep: null, "prive/jeux": null,
       "config/joueurs": mode === "groupes" ? taille : 1, "config/nbEquipes": 2
     });
     if (mode === "groupes") majGroupes(maj, taille);   /* groupes A, B, C… créés tout de suite pour les étudiants connectés */
@@ -541,7 +546,9 @@
       var eids = Object.keys(K.equipes || {}).sort();
       h += '<div class="cl-equipes">' + eids.map(function (eid) {
         var eq = K.equipes[eid], et = eq.etus || {}, mats = Object.keys(et).map(function (k) { return et[k]; });
-        var repU = Object.keys((K.liaisons || {})[eid] || {}).map(function (c) { return K.liaisons[eid][c]; })[0];
+        /* téléphone répondant : celui que la console a désigné (affectation) ; à défaut, la liaison */
+        var repU = Object.keys(K.affect || {}).filter(function (u) { var a = K.affect[u]; return a && a.eid === eid && a.role === "repondant" && a.seance === S.id; })[0] ||
+          Object.keys((K.liaisons || {})[eid] || {}).map(function (c) { return K.liaisons[eid][c]; })[0];
         var repAbsent = !repU || !enLigne(pres[repU]);
         return '<div class="cl-eq"><div class="cl-eq-t"><b>' + E(OLY.num3(eq.num)) + '</b> ' + E(eq.nom) + '</div><ul>' + mats.map(function (m) {
           var u = parMat[m], p = u && pres[u], rep = u && u === repU, dem = p && p.prendre && db.now() - p.prendre < 60000 && !rep;
@@ -674,6 +681,13 @@
 
   OLY.classeNotes = calculNotes;   /* pour les tests */
   /* appelé par la console quand on prépare un jeu alors qu'aucun joueur n'est encore validé */
+  /* Les Inséparables : étudiants d'une équipe (connectés, sauf si « tous ») avec leur prénom */
+  OLY.insepMembres = function (eid, tous) {
+    var S = K.seance || {}, aff = K.affect || {}, pres = K.presences || {}, liste = S.liste || {};
+    return Object.keys(aff).filter(function (u) { var a = aff[u]; return a && a.eid === eid && a.seance === S.id && pres[u] && (tous || enLigne(pres[u])); })
+      .map(function (u) { var e = liste[pres[u].mat] || {}; return { u: u, n: String(e.prenom || e.nom || pres[u].mat).split(" ")[0], mat: pres[u].mat }; })
+      .sort(function (a, b) { return a.n.localeCompare(b.n, "fr"); });
+  };
   OLY.classeValider = function (ensuite) {
     var S = K.seance;
     if (!S || !S.ouverte) { alert("Ouvrez d'abord une séance : onglet 🎓 Classe, « Ouvrir une nouvelle séance »."); return; }

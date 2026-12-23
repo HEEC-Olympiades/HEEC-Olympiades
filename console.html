@@ -17,6 +17,7 @@
         <button class="actif" data-vue="phase1"><span>1</span>Phase 1</button>
         <button data-vue="phase2"><span>2</span>Phase 2</button>
         <button data-vue="ecran">📺 Écran &amp; son</button>
+        <button data-vue="inscriptions">📝 Inscriptions <span class="badge-noms badge-insc cache" id="insc-badge"></span></button>
         <button data-vue="equipes">👥 Équipes</button>
         <button data-vue="questions">❓ Questions</button>
         <button data-vue="jokers">🃏 Jokers</button>
@@ -26,6 +27,7 @@
       <div class="cs-acces">
         <span class="cs-connectees" id="cs-connectees" title="Téléphones connectés"></span>
         <button class="btn btn-petit" id="ouvrir-arene" title="Ouvrir l'écran arène">🖥️ Arène</button>
+        <button class="btn btn-petit" id="btn-theme" title="Thème de l'écran projeté (arène)">🎨 Thème</button>
         <button class="btn btn-petit" id="ouvrir-surveillance" title="Surveillance des téléphones">🕵️</button>
         <button class="btn btn-petit" id="ouvrir-bots" title="Équipes virtuelles">🤖</button>
         <button class="btn btn-petit btn-or" id="ouvrir-deroule">📋 Déroulé</button>
@@ -287,6 +289,37 @@
       </section>
 
       <!-- ================= Réglages ================= -->
+      <section class="cs-vue cache" id="v-inscriptions">
+        <div class="cs-grille2 cs-large-droite">
+          <div class="cs-carte">
+            <h3>📝 Formulaire d'inscription des équipes</h3>
+            <div class="ic-etat" id="ic-etat"></div>
+            <div class="rangee" style="margin:8px 0 14px"><button class="btn btn-vert" id="ic-ouvrir">Ouvrir les inscriptions</button><button class="btn btn-danger" id="ic-fermer">Fermer les inscriptions</button></div>
+            <h3>Lien à envoyer aux étudiants</h3>
+            <input class="btn" id="ic-lien" readonly style="width:100%;text-align:left;font-size:13px">
+            <div class="rangee" style="margin:6px 0 14px">
+              <button class="btn btn-petit btn-or" id="ic-copier">📋 Copier le lien</button>
+              <button class="btn btn-petit" id="ic-voir">👁️ Ouvrir le formulaire</button>
+              <button class="btn btn-petit" id="ic-affiche">🖨️ Affiche avec QR code</button>
+            </div>
+            <div class="ic-qr" id="ic-qr"></div>
+            <h3>L'évènement (affiché sur le formulaire)</h3>
+            <div class="grille-champs">
+              <label>Date et heure de début<input type="datetime-local" id="ic-evt" class="btn"></label>
+              <label>Heure de fin<input type="time" id="ic-hfin" class="btn"></label>
+              <label>Lieu<input id="ic-lieu" class="btn" maxlength="60"></label>
+              <label>Clôture automatique (facultatif)<input type="datetime-local" id="ic-fin" class="btn"></label>
+            </div>
+            <p class="note">Les écoles et le nombre de places viennent de l'onglet 👥 Équipes (« Nom de l'école | Préfixe | Nombre d'équipes »). Le formulaire n'impose pas de limite : si une école a plus d'inscrits que d'équipes prévues, le tableau le signale, et vous pouvez ajouter des équipes à cette école.</p>
+          </div>
+          <div class="cs-carte">
+            <div class="rangee" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Équipes inscrites</h3>
+              <div class="rangee"><button class="btn btn-petit" id="ic-excel">⬇️ Excel</button><button class="btn btn-petit btn-vert" id="ic-transferer">➜ Transférer vers les équipes</button></div></div>
+            <div class="ic-compteurs" id="ic-compteurs"></div>
+            <div id="ic-tableau"></div>
+          </div>
+        </div>
+      </section>
       <section class="cs-vue cache" id="v-reglages">
         <div class="cs-grille2">
           <div class="cs-carte" id="o-reglages">
@@ -352,5 +385,7 @@
   <script src="js/sons.js"></script>
   <script src="js/lib/xlsx.mini.min.js"></script>
   <script src="js/console.js"></script>
+  <script src="js/lib/qrcode.js"></script>
+  <script src="js/console-inscriptions.js"></script>
 </body>
 </html>

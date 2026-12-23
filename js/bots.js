@@ -152,16 +152,18 @@
           db.set("carrRep/" + eid + "/" + Qc.lid, { choix: ch, at: TS }).then(function () { noter(eid, "Carrousel : réponse " + ch); }).catch(function () {});
         });
       }
-      /* 4 ter. Les Indices : valider après un nombre d'indices au hasard */
+      /* 4 ter. Les Indices : une tentative par indice (plus de chances de trouver quand les indices s'accumulent) */
       if (p.phase === "indices" && p.jeu === "indices" && S && S.equipes && S.equipes[eid] && !S.equipes[eid].exempt) {
-        var Ci = S.courant || {}, m0 = (Ci.reveles || {})[0], mi = etat.mots[(S.file || [])[Ci.k]];
-        if (Ci.lid && typeof m0 === "number" && mi) {
-          var di = (Number(OLY.cfgJeu("indices", S).dureeIndice) || 60) * 1000, niv = Math.min(Ci.nbIndices || 1, 1 + Math.floor(Math.random() * Math.random() * (Ci.nbIndices || 1)));
-          planifier(eid, "ind:" + Ci.lid, Math.max(0, m0 + (niv - 1) * di + hasard(2000, Math.min(di - 500, 9000)) - now), function () {
-            if (Math.random() * 100 < (Number(R.sans) || 0)) { noter(eid, "Indices : pas de réponse"); return; }
-            var ok = Math.random() * 100 < (Number(R.acc) || 70);
-            var txt = ok ? (Math.random() < 0.3 ? mi.mot.toLowerCase() + "s" : mi.mot) : ["je ne sais pas", "fournisseur", "stock", "logistique"][Math.floor(Math.random() * 4)];
-            db.set("indicesRep/" + Ci.lid + "/" + eid, { texte: txt, at: TS }).then(function () { noter(eid, "Indices : « " + txt + " »"); }).catch(function () {});
+        var Ci = S.courant || {}, ni = Number(Ci.n) || 0, ti = (Ci.reveles || {})[ni], mi = etat.mots[(S.file || [])[Ci.k]], sti = S.equipes[eid];
+        var finiD = (Ci.trouve || {})[eid] || (sti.duel != null && (Ci.dres || {})[sti.duel]) || ((Ci.tentes || {})[eid] || {})[ni];
+        if (Ci.lid && typeof ti === "number" && mi && !finiD) {
+          var di = (Number(OLY.cfgJeu("indices", S).dureeIndice) || 60) * 1000;
+          planifier(eid, "ind:" + Ci.lid + ":" + ni, Math.max(0, ti + hasard(2500, Math.min(di - 1500, 12000)) - now), function () {
+            if (Math.random() * 100 < (Number(R.sans) || 0)) { noter(eid, "Indices : pas de tentative"); return; }
+            var chance = Math.min(0.9, ((Number(R.acc) || 70) / 100) * (0.35 + 0.25 * ni));
+            var ok = Math.random() < chance;
+            var txt = ok ? (Math.random() < 0.3 ? mi.mot.toLowerCase() + "s" : mi.mot) : ["je ne sais pas", "fournisseur", "stock", "logistique", "client", "marge"][Math.floor(Math.random() * 6)];
+            db.set("indicesRep/" + Ci.lid + "/" + eid + "/" + ni, { texte: txt, at: TS }).then(function () { noter(eid, "Indices (indice " + (ni + 1) + ") : « " + txt + " »"); }).catch(function () {});
           });
         }
       }

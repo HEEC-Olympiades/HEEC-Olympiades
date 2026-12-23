@@ -203,13 +203,12 @@
     { type: "liste", titre: "Comment jouer", lignes: [
       "⚔️ Duels selon le tableau du tournoi, mais toutes les équipes jouent en même temps, sur les mêmes mots",
       "💡 Un mot à deviner (un métier, un concept, un outil…) : un premier indice s'affiche",
-      "⏱️ Toutes les {dureeIndice} s, un nouvel indice apparaît ({nbIndices} au plus)",
-      "📱 Tapez votre réponse sur le téléphone et validez quand vous êtes sûrs"] },
-    { type: "liste", titre: "Une seule tentative !", lignes: [
-      "🎯 Plus vous validez tôt, plus vous marquez : {pointsIndices}",
-      "❌ Réponse fausse : 0 point pour ce mot, et plus de seconde chance",
-      "✍️ Les accents, majuscules et petites fautes de frappe sont tolérés ; le jury tranche en cas de doute",
-      "➡️ Le mot est révélé dès que toutes les équipes ont validé, ou après le dernier indice"] },
+      "📱 À chaque indice, chaque équipe a UNE tentative : tapez votre réponse sur le téléphone ({dureeIndice} s par indice)"] },
+    { type: "liste", titre: "Une tentative par indice", lignes: [
+      "✅ Une équipe du duel trouve : elle marque les points de l'indice ({pointsIndices}) et le duel passe au mot suivant",
+      "❌ Les deux équipes se trompent : un nouvel indice apparaît, et chacune retente sa chance ({nbIndices} indices au plus)",
+      "🔚 Personne n'a trouvé après le dernier indice : le mot est dévoilé, 0 point pour tout le monde",
+      "✍️ Les accents, majuscules et petites fautes de frappe sont tolérés ; le jury tranche en cas de doute"] },
     { type: "liste", titre: "La victoire", lignes: [
       "🔤 {nbMots} mots au total",
       "🏆 Dans chaque duel, l'équipe qui a le plus de points se qualifie",
@@ -297,6 +296,21 @@
     { type: "pret", titre: "Prêts ?", sous: "La main sur le buzzer", lignes: [] }
   ];
 
+  R.inseparables = [
+    { type: "titre", titre: "Les Inséparables", sous: "Ensemble… ou rien", lignes: [] },
+    { type: "liste", titre: "Comment jouer", lignes: [
+      "👥 Vous jouez avec votre binôme, mais chacun sur SON téléphone",
+      "🔀 À chaque manche, chaque étudiant reçoit une question DIFFÉRENTE : de celle de son partenaire et de celles de tous les autres",
+      "🤫 Inutile de regarder l'écran du voisin : personne n'a la même question",
+      "⏱️ Même chrono pour tout le monde, puis révélation commune à l'écran"] },
+    { type: "liste", titre: "Les points", lignes: [
+      "💞 Les deux membres répondent juste : le binôme marque {pointsPaire} points",
+      "💔 Un seul se trompe (ou ne répond pas) : le lien se brise, 0 point pour le binôme",
+      "{?bonusSerie}🔥 Réussites d'affilée : +{bonusSerie} point(s) de bonus par manche de série",
+      "🔁 Après chaque révélation, nouvelle question pour tous, pendant {tempsMaxMin} minutes"] },
+    { type: "pret", titre: "Prêts ?", sous: "Votre partenaire compte sur vous", lignes: [] }
+  ];
+
   /* ---------- Démonstration : une question d'exemple et ce qui se passe ensuite ---------- */
   var QD = {
     tn: { texte: "La trésorerie nette est égale à :", options: { A: "FR − BFR", B: "BFR − FR", C: "FR + BFR", D: "Capitaux propres − Dettes" }, bonne: "A", module: "Diagnostic financier", niveau: 1 },
@@ -316,8 +330,9 @@
     carrousel: { q: "roe", lignes: ["🎠 Le manège tourne : chaque équipe reçoit ses propres questions sur son téléphone", "✅ Réponse C : +1 bonne réponse… il en faut {justesRequises} pour quitter le manège", "🚪 L'équipe entre alors dans la première salle ouverte", "❌ Erreur : quelques secondes de pénalité avant la question suivante"] },
     corde: { q: "van", lignes: ["⚔️ Deux équipes face à face reçoivent la même question", "✅ Réponse B : une seule équipe a juste ? Elle tire la corde d'un cran", "⚡ Les deux ont juste ? La plus rapide tire", "🏁 À la fin du chrono, l'équipe qui a tiré le plus loin se qualifie"] },
     indices: { mot: { indices: ["Je reviens chaque année", "Je dépends du résultat de l'exercice", "L'assemblée générale décide de mon montant", "Je rémunère l'actionnaire"], mot: "DIVIDENDE" },
-               lignes: ["🔎 Les indices apparaissent un par un, du plus vague au plus précis", "⌨️ Chaque équipe tape sa réponse une seule fois", "🏆 Trouvé au 1er indice : le plus de points ; au dernier : le moins", "❌ Réponse fausse : 0 point pour ce mot"] },
+               lignes: ["🔎 Indice 1 : chaque équipe tente sa chance une fois", "❌ « Bénéfice » et « Impôt » : les deux ont faux… indice 2 !", "✅ À l'indice 3, l'équipe A tape « dividende » : elle marque et le duel passe au mot suivant", "🔚 Si personne ne trouve au dernier indice, le mot est dévoilé"] },
     escalier: { q: "audit", lignes: ["📱 Les 4 équipes répondent à la même question", "✅ Réponse C (l'affirmation FAUSSE) : +1 marche", "⬇️ Erreur : vous redescendez · 💥 trop d'erreurs : chute", "🔒 Une fois dans le jeu, vous pouvez sécuriser votre marche"] },
+    inseparables: { q: "roe", lignes: ["📱 Sara reçoit cette question… Omar, son binôme, en reçoit une autre", "✅ Sara répond C (juste) · ✅ Omar répond juste à la sienne : 💞 +{pointsPaire} points", "❌ Si Omar s'était trompé : 💔 le lien se brise, 0 point pour le binôme", "🔀 À la question suivante, chacun reçoit une nouvelle question, toujours différente"] },
     pont: { q: "liq", lignes: ["📱 Chaque équipe avance à son rythme, avec ses propres questions", "✅ Réponse D : vous avancez d'une dalle", "❌ Erreur : nouvelle question sur la même dalle… qui se fissure", "💥 Trop d'erreurs sur une dalle : la vitre se brise"] },
     face: { q: "medaf", lignes: ["🔢 « QUESTION N° 1 » s'affiche, puis 3 secondes de compte à rebours", "📖 Lecture de la question, puis le buzzer s'active", "🔴 Le plus rapide à buzzer répond : réponse B, le point est pour lui", "➡️ S'il se trompe, la main passe au suivant"] }
   };
@@ -408,6 +423,7 @@
     cartes: '<div class="sc-cartes"><span class="sc-carte">🂠</span><span class="sc-epee">⚔️</span><span class="sc-carte b">🂠</span></div>',
     corde: '<div class="sc-corde"><span class="sc-eq">A</span><div class="sc-fil"><b></b></div><span class="sc-eq">B</span></div>',
     pont: '<div class="sc-pont"><i></i><i></i><i class="casse"></i><i></i><i></i></div>',
+    inseparables: '<div class="sc-insep"><span>📱</span><b>💞</b><span>📱</span></div>',
     sablier: '<div class="sc-sablier">⏳</div>',
     face: '<div class="sc-face"><span>BUZZ</span><span class="b">BUZZ</span></div>'
   };

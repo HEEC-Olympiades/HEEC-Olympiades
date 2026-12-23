@@ -235,6 +235,7 @@
     var total = OLY.totaux(etat.equipes, etat.resultats, etat.jeux)[moi.eid] || 0;
     var p = etat.partie || {}, S = p.jeu && etat.jeux[p.jeu], info = "";
     if (S && S.equipes && S.equipes[moi.eid]) info = OLY.JEUX[p.jeu].entete(S, moi.eid, etat.equipes);
+    var serieTel = S && S.equipes && S.equipes[moi.eid] && OLY.JEUX_SERIE && OLY.JEUX_SERIE.indexOf(p.jeu) >= 0 ? Number(S.equipes[moi.eid].serie) || 0 : 0;
     var mesJk = OLY.jokersDe(etat.jokers, moi.eid), md = (p.mods || {});
     var etatsJk = (md.double && md.double[moi.eid] ? '<span class="jk-actif">✖️2 activé</span>' : "") + (md.passe && md.passe[moi.eid] ? '<span class="jk-actif">⏭️ passe activée</span>' : "");
     if (p.jeu === "biscuits" && S && S.equipes && S.equipes[moi.eid] && S.equipes[moi.eid].maxFissures && !S.equipes[moi.eid].casse && p.phase !== "action") {
@@ -244,7 +245,7 @@
     return '<div class="tel-entete"><div class="num">' + OLY.numEq(eq) + '</div>' +
       (moi.spectateur ? "" : '<button class="btn-aide' + (aideEnCours ? " envoyee" : "") + '" data-aide="1">' + (aideEnCours ? "🆘 Demandée" : "🆘 Aide") + '</button>') +
       (mesJk.length ? '<button class="btn-jokers" data-tray="1">🃏 ' + mesJk.length + '</button>' : "") +
-      '<div class="nom">' + E(eq.nom || "") + '<br><b>' + (info ? E(info) : total + ' pts') + '</b></div></div>' + etatsJk;
+      '<div class="nom">' + E(eq.nom || "") + '<br><b>' + (info ? E(info) : total + ' pts') + '</b>' + (serieTel >= 2 ? '<span class="serie-tel' + (serieTel >= 5 ? " feu" : "") + '">🔥 série de ' + serieTel + '</span>' : "") + '</div></div>' + etatsJk;
   }
 
   function vueAttente(titre, texte, negatif) {
@@ -288,6 +289,53 @@
     db.set("pontRep/" + moi.eid + "/" + Q.lid, { choix: L, at: TS }).catch(function () { delete pontEnvoye[Q.lid]; rendre(true); });
   }
 
+  /* ---------- Les Inséparables : chaque étudiant a SA question ; le binôme marque si tous ont juste ---------- */
+  var insepEnvoye = {}, insepVibre = {};
+  function verdictInsep(d, me) {
+    var h = d.correct ? '<div class="ins-verdict uni"><div class="ins-coeur">💞</div><b>INSÉPARABLES !</b><span>+' + (d.points || 0) + ' pts' + ((d.serie || 0) > 1 ? ' · 🔥 série de ' + d.serie : "") + '</span></div>'
+                      : '<div class="ins-verdict brise"><div class="ins-coeur">💔</div><b>Le binôme se brise…</b><span>0 point pour cette question</span></div>';
+    var mb = d.membres || {}, ordre = Object.keys(mb).sort(function (a, b) { return (b === me) - (a === me); });
+    return h + '<ul class="ins-detail">' + ordre.map(function (u) {
+      var x = mb[u], vous = u === me, ic = x.correct ? "✅" : x.sansReponse ? "⏱️" : "❌";
+      var txt = vous ? (x.correct ? "Vous avez répondu juste (" + E(x.choix) + ")" : x.sansReponse ? "Vous n'avez pas répondu à temps — bonne réponse : <b>" + E(x.bonne || "?") + "</b>" : "Votre réponse : " + E(x.choix) + " — bonne réponse : <b>" + E(x.bonne || "?") + "</b>")
+        : E(x.n) + (x.correct ? " a répondu juste" : x.sansReponse ? " n'a pas répondu à temps" : " s'est trompé(e)");
+      return '<li class="' + (x.correct ? "ok" : "ko") + (vous ? " vous" : "") + '"><span>' + ic + '</span><span>' + txt + '</span></li>';
+    }).join("") + '</ul>';
+  }
+  function vueInsep(p, S) {
+    var me = db.uid(), Q = (S.q || {})[me], M = S.manche || {}, eqM = ((M.eq || {})[moi.eid]) || [], st = (S.equipes || {})[moi.eid] || {};
+    var autres = eqM.filter(function (m) { return m.u !== me; });
+    var h = entete() + '<div class="ins-tel-tete"><span>💞 Question <b>' + (p.numero || 1) + (p.total ? ' / ' + p.total : "") + '</b></span><span><b>' + (st.points || 0) + '</b> pts' +
+      ((st.serie || 0) > 1 ? ' · 🔥 série ' + st.serie : "") + '</span></div>';
+    if (p.phase === "insep_q") {
+      if (!Q || Q.lid !== p.lid) return h + '<div class="attente"><div class="gros">⏳</div><div class="centre">Pas de question pour vous cette fois : vous n\'étiez pas connecté(e) quand elle a commencé. Vous jouerez à la suivante !</div></div>';
+      var rep = S.repondus || {}, env = insepEnvoye[p.lid] || (rep[me] === p.lid ? "✔" : null), restent = autres.filter(function (m) { return rep[m.u] !== p.lid; });
+      var puce = function (nom, fait, vous) { return '<span class="ins-puce' + (fait ? " fait" : "") + (vous ? " vous" : "") + '"><b>' + E(nom) + '</b><small>' + (fait ? "✔ a répondu" : "⏳ réfléchit…") + '</small></span>'; };
+      h += '<div class="ins-binome">' + [puce("Vous", !!env, true)].concat(autres.map(function (m) { return puce(m.n, rep[m.u] === p.lid); })).join('<span class="ins-lien">🔗</span>') + '</div>';
+      if (!env) h += '<div class="ins-consigne">Votre question est <b>différente</b> de celle de ' + E(autres.map(function (m) { return m.n; }).join(" et ") || "votre binôme") + '. Pour marquer, il faut que <b>vous ayez juste tous les ' + (eqM.length > 2 ? eqM.length : "deux") + '</b>.</div>';
+      var q = Q.question || {};
+      h += '<div class="tel-q-texte">' + E(q.texte || "") + '</div><div class="chrono-tel" id="tchrono"></div>';
+      if (env) return h + '<div class="attente"><div class="centre">Réponse <b>' + E(env) + '</b> envoyée.<br>' +
+        (restent.length ? "En attente de " + E(restent.map(function (m) { return m.n; }).join(" et ")) + "…" : "Tout le binôme a répondu. Révélation à la fin du chrono…") + '</div></div>';
+      if (OLY.restantMs(p) <= 0) return h + '<div class="attente"><div class="gros negatif">⏱️</div><div class="centre">Temps écoulé !</div></div>';
+      return h + '<div class="tel-options">' + Object.keys(q.options || {}).map(function (L) {
+        return '<button class="tel-option" data-l="' + L + '" data-insep="' + L + '"><span class="lettre">' + L + '</span><span>' + E(q.options[L]) + '</span></button>';
+      }).join("") + '</div>';
+    }
+    /* révélation */
+    var r = (((etat.resultats || {})[p.lid] || {}).equipes || {})[moi.eid];
+    if (!r) return h + '<div class="attente"><div class="centre">Votre binôme ne jouait pas cette question. Regardez l\'écran !</div></div>';
+    if (!insepVibre[p.lid]) { insepVibre[p.lid] = 1; if (OLY.vibrer) OLY.vibrer(r.correct ? [60, 60, 60] : 400); }
+    return h + verdictInsep(r, me) + '<div class="note centre">Question suivante dans un instant…</div>';
+  }
+  function envoyerInsep(L) {
+    var p = etat.partie || {}, S = etat.jeux.inseparables || {}, me = db.uid(), Q = (S.q || {})[me];
+    if (!Q || Q.lid !== p.lid || p.phase !== "insep_q" || insepEnvoye[p.lid]) return;
+    insepEnvoye[p.lid] = L; rendre(true);
+    if (OLY.vibrer) OLY.vibrer(30);
+    db.set("insepRep/" + p.lid + "/" + me, { choix: L, at: TS }).catch(function () { delete insepEnvoye[p.lid]; rendre(true); });
+  }
+
   /* ---------- Carrousel « à son rythme » ---------- */
   var carrEnvoye = {};
   function vueCarrTel(S, p) {
@@ -321,17 +369,22 @@
   /* ---------- Les Indices ---------- */
   var indSaisie = { lid: null, texte: "" }, indConfirm = false, indEnvoye = {};
   function vueIndicesTel(S, p) {
-    var C = S.courant || {}, st = S.equipes[moi.eid] || {}, J = OLY.JEUX.indices, adv = J.adversaire(S, moi.eid);
-    if (indSaisie.lid !== C.lid) { indSaisie = { lid: C.lid, texte: "" }; indConfirm = false; }
+    var C = S.courant || {}, st = S.equipes[moi.eid] || {}, J = OLY.JEUX.indices, adv = J.adversaire(S, moi.eid), n = Number(C.n) || 0, cle = C.lid + ":" + n;
+    if (indSaisie.lid !== cle) { indSaisie = { lid: cle, texte: "" }; indConfirm = false; }
     var nb = Object.keys(C.indices || {}).length, h = entete();
     h += '<div class="ind-tel"><div class="ind-duel">' + (adv ? 'Duel contre <b>' + E(OLY.titreEq(etat.equipes[adv] || {})) + '</b> · ' + ((S.equipes[adv] || {}).points || 0) + ' pts' : "") + '</div>';
     h += '<div class="ind-titre">' + (p.prolong ? "⚖️ Mot décisif" : "Mot " + (p.numero || 1) + (p.total ? " / " + p.total : "")) + (C.module ? ' · ' + E(C.module) : "") + '</div><ol class="ind-liste">';
-    for (var i = 0; i < C.nbIndices; i++) h += i < nb ? '<li class="vu"><span>' + E(C.indices[i]) + '</span><b>' + J.pointsIndice(S, i + 1) + ' pts</b></li>' : '<li class="cache-i">Indice ' + (i + 1) + ' — ' + J.pointsIndice(S, i + 1) + ' pts</li>';
-    h += '</ol>' + (C.motif ? '<div class="centre motif-tel">' + OLY.motifMot(C) + '<div class="note">' + C.lettres + ' lettres</div></div>' : "") +
-      (nb < C.nbIndices ? '<div class="note centre">Indice suivant dans <b id="tchrono"></b></div>' : '<div class="note centre">Dernier indice !</div>');
-    var deja = indEnvoye[C.lid] || ((C.valides || {})[moi.eid] ? "✓" : null);
-    if (deja) return h + '<div class="attente"><div class="verdict">Réponse envoyée</div><div class="centre">' + (deja !== "✓" ? '« <b>' + E(deja) + '</b> » — ' : "") + 'verdict à la révélation du mot.</div></div></div>';
-    if (indConfirm) return h + '<div class="ind-confirm"><div class="centre">Une seule tentative ! Envoyer « <b>' + E(indSaisie.texte) + '</b> » ? Une réponse fausse vaut 0 point.</div>' +
+    var mesEssais = (C.essais || {})[moi.eid] || {};
+    for (var i = 0; i < C.nbIndices; i++) h += i < nb ? '<li class="vu' + (i === n ? " courant" : "") + '"><span>' + E(C.indices[i]) + (mesEssais[i] ? '<small class="ind-rate">✘ « ' + E(mesEssais[i]) + ' »</small>' : "") + '</span><b>' + J.pointsIndice(S, i + 1) + ' pts</b></li>' : '<li class="cache-i">Indice ' + (i + 1) + ' — ' + J.pointsIndice(S, i + 1) + ' pts</li>';
+    h += '</ol>' + (C.motif ? '<div class="centre motif-tel">' + OLY.motifMot(C) + '<div class="note">' + C.lettres + ' lettres</div></div>' : "");
+    var dk = st.duel != null ? String(st.duel) : null, dres = (C.dres || {})[dk], trouve = (C.trouve || {})[moi.eid];
+    if (trouve) return h + '<div class="attente"><div class="verdict juste">TROUVÉ !</div><div class="score-tel">+' + J.pointsIndice(S, trouve) + ' pts · à l\'indice ' + trouve + '</div><div class="centre">Attendez la fin du mot dans les autres duels…</div></div></div>';
+    if (dres) return h + '<div class="attente"><div class="verdict faux">Votre adversaire a trouvé</div><div class="centre">0 point pour ce mot. Attendez le mot suivant…</div></div></div>';
+    h += '<div class="note centre">Indice <b>' + (n + 1) + '</b> : <b>une tentative</b> · ' + J.pointsIndice(S, n + 1) + ' pts si c\'est juste · temps restant <b id="tchrono"></b></div>';
+    var deja = indEnvoye[cle] || (((C.tentes || {})[moi.eid] || {})[n] ? "✓" : null);
+    if (deja) return h + '<div class="attente"><div class="verdict">Tentative envoyée</div><div class="centre">' + (deja !== "✓" ? '« <b>' + E(deja) + '</b> » — ' : "") +
+      'verdict quand votre adversaire aura tenté sa chance. Si vous avez faux tous les deux, un nouvel indice arrive.</div></div></div>';
+    if (indConfirm) return h + '<div class="ind-confirm"><div class="centre">Une seule tentative pour cet indice ! Envoyer « <b>' + E(indSaisie.texte) + '</b> » ?</div>' +
       '<button class="btn-large btn-vert" id="ind-oui">Oui, j\'envoie</button><button class="btn-large" id="ind-non">Modifier</button></div></div>';
     return h + '<div class="ind-saisie"><input id="ind-saisie" type="text" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Votre réponse…" value="' + E(indSaisie.texte) + '">' +
       '<button class="btn-large btn-vert" id="ind-valider"' + (indSaisie.texte.trim() ? "" : " disabled") + '>Valider</button></div></div>';
@@ -345,11 +398,11 @@
     return h + '<div class="centre">Total : <b>' + (st.points || 0) + ' pts</b> · ' + (st.trouves || 0) + ' mot(s) trouvé(s)</div></div>';
   }
   function envoyerIndice() {
-    var S = etat.jeux.indices || {}, C = S.courant || {}, t = indSaisie.texte.trim().slice(0, 60);
-    if (!t || indEnvoye[C.lid] || indSaisie.lid !== C.lid) return;
-    indEnvoye[C.lid] = t; indConfirm = false; rendre(true);
+    var S = etat.jeux.indices || {}, C = S.courant || {}, t = indSaisie.texte.trim().slice(0, 60), n = Number(C.n) || 0, cle = C.lid + ":" + n;
+    if (!t || indEnvoye[cle] || indSaisie.lid !== cle) return;
+    indEnvoye[cle] = t; indConfirm = false; rendre(true);
     OLY.vibrer && OLY.vibrer([40, 30, 40]);
-    db.set("indicesRep/" + C.lid + "/" + moi.eid, { texte: t, at: TS }).catch(function () { delete indEnvoye[C.lid]; rendre(true); });
+    db.set("indicesRep/" + C.lid + "/" + moi.eid + "/" + n, { texte: t, at: TS }).catch(function () { delete indEnvoye[cle]; rendre(true); });
   }
 
   function vueEliminationTel(p) {
@@ -571,6 +624,7 @@
     else if (J && p.phase === "depart") html = vueAttente(OLY.titreJeu(p.jeu) || J.nom, (OLY.titreJeu(p.jeu) ? J.nom + " — " : "") + "préparez-vous, regardez l'écran.");
     else if (J && p.phase === "fin") html = vueAttente("Fin du jeu", J.nom + " est terminé." + (J.aScore && OLY.bonusFin(p.jeu, S)[moi.eid] ? " Vous avez fini le jeu : bonus de fin +" + OLY.bonusFin(p.jeu, S)[moi.eid] + " !" : "") + " Regardez l'écran.");
     else if (J && p.jeu === "pont" && p.phase === "pont") html = vuePontTel(S);
+    else if (J && p.jeu === "inseparables" && (p.phase === "insep_q" || p.phase === "insep_rev")) html = vueInsep(p, S);
     else if (J && p.jeu === "carrousel" && p.phase === "carrousel_rythme") html = vueCarrTel(S, p);
     else if (J && p.jeu === "indices" && !S.equipes[moi.eid]) html = vueAttente("Hors jeu", "Votre équipe ne joue pas ce tour. Regardez l'arène !", true);
     else if (J && p.jeu === "indices" && p.phase === "indices") html = vueIndicesTel(S, p);
@@ -594,6 +648,8 @@
     if (OLY.CLASSE && OLY.classeBandeau) html = OLY.classeBandeau() + html;
     if (html === dernierHTML && !force) return;
     var focusInd = document.activeElement && document.activeElement.id === "ind-saisie";
+    /* Les Inséparables : tous les membres répondent, même les téléphones « spectateurs » */
+    app.classList.toggle("spectateur", !!moi.spectateur && !(p.jeu === "inseparables" && (p.phase === "insep_q" || p.phase === "insep_rev")));
     dernierHTML = html; app.innerHTML = html; envoyerMiroir(); if (OLY.CLASSE && OLY.classeBrancher) OLY.classeBrancher(app);
     var si = document.getElementById("ind-saisie");
     if (si) {
@@ -627,7 +683,7 @@
       b.onclick = function () { utiliserJoker(b.getAttribute("data-utiliser"), b.getAttribute("data-cible")); };
     });
     Array.prototype.forEach.call(app.querySelectorAll(".tel-option"), function (b) {
-      b.onclick = function () { if (b.getAttribute("data-pont")) return envoyerPont(b.getAttribute("data-pont")); if (b.getAttribute("data-carr")) return envoyerCarr(b.getAttribute("data-carr")); selection = b.getAttribute("data-l"); rendre(true); };
+      b.onclick = function () { if (b.getAttribute("data-insep")) return envoyerInsep(b.getAttribute("data-insep")); if (b.getAttribute("data-pont")) return envoyerPont(b.getAttribute("data-pont")); if (b.getAttribute("data-carr")) return envoyerCarr(b.getAttribute("data-carr")); selection = b.getAttribute("data-l"); rendre(true); };
     });
     var v = document.getElementById("valider"); if (v) v.onclick = envoyer;
     Array.prototype.forEach.call(app.querySelectorAll("[data-direct]"), function (b) {
@@ -656,7 +712,11 @@
       var Ci = (etat.jeux.indices || {}).courant || {}, li = OLY.dernierIndiceA(Ci);
       if (typeof li === "number") el.textContent = Math.max(0, Math.ceil((li + (Number(OLY.cfgJeu("indices", etat.jeux.indices).dureeIndice) || 60) * 1000 - db.now()) / 1000)) + " s";
     }
-    var r = p.phase === "question" ? OLY.restantMs(p) : 0;
+    var r = p.phase === "question" || p.phase === "insep_q" ? OLY.restantMs(p) : 0;
+    if (p.phase === "insep_q" && el) {
+      r = OLY.restantMs(p);
+      if (r <= 0 && document.querySelector("[data-insep]") && reRendu !== "i" + p.lid) { reRendu = "i" + p.lid; setTimeout(function () { rendre(true); }, 0); }
+    }
     if (p.phase === "action" && p.action && p.action.debut) r = Math.max(0, p.action.debut + p.action.dureeMs - db.now());
     var tp = document.getElementById("tpause");
     if (tp && p.phase === "pause" && p.debut) { var rp = p.debut + p.dureeMs - db.now(); tp.textContent = rp > 0 ? OLY.formatMinutes(rp) : "Reprise…"; }

@@ -124,7 +124,9 @@
     var p = moiP(), a = C.affect; if (!p || !a) return "";
     if (simple) { var g0 = p.groupe && C.groupes[p.groupe]; return '<div class="cl-bandeau">👤 ' + E(nomEtu(p.mat)) + (g0 ? ' · ' + E(g0.nom) : "") + '</div>'; }
     var g = p.groupe && C.groupes[p.groupe], h = '<div class="cl-bandeau">👤 ' + E(nomEtu(p.mat)) + (g ? ' · ' + E(g.nom) : "");
-    if (a.role === "spectateur") {
+    var pt = (OLY.telephone && OLY.telephone.etat && OLY.telephone.etat.partie) || {};
+    if (pt.jeu === "inseparables" && (pt.phase === "insep_q" || pt.phase === "insep_rev")) h += ' <span class="cl-rep">💞 Chacun répond à SA question</span>';
+    else if (a.role === "spectateur") {
       var rep = a.repondant ? nomEtu(a.repondant) : "un autre membre";
       h += '<div class="cl-spect">👀 C\'est <b>' + E(rep) + '</b> qui répond pour le groupe.' +
         (p.prendre && db.now() - p.prendre < 60000 ? ' <i>Demande envoyée…</i>' : ' <button class="cl-lien" data-cl="prendre">Je veux répondre</button>') + '</div>';
@@ -196,7 +198,7 @@
     var f = db[m];
     db[m] = function (path) {
       var moi = OLY.telephone && OLY.telephone.moi(), p = String(path || "");
-      if (moi && moi.spectateur && p.indexOf("presences/") !== 0) return Promise.resolve(false);
+      if (moi && moi.spectateur && p.indexOf("presences/") !== 0 && p.indexOf("insepRep/") !== 0) return Promise.resolve(false);
       return f.apply(db, arguments);
     };
   });

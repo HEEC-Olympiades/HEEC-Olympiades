@@ -356,13 +356,13 @@
 
   /* ================================================== 6. LES INDICES */
   V.indices = {
-    regle: "Un mot à deviner, des indices dévoilés un à un. <b>Une seule tentative</b> par mot : plus vous validez tôt, plus vous marquez ; une réponse fausse vaut <b>0</b>. Le plus de points remporte le duel.",
+    regle: "Un mot à deviner, des indices dévoilés un à un. À chaque indice, chaque équipe a <b>une tentative</b>. Si une équipe du duel trouve, elle marque (plus c'est tôt, plus ça rapporte) et le duel passe au mot suivant ; si les deux se trompent, <b>nouvel indice</b>. Après le dernier indice, le mot est dévoilé.",
     cle: function (S, ctx) { return Object.keys(S.duels || {}).map(function (k) { return S.duels[k].a + "-" + S.duels[k].b; }).join(","); },
     zoneQ: function (p, S, ctx) {
       if (p.phase !== "indices" && p.phase !== "indices_rev") return null;
       var J = OLY.JEUX.indices, C = S.courant || {}, nb = Object.keys(C.indices || {}).length, rev = p.phase === "indices_rev", h = '<div class="ind-arene">';
       h += '<div class="ind-tete"><span>' + (p.prolong ? "⚖️ Mot décisif" : "Mot " + (p.numero || 1) + (p.total ? " / " + p.total : "")) + (C.module ? " · " + E(C.module) : "") + '</span>' +
-        (rev ? "" : nb < C.nbIndices ? '<span>Indice suivant dans <b id="ind-chrono">—</b></span>' : '<span class="ko">Dernier indice !</span>') + '</div>';
+        (rev ? "" : '<span>Indice <b>' + ((Number(C.n) || 0) + 1) + '</b> · une tentative par équipe · <b id="ind-chrono">—</b></span>' + (nb >= C.nbIndices ? '<span class="ko">Dernier indice !</span>' : "")) + '</div>';
       if (rev) h += '<div class="ind-mot">' + E(C.mot || "") + '</div>';
       h += '<div class="ind-cartes" style="--n:' + (C.nbIndices || 1) + '">';
       for (var i = 0; i < (C.nbIndices || 0); i++) {
@@ -372,7 +372,11 @@
       }
       h += '</div>';
       if (C.motif && !rev) h += '<div class="ind-motif">' + OLY.motifMot(C) + '<span>' + C.lettres + ' lettres</span></div>';
-      if (!rev) { var nv = Object.keys(C.valides || {}).length, na = J.actifs(S).length; h += '<div class="ind-valides">' + nv + ' / ' + na + ' équipes ont validé</div>'; }
+      if (!rev) {
+        var n0 = Number(C.n) || 0, enCourse = J.actifs(S).filter(function (e) { var d = S.equipes[e].duel; return d == null || !(C.dres || {})[d]; });
+        var nv = enCourse.filter(function (e) { return ((C.tentes || {})[e] || {})[n0]; }).length, nd = Object.keys(C.dres || {}).length, ndt = Object.keys(S.duels || {}).length;
+        h += '<div class="ind-valides">' + nv + ' / ' + enCourse.length + ' équipes ont tenté l\'indice ' + (n0 + 1) + (nd ? ' · <b>' + nd + ' / ' + ndt + '</b> duel' + (ndt > 1 ? "s" : "") + ' ont trouvé le mot' : "") + '</div>';
+      }
       return h + '</div>';
     },
     squelette: function (S, ctx) {
@@ -388,7 +392,14 @@
         var eid = el.getAttribute("data-e"), st = S.equipes[eid] || {}, r = ((st.mots || {})[C.k]) || null, cl = "ie " + (el.classList.contains("a") ? "a" : "b"), etat = "";
         if (fin) { cl += st.statut === "qualifie" ? " qualifiee" : st.statut === "elimine" ? " eliminee" : ""; etat = st.statut === "qualifie" ? "✅ qualifiée" : st.statut === "elimine" ? "éliminée" : ""; }
         else if (rev && r) { if (r.sansReponse || !r.texte) { cl += " vide"; etat = "pas de réponse"; } else { cl += r.ok ? " juste" : " faux"; etat = (r.ok ? "✔ " : "✘ ") + "« " + r.texte + " »" + (r.ok ? " +" + r.pts : ""); } }
-        else if (p.phase === "indices" && (C.valides || {})[eid]) { cl += " valide"; etat = "✔ a validé (indice " + C.valides[eid] + ")"; }
+        else if (p.phase === "indices") {
+          var n1 = Number(C.n) || 0, tr = (C.trouve || {})[eid], dr = st.duel != null && (C.dres || {})[st.duel], ess = (C.essais || {})[eid] || {};
+          var der = Object.keys(ess).map(Number).sort(function (a, b) { return b - a; })[0];
+          if (tr) { cl += " juste"; etat = "✔ trouvé à l'indice " + tr + " (+" + OLY.JEUX.indices.pointsIndice(S, tr) + ")"; }
+          else if (dr) { cl += " faux"; etat = "l'adversaire a trouvé"; }
+          else if (((C.tentes || {})[eid] || {})[n1]) { cl += " valide"; etat = "a tenté sa chance…"; }
+          else if (der != null) etat = "✘ « " + ess[der] + " »";
+        }
         el.className = cl;
         var ie = q$(el, ".ie-etat"); if (ie.textContent !== etat) ie.textContent = etat;
         q$(el, ".ie-pts").textContent = (st.points || 0) + " pts";
@@ -689,6 +700,79 @@
         if (st.statut === "champion") cl += " gagne";
         el.className = cl;
       });
+    }
+  };
+
+  /* ================================================== LES INSÉPARABLES */
+  var insepVus = {};
+  V.inseparables = {
+    regle: "En binôme, mais <b>chacun sa question</b> : chaque étudiant reçoit sur son téléphone une question différente de celle de son partenaire et de tous les autres. " +
+      "Le binôme ne marque que si <b>tous ses membres répondent juste</b>. Une seule erreur… et le lien se brise : <b>0 point</b>.",
+    zoneQ: function (p, S) {
+      var M = S.manche || {}, eq = M.eq || {}, n = 0, faits = 0, rep = S.repondus || {};
+      Object.keys(eq).forEach(function (e) { (eq[e] || []).forEach(function (m) { n++; if (rep[m.u] === M.lid) faits++; }); });
+      if (p.phase === "insep_q") return '<div class="ins-zone"><div class="ins-titre">💞 Question <b>' + (p.numero || 1) + '</b>' + (p.total ? ' / ' + p.total : "") +
+        ' — chacun répond à <b>sa</b> question, sur <b>son</b> téléphone</div>' +
+        '<div class="ins-sous">' + n + ' questions différentes en jeu · <b>' + faits + '</b> / ' + n + ' étudiants ont répondu</div>' +
+        '<div class="chrono"><div class="chrono-barre"><div id="ins-barre"></div></div><div class="chrono-valeur" id="ins-chrono">—</div></div></div>';
+      if (p.phase === "insep_rev") {
+        var u = Number(p.unis) || 0, nb = Number(p.nbEq) || 0;
+        return '<div class="ins-zone rev"><div class="ins-bilan ' + (u ? "ok" : "ko") + '">' + (u ? "💞 <b>" + u + "</b> binôme" + (u > 1 ? "s" : "") + " sur " + nb + (u > 1 ? " restent" : " reste") + " inséparable" + (u > 1 ? "s" : "") + " !" : "💔 Aucun binôme n'a résisté à cette question…") + '</div>' +
+          '<div class="ins-sous">Un seul faux pas dans le binôme… et c\'est 0 point.</div></div>';
+      }
+      return null;
+    },
+    cle: function (S, ctx) {
+      var M = S.manche || {}, eq = M.eq || {};
+      return ordreNum(ctx, Object.keys(S.equipes)).map(function (e) { return e + ":" + (eq[e] || []).map(function (m) { return m.u; }).join("+"); }).join(",") + "|" + (M.num || 0);
+    },
+    squelette: function (S, ctx) {
+      var M = S.manche || {}, eq = M.eq || {}, eids = ordreNum(ctx, Object.keys(S.equipes)), n = eids.length;
+      return '<div class="ins-grille' + (n > 12 ? " dense" : "") + (n > 18 ? " tres-dense" : "") + '">' + eids.map(function (eid, i) {
+        var mb = eq[eid] || [], e = ctx.equipes[eid] || {};
+        var noms = mb.length ? mb : OLY.membres(e).map(function (x) { return { u: "", n: String(x).split(" ")[0] }; });
+        return '<div class="ins-carte" data-e="' + eid + '" style="--i:' + i + '">' +
+          '<div class="ins-tete"><b class="ins-nom">' + eqNum(ctx, eid) + '</b><small>' + eqNom(ctx, eid) + '</small><span class="ins-rang"></span></div>' +
+          '<div class="ins-duo">' + noms.map(function (m, k) {
+            return (k ? '<span class="ins-chaine"><i class="mail g"></i><i class="ins-c">💞</i><i class="mail d"></i></span>' : "") +
+              '<span class="ins-m" data-u="' + E(m.u || "") + '"><i class="ins-ic"></i><b>' + E(m.n) + '</b></span>';
+          }).join("") + '</div>' +
+          '<div class="ins-bas"><span class="ins-pts">0 pts</span><span class="ins-serie"></span><span class="ins-nq"></span><span class="ins-gain"></span></div></div>';
+      }).join("") + '</div>';
+    },
+    maj: function (S, ctx, root) {
+      var p = ctx.partie, res = ctx.res || {}, M = S.manche || {}, eq = M.eq || {}, rep = S.repondus || {}, rev = p.phase === "insep_rev", jeu = p.phase === "insep_q";
+      var ordre = OLY.JEUX.inseparables.classement(S), rangs = {}, totaux = [];
+      ordre.forEach(function (e) { var v = S.equipes[e].points || 0; if (v > 0 && totaux.indexOf(v) < 0) totaux.push(v); });
+      ordre.forEach(function (e) { var k = totaux.indexOf(S.equipes[e].points || 0); if (k >= 0 && k < 3) rangs[e] = ["🥇", "🥈", "🥉"][k]; });
+      var nouveau = rev && p.lid && !insepVus[p.lid], unis = [], brises = [];
+      chaque(root, ".ins-carte", function (el) {
+        var eid = el.getAttribute("data-e"), st = S.equipes[eid] || {}, r = res[eid], joue = !!eq[eid], cl = "ins-carte";
+        q$(el, ".ins-pts").textContent = (st.points || 0) + " pts";
+        q$(el, ".ins-rang").textContent = rangs[eid] || "";
+        q$(el, ".ins-serie").textContent = (st.serie || 0) > 1 ? "🔥 ×" + st.serie : "";
+        q$(el, ".ins-nq").textContent = st.manches ? (st.reussites || 0) + "/" + st.manches : "";
+        if (!joue && (jeu || rev)) cl += " absent";
+        else if (jeu) cl += " joue";
+        else if (rev && r) { cl += r.correct ? " uni" : " brise"; (r.correct ? unis : brises).push(el); }
+        chaque(el, ".ins-m", function (m) {
+          var u = m.getAttribute("data-u"), ic = "", c = "ins-m";
+          if (jeu) { if (u && rep[u] === M.lid) { ic = "✔"; c += " fait"; } else ic = "⏳"; }
+          if (rev && r && r.membres && r.membres[u]) { var x = r.membres[u]; ic = x.correct ? "✅" : x.sansReponse ? "⏱️" : "❌"; c += x.correct ? " ok" : " ko"; }
+          m.className = c; var i = q$(m, ".ins-ic"); if (i.textContent !== ic) i.textContent = ic;
+        });
+        var g = q$(el, ".ins-gain"), tg = rev && r ? (r.correct ? "+" + (r.points || 0) : "0") : "";
+        if (g.textContent !== tg) g.textContent = tg;
+        if (el.className !== cl) el.className = cl;
+      });
+      if (nouveau) {
+        insepVus[p.lid] = 1;
+        setTimeout(function () {
+          if (unis.length) { OLY.son && OLY.son.jouer("juste"); if (OLY.FX) unis.slice(0, 14).forEach(function (el) { OLY.FX.eclats(el, ["#ffd166", "#ff5fa2", "#ffffff"], 18); }); }
+          if (brises.length) setTimeout(function () { OLY.son && OLY.son.jouer(unis.length ? "craque" : "casse"); }, unis.length ? 500 : 0);
+          if (unis.length && !brises.length && OLY.FX) { OLY.son.jouer("victoire"); OLY.FX.confettis(160); }
+        }, 900);
+      }
     }
   };
 

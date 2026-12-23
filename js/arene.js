@@ -247,6 +247,7 @@
     return '<div class="vue-affiche"><div class="va-fond" style="background-image:url(' + a.data + ')"></div><img src="' + a.data + '" alt=""></div>';
   }
 
+  OLY.rafraichirArene = function () { try { rendre(); } catch (e) {} };
   function rendre() {
     try { reagir(); reagirRevelation(); reagirDivers(); } catch (e) { console.warn(e); }
     var c = OLY.reglages(etat.config);
@@ -381,11 +382,21 @@
     if (zq !== htmlQ) { htmlQ = zq; document.getElementById("zone-q").innerHTML = zq; tic(); }
 
     var ctx = { equipes: etat.equipes, partie: p, repondu: etat.repondu || {}, actions: etat.actions || {},
-                res: (p.phase === "revelation" && p.lid) ? ((etat.resultats[p.lid] || {}).equipes || {}) : {} };
+                res: ((p.phase === "revelation" || p.phase === "insep_rev") && p.lid) ? ((etat.resultats[p.lid] || {}).equipes || {}) : {} };
     var cle = VUE.cle(S, ctx);
     var zj = document.getElementById("zone-jeu");
     if (cle !== cleSquelette) { cleSquelette = cle; zj.innerHTML = VUE.squelette(S, ctx); }
     VUE.maj(S, ctx, zj);
+    /* séries 🔥 : badge sur la tuile de chaque équipe (jeux à questions communes) */
+    var serieOn = OLY.JEUX_SERIE && OLY.JEUX_SERIE.indexOf(id) >= 0;
+    if (serieOn) Array.prototype.forEach.call(zj.querySelectorAll("[data-e]"), function (t) {
+      var e = t.getAttribute("data-e"), sr = Number(((S.equipes || {})[e] || {}).serie) || 0, hote = t.querySelector(":scope > .c-nom") || t, bd = hote.querySelector(":scope > .serie-badge");
+      if (sr >= 2) {
+        if (!bd) { bd = document.createElement("span"); bd.className = "serie-badge"; if (hote !== t) hote.insertBefore(bd, hote.firstChild); else { if (getComputedStyle(hote).position === "static") hote.style.position = "relative"; hote.appendChild(bd); } }
+        var tx = "🔥" + sr; if (bd.textContent !== tx) { bd.textContent = tx; bd.classList.remove("pop"); void bd.offsetWidth; bd.classList.add("pop"); }
+        bd.classList.toggle("feu", sr >= 5);
+      } else if (bd) bd.remove();
+    });
     var ef = p.phase === "question" ? (p.effets || {}) : {};
     Array.prototype.forEach.call(zj.querySelectorAll("[data-e]"), function (t) {
       var e = t.getAttribute("data-e");
@@ -594,9 +605,14 @@
         nouv.forEach(function (x) { OLY.FX.fil("🚪 " + OLY.titreEq(etat.equipes[x.e] || {}) + " entre dans la salle " + (x.k + 1)); }); }
     }
     if (p.jeu === "indices" && p.phase === "indices") {
-      var Ci = (etat.jeux.indices || {}).courant || {}, ni = Object.keys(Ci.indices || {}).length, kv = Ci.lid + "|" + ni, nv = Object.keys(Ci.valides || {}).length;
-      if (Ci.lid && !indVus[kv]) { indVus[kv] = 1; OLY.son.jouer(ni > 1 ? "whoosh" : "depart"); if (ni > 1) OLY.FX.fil("💡 Indice " + ni + " dévoilé"); }
+      var Ci = (etat.jeux.indices || {}).courant || {}, ni = Object.keys(Ci.indices || {}).length, kv = Ci.lid + "|" + ni, nv = 0, nt = Object.keys(Ci.trouve || {}).length;
+      Object.keys(Ci.tentes || {}).forEach(function (e) { nv += Object.keys(Ci.tentes[e] || {}).length; });
+      if (Ci.lid && !indVus[kv]) { indVus[kv] = 1; OLY.son.jouer(ni > 1 ? "whoosh" : "depart"); if (ni > 1) OLY.FX.fil("💡 Personne n'a trouvé : indice " + ni + " dévoilé"); }
       if (Ci.lid && (indVus["v" + Ci.lid] || 0) < nv) { indVus["v" + Ci.lid] = nv; OLY.son.jouer("tic"); }
+      if (Ci.lid && (indVus["t" + Ci.lid] || 0) < nt) {
+        indVus["t" + Ci.lid] = nt; OLY.son.jouer("juste"); OLY.FX.flash("rgba(43,209,126,.3)", 400);
+        Object.keys(Ci.trouve || {}).forEach(function (e) { if (!indVus["te" + Ci.lid + e]) { indVus["te" + Ci.lid + e] = 1; var el = document.querySelector('.ie[data-e="' + e + '"]'); if (el && OLY.FX.eclats) OLY.FX.eclats(el, ["#2bd17e", "#ffffff", "#e9b949"], 22); } });
+      }
     }
     if (p.jeu === "face" && p.phase === "action" && p.action && p.action.type === "buzz") {
       var a = etat.actions || {}, k = Object.keys(a);
@@ -612,6 +628,7 @@
 
   /* Chrono : mis à jour 5 fois par seconde sans tout redessiner */
   var chantVu = {};
+  var ticInsep = 0;
   function tic() {
     var p = etat.partie, el = document.getElementById("chrono"), barre = document.getElementById("barre");
     if (p && p.phase === "elimination") ticElimination(p);
@@ -650,6 +667,13 @@
       var rc = Mc.fermee ? 0 : Mc.debut ? Math.max(0, Mc.debut + dm - OLY.db.now()) : dm;
       crc.textContent = OLY.formatMinutes(rc);
       crc.parentNode.classList.toggle("urgent", !!Mc.debut && !Mc.fermee && rc < 30000);
+    }
+    var ic = document.getElementById("ins-chrono");
+    if (ic && p && p.phase === "insep_q") {
+      var ri = OLY.restantMs(p), ib = document.getElementById("ins-barre");
+      ic.textContent = Math.ceil(ri / 1000) + " s"; ic.className = "chrono-valeur" + (ri < 5000 ? " urgent" : "");
+      if (ib && p.dureeMs) { ib.style.width = (100 * ri / p.dureeMs).toFixed(1) + "%"; ib.className = ri < 5000 ? "urgent" : ""; }
+      if (ri > 0 && ri < 5200 && Math.ceil(ri / 1000) !== ticInsep) { ticInsep = Math.ceil(ri / 1000); OLY.son.jouer("tic"); }
     }
     var dc = document.getElementById("dp-connectees");
     if (dc) dc.textContent = OLY.listeEquipes(etat.equipes).filter(OLY.enLigne).length;
@@ -710,6 +734,7 @@
     var testVu = null;
     db.on("config", function (v) {
       etat.config = v; var so = (v && v.son) || {}; OLY.son.regler(so);
+      var th = (v && v.theme) || "nuit"; if (document.documentElement.getAttribute("data-theme") !== th) document.documentElement.setAttribute("data-theme", th);
       if (testVu !== null && so.test && so.test !== testVu) OLY.son.test();
       testVu = so.test || 0;
       rendre();

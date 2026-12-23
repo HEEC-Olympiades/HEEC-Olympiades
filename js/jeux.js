@@ -78,6 +78,47 @@
     colonnes: ["Points"]
   };
 
+  /* ================================================== LES INSÉPARABLES (Mode Classe, en binômes) */
+  /* Chaque étudiant reçoit sur son téléphone une question différente de celle de son binôme et de celles
+     de tous les autres. Le binôme marque seulement si TOUS ses membres répondent juste ; une seule erreur
+     (ou absence de réponse) et c'est 0 point. Même chrono pour tout le monde, puis révélation, puis
+     question suivante, jusqu'au temps maximum. */
+  J.inseparables = {
+    id: "inseparables", num: 0, nom: "Les Inséparables", phase: 1, aScore: true, avecParticipants: true, perso: true, classe: true, fileComplete: true,
+    REGLAGES: Object.assign({}, COMMUNS, { tempsMaxMin: 15, nbParticipants: 0, dureeQ: 30, dureeFichier: true, pointsPaire: 10, bonusSerie: 0, pause: 6, maxQuestions: 0, ordre: "hasard" }),
+    champs: [{ id: "tempsMaxMin", label: "Temps maximum du jeu (min)", type: "nombre" },
+             { id: "maxQuestions", label: "Nombre de questions au plus (0 = jusqu'à la fin du temps)", type: "nombre" },
+             { id: "nbParticipants", label: "Binômes en jeu (0 = tous)", type: "nombre", participants: true },
+             { id: "pointsPaire", label: "Points quand tous les membres du binôme répondent juste", type: "nombre" },
+             { id: "bonusSerie", label: "Bonus de série 🔥 : points en plus par réussite d'affilée à partir de la 2e (0 = aucun)", type: "nombre" },
+             { id: "dureeQ", label: "Durée d'une question (s) — si la durée du fichier n'est pas utilisée", type: "nombre" },
+             { id: "dureeFichier", label: "utiliser la durée des questions du fichier (à chaque question, tout le monde a des questions de même durée)", type: "case" },
+             { id: "autoValider", label: "révéler dès que tous les étudiants ont répondu", type: "case" },
+             { id: "pause", label: "Durée de la révélation avant la question suivante (s)", type: "nombre" },
+             { id: "module", label: "Module", type: "module" },
+             { id: "ordre", label: "Ordre des questions", type: "choix", options: [["hasard", "Au hasard"], ["fichier", "Ordre du fichier"]] },
+             { id: "exclureJouees", label: "exclure les questions déjà jouées", type: "case" }],
+    init: function (eids) { var e = {}; eids.forEach(function (id) { e[id] = { points: 0, reussites: 0, manches: 0, serie: 0, serieMax: 0, justesInd: 0, questionsInd: 0 }; }); return { equipes: e }; },
+    actifs: function (S) { return participants(S); },
+    fini: function (S) { return S.etat === "termine"; },
+    score: function (st) { return Number((st || {}).points) || 0; },
+    classement: function (S) {
+      return participants(S).sort(function (a, b) {
+        var x = S.equipes[a], y = S.equipes[b];
+        return ((y.points || 0) - (x.points || 0)) || ((y.reussites || 0) - (x.reussites || 0)) || ((y.justesInd || 0) - (x.justesInd || 0));
+      });
+    },
+    /* points d'une question réussie : base + bonus de série (à partir de la 2e réussite d'affilée) */
+    gain: function (S, serieAvant) {
+      var c = cfgDe(this, S), b = Number(c.bonusSerie) || 0;
+      return (Number(c.pointsPaire) || 0) + (serieAvant >= 1 ? b * serieAvant : 0);
+    },
+    entete: function (S, eid) { var st = S.equipes[eid] || {}; return (st.points || 0) + " pts · " + (st.reussites || 0) + " / " + (st.manches || 0) + " réussies"; },
+    statut: function () { return null; },
+    detailTable: function (S, eid) { var st = S.equipes[eid] || {}; return [st.points || 0, (st.reussites || 0) + " / " + (st.manches || 0), (st.justesInd || 0) + " / " + (st.questionsInd || 0), st.serieMax || 0]; },
+    colonnes: ["Points", "Questions réussies (binôme)", "Réponses justes (individuelles)", "Meilleure série"]
+  };
+
   /* ================================================== 1. 1, 2, 3 SOLEIL */
   J.soleil = {
     id: "soleil", num: 1, nom: "1, 2, 3 Soleil", phase: 1, aScore: true, avecParticipants: true,
@@ -932,7 +973,7 @@
 
   /* Musique jouée pendant le chrono de chaque question (fichier son/<jeu>.mp3) */
   OLY.PHASES_MUSIQUE = { libre: ["question"], soleil: ["question"], battle: ["question"], billes: ["question"], corde: ["question"], escalier: ["question"],
-    carrousel: ["question", "carrousel_rythme"], indices: ["indices"], pont: ["pont"], face: ["action"], biscuits: ["question"], cartes: ["question"], sablier: ["question"] };
+    carrousel: ["question", "carrousel_rythme"], inseparables: ["insep_q"], indices: ["indices"], pont: ["pont"], face: ["action"], biscuits: ["question"], cartes: ["question"], sablier: ["question"] };
   Object.keys(J).forEach(function (id) {
     var j = J[id];
     j.REGLAGES = Object.assign({ musique: "auto" }, j.REGLAGES);
@@ -952,7 +993,9 @@
           .concat([["tambours", "Son généré : tambours de l'arène"], ["electro", "Son généré : électro"], ["horloge", "Son généré : horloge (tic-tac)"], ["aucune", "Aucun : garder la musique d'ambiance"]]) }]);
   });
   OLY.JEUX = J;
-  OLY.ORDRE_JEUX = ["libre", "soleil", "battle", "billes", "carrousel", "biscuits", "cartes", "corde", "indices", "escalier", "sablier", "pont", "face"].filter(function (id) { return J[id]; });
+  /* Les Inséparables n'existe qu'en Mode Classe (chaque étudiant a son téléphone) */
+  OLY.ORDRE_JEUX = ["libre", "soleil", "battle", "billes", "inseparables", "carrousel", "biscuits", "cartes", "corde", "indices", "escalier", "sablier", "pont", "face"]
+    .filter(function (id) { return J[id] && (!J[id].classe || OLY.CLASSE); });
   /* « Jeu 3 · Les Billes », « Repêchage · Pont de verre », « Finale · … » */
   OLY.titreJeu = function (id) { var j = J[id] || {}; return j.etiquette ? j.etiquette : j.num ? "Jeu " + j.num : ""; };
   OLY.cfgJeu = function (id, S) { return cfgDe(J[id], S); };
@@ -975,6 +1018,36 @@
           poser(e, "justes", (Number(st.justes) || 0) + 1);
           poser(e, "tempsJustes", (Number(st.tempsJustes) || 0) + Math.max(0, Number(x.tempsMs) || 0));
         }
+      });
+      return r;
+    };
+  });
+
+  /* Séries 🔥 : bonnes réponses d'affilée. Affichées dans tous les jeux à questions communes ;
+     dans les jeux à points, un bonus optionnel récompense chaque bonne réponse à partir de la 2e d'affilée. */
+  OLY.JEUX_SERIE = ["libre", "soleil", "battle", "billes", "biscuits", "cartes", "corde", "escalier"];
+  OLY.JEUX_SERIE.forEach(function (id) {
+    var j = J[id]; if (!j || !j.avancer) return;
+    if (j.aScore) {
+      j.REGLAGES = Object.assign({ bonusSerie: 0 }, j.REGLAGES);
+      var champ = { id: "bonusSerie", label: "Bonus de série 🔥 : points en plus par bonne réponse d'affilée à partir de la 2e (0 = séries affichées, sans bonus)", type: "nombre" };
+      var k = (j.champs || []).map(function (c) { return c.id; }).indexOf("dureeQ");
+      if (k < 0) j.champs.push(champ); else j.champs.splice(k, 0, champ);
+      var sc = j.score;
+      j.score = function (st) { return sc.apply(this, arguments) + (Number((st || {}).serieBonus) || 0); };
+    }
+    var f = j.avancer;
+    j.avancer = function (S, q, p, reps, ctx) {
+      var r = f.apply(this, arguments), b = j.aScore ? Number(cfgDe(j, S).bonusSerie) || 0 : 0;
+      function poser(e, champ, v) {
+        var cle = "equipes/" + e;
+        if (r.maj[cle] && typeof r.maj[cle] === "object") r.maj[cle][champ] = v; else r.maj[cle + "/" + champ] = v;
+      }
+      Object.keys(r.resultats || {}).forEach(function (e) {
+        var x = r.resultats[e], st = S.equipes[e] || {}, av = Number(st.serie) || 0, nv = x.correct ? av + 1 : 0;
+        poser(e, "serie", nv); x.serie = nv;
+        if (nv > (Number(st.serieMax) || 0)) poser(e, "serieMax", nv);
+        if (x.correct && b && av >= 1) { var g = b * av; poser(e, "serieBonus", (Number(st.serieBonus) || 0) + g); x.bonusSerie = g; }
       });
       return r;
     };

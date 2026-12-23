@@ -17,6 +17,25 @@
 
   function lire() { try { return JSON.parse(localStorage.getItem(CLE)); } catch (e) { return null; } }
   function sauver() { try { localStorage.setItem(CLE, JSON.stringify(RG)); } catch (e) {} }
+  /* Les Inséparables : chaque étudiant virtuel répond à SA question (environ 8 fois sur 10 juste) */
+  var insepPlan = {};
+  function insepBots() {
+    var et = API && API.etat; if (!RG.auto || !et) return;
+    var p = et.partie || {}, S = (et.jeux || {}).inseparables;
+    if (p.jeu !== "inseparables" || p.phase !== "insep_q" || !S || !S.q) return;
+    bots().forEach(function (u) {
+      var Q = S.q[u]; if (!Q || Q.lid !== p.lid || insepPlan[p.lid + u]) return;
+      insepPlan[p.lid + u] = 1;
+      var q = et.questions[Q.qid] || {}, opts = Object.keys((Q.question || {}).options || {});
+      setTimeout(function () {
+        var pp = API.etat.partie || {};
+        if (pp.lid !== p.lid || pp.phase !== "insep_q" || Math.random() < 0.04) return;
+        var faux = opts.filter(function (L) { return L !== q.reponse; });
+        var ch = (Math.random() < 0.8 && opts.indexOf(q.reponse) >= 0) || !faux.length ? q.reponse : faux[Math.floor(Math.random() * faux.length)];
+        db.set("insepRep/" + p.lid + "/" + u, { choix: ch, at: TS }).catch(function () {});
+      }, 1200 + Math.random() * Math.min(15000, Math.max(2000, (p.dureeMs || 20000) * 0.55)));
+    });
+  }
   function estBot(u) { return String(u).indexOf("bot-") === 0; }
   function bots() { return Object.keys(C.presences).filter(function (u) { return estBot(u) && C.presences[u]; }); }
   function liste() { return (C.seance && C.seance.liste) || {}; }
@@ -138,5 +157,6 @@
     setInterval(battement, 5000);
     OLY.botsClic = clicDemarrer;   /* le bouton « Démarrer » de la page suit la logique de la classe */
     setInterval(function () { try { formerGroupes(); } catch (e) {} }, 1200);
+    setInterval(function () { try { insepBots(); } catch (e) {} }, 700);
   });
 })();

@@ -297,6 +297,29 @@
     if (t) db.set("partie", { phase: "message", message: t });
   };
   $("ouvrir-arene").onclick = function () { window.open("arene.html", "arene"); };
+  /* Thème de l'arène (lisibilité au projecteur) : 2 sombres, 2 clairs */
+  var THEMES = [
+    { id: "nuit", nom: "Nuit", det: "sombre · thème d'origine", fond: "#0e1013", txt: "#f2efe9", acc: "#e5336f" },
+    { id: "contraste", nom: "Contraste", det: "sombre · noir pur, textes plus vifs, sans décor", fond: "#000", txt: "#fff", acc: "#ffd54a" },
+    { id: "jour", nom: "Jour", det: "clair · fond blanc bleuté (salle très éclairée)", fond: "#eef1f6", txt: "#10141c", acc: "#c2185b" },
+    { id: "sable", nom: "Sable", det: "clair · fond crème, plus doux pour les yeux", fond: "#f3ead8", txt: "#2a1f12", acc: "#a8124a" }];
+  OLY.THEMES = THEMES;
+  $("btn-theme").onclick = function (ev) {
+    ev.stopPropagation();
+    var m = document.getElementById("theme-menu");
+    if (m) { m.remove(); return; }
+    var cur = (etat.config || {}).theme || "nuit";
+    m = document.createElement("div"); m.id = "theme-menu"; m.className = "theme-menu";
+    m.innerHTML = '<h4>Thème de l\'écran projeté (arène)</h4>' + THEMES.map(function (t) {
+      return '<button class="theme-choix' + (t.id === cur ? " actif" : "") + '" data-theme="' + t.id + '"><span class="theme-apercu" style="background:' + t.fond + ';color:' + t.txt + ';border-color:' + t.acc + '">Aa</span><span><b>' + t.nom + '</b><small>' + t.det + '</small></span></button>';
+    }).join("") + '<p class="note" style="margin:4px 0 0">Changement immédiat sur l\'arène, même pendant un jeu. Les téléphones ne changent pas.</p>';
+    document.body.appendChild(m);
+    Array.prototype.forEach.call(m.querySelectorAll("[data-theme]"), function (b) {
+      b.onclick = function () { if (!etat.config) { alert("Patientez une seconde : la console se connecte."); return; } db.set("config/theme", b.getAttribute("data-theme") === "nuit" ? null : b.getAttribute("data-theme")); m.remove(); majBoutonTheme(b.getAttribute("data-theme")); };
+    });
+    setTimeout(function () { document.addEventListener("click", function f(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener("click", f); } }); }, 0);
+  };
+  function majBoutonTheme(id) { var t = THEMES.filter(function (x) { return x.id === (id || "nuit"); })[0] || THEMES[0]; $("btn-theme").textContent = "🎨 " + t.nom; }
   $("ouvrir-surveillance").onclick = function () { window.open("surveillance.html", "surveillance"); };
   $("ouvrir-bots").onclick = function () { window.open("bots.html", "bots"); };
 
@@ -399,6 +422,7 @@
      l'équipe ne peut plus l'écraser. */
   var MOTS_A_VERIFIER = ["con", "conne", "connard", "connasse", "pute", "putain", "merde", "encul", "salop", "nique", "niqu", "batard", "bâtard", "bordel",
     "chienne", "pd", "fdp", "ntm", "tg", "zebi", "zeb", "zab", "9a7ba", "qahba", "kahba", "7mar", "hmar", "zamel", "zml", "tabon", "t9wad", "fuck", "shit", "bitch", "dick", "sex", "porn"];
+  OLY.nomSuspect = function (t) { return nomSuspect(t); };
   function nomSuspect(t) {
     var mots = String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     var l = mots.split(/[^a-z0-9]+/).filter(Boolean);
@@ -619,7 +643,7 @@
     if (!confirm("Tout remettre à zéro ?\n\nSont effacés : scores, jeux, réponses, jokers, éliminations (équipes éteintes), tableau du tournoi, repêchage, surveillance et cases du déroulé.\nSont conservés : équipes, codes, noms des étudiants, questions, mots, présentations et réglages.")) return;
     var maj = { partie: { phase: "lobby" }, resultats: null, reponses: null, repondu: null, jeux: null, actions: null, "prive/jouees": null, "prive/jeux": null,
       jokers: null, jokersUse: null, effets: null, annonces: null, "config/sauvees": null, "config/elim": null, "config/tournoi": null, surveillance: null,
-      pontRep: null, carrRep: null, indicesRep: null, escalierSecu: null, "prive/deroule/faits": null };
+      pontRep: null, carrRep: null, indicesRep: null, escalierSecu: null, insepRep: null, "prive/deroule/faits": null };
     Object.keys(etat.equipes).forEach(function (id) { maj["equipes/" + id + "/ajust"] = 0; });
     envoyes = {}; cleTournoi = ""; cleTableau = "";
     db.update("", maj).then(function () { alert("Remise à zéro effectuée. Rechargez aussi l'arène (Ctrl + F5)."); });
@@ -628,6 +652,7 @@
   var vueCourante = "phase1";
   var VUES = { phase1: "v-jeux", phase2: "v-jeux", ecran: "v-ecran", equipes: "v-equipes", questions: "v-questions", jokers: "v-jokers", pres: "v-pres", reglages: "v-reglages" };
   if (document.getElementById("v-classe")) VUES.classe = "v-classe";
+  if (document.getElementById("v-inscriptions")) VUES.inscriptions = "v-inscriptions";
   function ouvrirVue(v) {
     if (!VUES[v]) return;
     vueCourante = v;
@@ -662,6 +687,8 @@
   function jeuxPhase(ph) {
     var c = ((etat.config || {}).phasesJeux || {})["p" + ph];
     var l = c ? (Array.isArray(c) ? c : Object.values(c)) : PHASES_DEFAUT["p" + ph];
+    /* Mode Classe : Les Inséparables apparaît dans les jeux à points (tant que la liste n'a pas été modifiée depuis) */
+    if (OLY.CLASSE && ph === 1 && l.indexOf("inseparables") < 0 && !(etat.config || {}).insepVu) l = l.concat(["inseparables"]);
     return ORDRE.filter(function (id) { return l.indexOf(id) >= 0; });
   }
   function phaseVue() { return vueCourante === "phase2" ? 2 : 1; }
@@ -702,7 +729,7 @@
       Array.prototype.forEach.call(ch.querySelectorAll("[data-phjeu]"), function (c) {
         c.onchange = function () {
           var nl = Array.prototype.filter.call(ch.querySelectorAll("[data-phjeu]"), function (x) { return x.checked; }).map(function (x) { return x.getAttribute("data-phjeu"); });
-          db.set("config/phasesJeux/p" + ph, nl);
+          db.set("config/phasesJeux/p" + ph, nl); if (OLY.CLASSE) db.set("config/insepVu", true);
         };
       });
     }
@@ -886,6 +913,7 @@
     } else if (id === "escalier") {
       m = (Number(c.marches) || 8) * 2.2 * cyc / 60; det = "≈ " + Math.round((Number(c.marches) || 8) * 2.2) + " questions";
     } else if (id === "pont") { m = plafond || 15; det = "chaque équipe joue à son rythme"; }
+    else if (id === "inseparables") { m = plafond || 15; det = "questions au même chrono pour tous, révélation, puis question suivante, jusqu'à la fin du temps"; }
     else if (id === "face") {
       m = (Number(c.manches) || 3) * ((Number(c.qParManche) || 5) * (3 + (Number(c.lecture) || 3) + (Number(c.dureeBuzz) || 12) * 0.5 + (Number(c.dureeReponse) || 12) * 0.5 + (Number(c.pause) || 5) + 2) + 20) / 60;
       det = (Number(c.manches) || 3) + " manches de " + (Number(c.qParManche) || 5) + " questions";
@@ -979,12 +1007,12 @@
     if (S && S.etat === "termine" && !confirm("Préparer une nouvelle manche efface les résultats actuels de « " + J.nom + " ». Continuer ?")) return;
     var lu = lireChamps(id), c = lu.cfg, l = questionsPour(id, c);
     if (!l.length) { alert(J.banque === "mots" ? "Aucun mot disponible : importez la banque de mots (colonne de gauche, « Banque de mots — jeu des Indices »)." : "Aucune question disponible avec ces critères."); return; }
-    var n = l.niveaux ? l.length : J.phase === 1 ? c.nbQuestions : Math.min(l.length, J.perso ? 400 : 100);
+    var n = J.fileComplete ? l.length : l.niveaux ? l.length : J.phase === 1 ? c.nbQuestions : Math.min(l.length, J.perso ? 400 : 100);
     if (l.niveaux) {
       var dem = (Number(c.nbN1) || 0) + (Number(c.nbN2) || 0) + (Number(c.nbN3) || 0);
       if (l.length < dem && !confirm("Répartition demandée : " + dem + " questions, mais seulement " + l.length + " disponibles aux niveaux voulus. Continuer avec " + l.length + " questions ?")) return;
     }
-    if (J.phase === 1 && !l.niveaux && l.length < n) {
+    if (J.phase === 1 && !J.fileComplete && !l.niveaux && l.length < n) {
       if (!confirm("Seulement " + l.length + " questions disponibles. Jouer avec " + l.length + " questions ?")) return;
       n = l.length;
     }
@@ -999,6 +1027,12 @@
     if (id === "indices") maj.indicesRep = null;
     if (id === "carrousel") maj.carrRep = null;
     if (id === "escalier") maj.escalierSecu = null;
+    if (id === "inseparables") {
+      maj.insepRep = null;
+      var nbEt = 0; eids.forEach(function (e) { nbEt += OLY.insepMembres ? OLY.insepMembres(e, true).length : 0; });
+      var parEt = nbEt ? Math.floor(l.length / nbEt) : 0;
+      if (nbEt && parEt < 15 && !confirm("Les Inséparables : " + l.length + " questions disponibles pour " + nbEt + " étudiants, soit environ " + parEt + " questions par étudiant (chaque question n'est posée qu'une fois).\nUn binôme qui n'a plus de question s'arrête. Continuer ?")) return;
+    }
     maj.partie = { phase: "depart", jeu: id };
     db.update("", maj);
   }
@@ -1073,6 +1107,11 @@
         if (r && !r.correct) { maj["effets/" + e + "/malediction"] = null; if (r.maudit) annoncer(maj, "☠️ La malédiction frappe " + nomEq(e) + " !"); }
       });
       protegerEliminations(maj, id);
+      /* séries 🔥 : on salue les belles séries */
+      Object.keys(out.resultats || {}).forEach(function (e) {
+        var sr = Number(out.resultats[e].serie) || 0;
+        if (sr === 3 || sr === 5 || sr === 7 || (sr >= 10 && sr % 5 === 0)) annoncer(maj, "🔥 " + nomEq(e) + " : " + sr + " bonnes réponses d'affilée" + (out.resultats[e].bonusSerie ? " (+" + out.resultats[e].bonusSerie + " bonus)" : "") + " !");
+      });
       maj["resultats/" + p.lid] = { qid: p.qid, numero: p.numero, jeu: id, equipes: out.resultats };
       maj["partie/phase"] = "revelation"; maj["partie/reponse"] = q.reponse;
       maj["partie/explication"] = q.explication || null; maj["partie/reveleA"] = TS;
@@ -1169,9 +1208,9 @@
   function majChronoJeu() {
     var p = etat.partie, el = $("j-chrono"), eg = $("j-chrono-jeu");
     if (el && p) {
-      el.textContent = p.phase === "question" ? Math.ceil(OLY.restantMs(p) / 1000) + " s" :
+      el.textContent = p.phase === "question" || p.phase === "insep_q" ? Math.ceil(OLY.restantMs(p) / 1000) + " s" :
         p.phase === "action" && p.action && p.action.debut ? "choix : " + Math.max(0, Math.ceil((p.action.debut + p.action.dureeMs - db.now()) / 1000)) + " s" :
-        p.phase === "cloture" ? "temps écoulé" : p.phase === "revelation" ? "révélation" : "";
+        p.phase === "cloture" ? "temps écoulé" : p.phase === "revelation" || p.phase === "insep_rev" ? "révélation" : "";
     }
     if (eg && jeuOuvert !== "quiz") {
       var S = SJ(jeuOuvert), c = cfgJ(jeuOuvert);
@@ -1263,6 +1302,136 @@
     },
     boutons: function () { return ""; },
     brancher: function () {}
+  };
+
+  /* ---------- Les Inséparables : même chrono pour tous ; chaque étudiant a SA question (unique dans tout le jeu) ;
+     révélation commune ; le binôme marque si tous ses membres ont juste ---------- */
+  MOTEURS.inseparables = {
+    demarrer: function () {
+      var maj = {};
+      maj["jeux/inseparables/etat"] = "en_cours"; maj["jeux/inseparables/debut"] = TS; maj["jeux/inseparables/auto"] = true;
+      maj["jeux/inseparables/tour"] = null; maj["jeux/inseparables/dernier"] = null;
+      if (!this.question(maj, 1)) { alert("Les Inséparables : aucun étudiant connecté dans les binômes, ou pas assez de questions."); return; }
+      db.update("", maj);
+    },
+    /* questions de l'étape : toutes différentes, jamais déjà posées dans ce jeu, de même durée */
+    choisir: function (S, c, M) {
+      var pris = S.pris || {}, d0 = Number(c.dureeQ) || 30;
+      var dispo = (S.file || []).filter(function (q) { return etat.questions[q] && !pris[q]; });
+      if (dispo.length < M) return null;
+      var duree = function (q) { return Number(etat.questions[q].duree) || d0; };
+      if (!c.dureeFichier) return { qids: dispo.slice(0, M), dureeMs: d0 * 1000 };
+      var groupes = {}, ordreD = [];
+      dispo.forEach(function (q) { var d = duree(q); if (!groupes[d]) { groupes[d] = []; ordreD.push(d); } groupes[d].push(q); });
+      var d = ordreD.filter(function (x) { return groupes[x].length >= M; })[0];
+      if (d != null) return { qids: groupes[d].slice(0, M), dureeMs: Number(d) * 1000 };
+      var l = dispo.slice(0, M);
+      return { qids: l, dureeMs: Math.max.apply(null, l.map(duree)) * 1000 };
+    },
+    question: function (maj, k) {
+      var S = SJ("inseparables"), c = cfgJ("inseparables"), joueurs = {}, M = 0;
+      Object.keys(S.equipes || {}).forEach(function (eid) {
+        var l = OLY.insepMembres ? OLY.insepMembres(eid) : [];
+        if (l.length) { joueurs[eid] = l; M += l.length; }
+      });
+      if (!M) return false;
+      var ch = this.choisir(S, c, M);
+      if (!ch) return false;
+      var qs = ch.qids.slice();
+      for (var i = qs.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = qs[i]; qs[i] = qs[j]; qs[j] = t; }
+      var lid = OLY.idUnique(), Q = {}, eq = {}, n = 0;
+      Object.keys(joueurs).forEach(function (eid) {
+        eq[eid] = joueurs[eid].map(function (m) {
+          var qid = qs[n++];
+          Q[m.u] = { lid: lid, qid: qid, eid: eid, question: qPub(etat.questions[qid]) };
+          maj["jeux/inseparables/pris/" + qid] = true;
+          maj["prive/jouees/" + qid] = "insep";
+          return { u: m.u, n: m.n };
+        });
+      });
+      maj["jeux/inseparables/q"] = Q;
+      maj["jeux/inseparables/repondus"] = null;
+      maj["jeux/inseparables/manche"] = { num: k, lid: lid, eq: eq };
+      maj["jeux/inseparables/index"] = k;
+      var nbQ = Number(c.maxQuestions) || 0;
+      maj.partie = { phase: "insep_q", jeu: "inseparables", lid: lid, numero: k, total: nbQ || null, debut: TS, dureeMs: ch.dureeMs };
+      return true;
+    },
+    tick: function (p, S) {
+      if (S.etat !== "en_cours") return;
+      var now = db.now(), c = cfgJ("inseparables"), M = S.manche || {};
+      if (p.phase === "insep_q" && p.lid && p.lid === M.lid) {
+        var rep = (etat.insepRep || {})[p.lid] || {}, maj = {}, tous = true;
+        Object.keys(M.eq || {}).forEach(function (eid) {
+          (M.eq[eid] || []).forEach(function (m) {
+            if (!rep[m.u]) { tous = false; return; }
+            if ((S.repondus || {})[m.u] !== p.lid && !envoyes["ir:" + p.lid + m.u]) { envoyes["ir:" + p.lid + m.u] = 1; maj["jeux/inseparables/repondus/" + m.u] = p.lid; }
+          });
+        });
+        if (Object.keys(maj).length) db.update("", maj);
+        var depuis = typeof p.debut === "number" ? now - p.debut : 0;
+        var fin = typeof p.debut === "number" && now > p.debut + p.dureeMs + 1500;
+        if ((fin || (tous && c.autoValider !== false && depuis > 1500)) && !envoyes["irev:" + p.lid]) { envoyes["irev:" + p.lid] = 1; this.reveler(p); }
+      } else if (p.phase === "insep_rev" && S.auto !== false && p.reveleA && now > p.reveleA + (Number(c.pause) || 6) * 1000 && !envoyes["inext:" + p.lid]) {
+        envoyes["inext:" + p.lid] = 1; this.suivante();
+      }
+    },
+    reveler: function (p) {
+      db.get("insepRep/" + p.lid).then(function (rep) {
+        rep = rep || {};
+        var S = SJ("inseparables"), M = S.manche || {}, J = JEUX.inseparables, maj = {}, res = {}, unis = 0, nb = 0, limite = p.debut + p.dureeMs + 1500;
+        Object.keys(M.eq || {}).forEach(function (eid) {
+          var st = Object.assign({}, S.equipes[eid] || {}), membres = {}, tousJ = true;
+          (M.eq[eid] || []).forEach(function (m) {
+            var Q = (S.q || {})[m.u] || {}, q = etat.questions[Q.qid] || {}, r = rep[m.u], ok = !!(r && r.at <= limite && r.choix === q.reponse);
+            membres[m.u] = { n: m.n, correct: ok, choix: r ? r.choix : null, sansReponse: !r, bonne: q.reponse || null };
+            if (!ok) tousJ = false;
+            st.justesInd = (Number(st.justesInd) || 0) + (ok ? 1 : 0); st.questionsInd = (Number(st.questionsInd) || 0) + 1;
+          });
+          var serieAvant = Number(st.serie) || 0, gain = tousJ ? J.gain(S, serieAvant) : 0;
+          st.manches = (Number(st.manches) || 0) + 1;
+          if (tousJ) { st.reussites = (Number(st.reussites) || 0) + 1; st.serie = serieAvant + 1; st.serieMax = Math.max(Number(st.serieMax) || 0, st.serie); unis++; }
+          else st.serie = 0;
+          st.points = (Number(st.points) || 0) + gain; nb++;
+          maj["jeux/inseparables/equipes/" + eid] = st;
+          res[eid] = { correct: tousJ, points: gain, unite: "pts", serie: st.serie, membres: membres,
+                       sansReponse: Object.keys(membres).every(function (u) { return membres[u].sansReponse; }) };
+          if (tousJ && st.serie >= 3 && st.serie % 2 === 1) annoncer(maj, "🔥 " + nomEq(eid) + " : " + st.serie + " réussites d'affilée, inséparables !");
+        });
+        maj["resultats/" + p.lid] = { jeu: "inseparables", numero: M.num || p.numero, equipes: res };
+        maj["partie/phase"] = "insep_rev"; maj["partie/reveleA"] = TS; maj["partie/unis"] = unis; maj["partie/nbEq"] = nb;
+        annoncer(maj, unis ? "💞 Question " + (M.num || p.numero) + " : " + unis + " binôme" + (unis > 1 ? "s" : "") + " sur " + nb + " " + (unis > 1 ? "restent inséparables" : "reste inséparable") + " !" :
+          "💔 Question " + (M.num || p.numero) + " : aucun binôme n'a résisté…");
+        return db.update("", maj);
+      });
+    },
+    suivante: function () {
+      var S = SJ("inseparables"), c = cfgJ("inseparables"), k = (S.manche || {}).num || 0, maj = {}, nbQ = Number(c.maxQuestions) || 0;
+      var tMax = (Number(c.tempsMaxMin) || 0) * 60000, tempsFini = tMax && typeof S.debut === "number" && db.now() > S.debut + tMax;
+      if ((nbQ && k >= nbQ) || tempsFini || !this.question(maj, k + 1)) {
+        var fin = {}; annoncer(fin, tempsFini ? "⏱️ Temps écoulé : fin des Inséparables !" : (nbQ && k >= nbQ) ? "🏁 Fin des Inséparables !" : "🏁 Fin des Inséparables : plus assez de questions");
+        return terminerJeu("inseparables", fin);
+      }
+      db.update("", maj);
+    },
+    boutons: function (S, p) {
+      if (S.etat !== "en_cours") return "";
+      var b = S.auto !== false ? '<button class="btn" id="ins-pause">⏸ Pause après cette question</button>' : '<button class="btn btn-vert" id="ins-reprendre">▶ Reprendre l\'enchaînement</button>';
+      if (p.jeu === "inseparables" && p.phase === "insep_q") b += '<button class="btn btn-or" id="ins-reveler">Révéler maintenant</button>';
+      else if (p.jeu === "inseparables" && p.phase === "insep_rev" && S.auto === false) b += '<button class="btn btn-rose" id="ins-suivante">Question suivante</button>';
+      return b;
+    },
+    brancher: function () {
+      var self = this;
+      if ($("ins-pause")) $("ins-pause").onclick = function () { db.set("jeux/inseparables/auto", false); };
+      if ($("ins-reprendre")) $("ins-reprendre").onclick = function () {
+        db.set("jeux/inseparables/auto", true);
+        var pp = etat.partie || {};
+        if (pp.phase === "insep_rev" && !envoyes["inext:" + pp.lid]) { envoyes["inext:" + pp.lid] = 1; self.suivante(); }
+      };
+      if ($("ins-reveler")) $("ins-reveler").onclick = function () { var pp = etat.partie || {}; if (pp.phase === "insep_q" && !envoyes["irev:" + pp.lid]) { envoyes["irev:" + pp.lid] = 1; self.reveler(pp); } };
+      if ($("ins-suivante")) $("ins-suivante").onclick = function () { var pp = etat.partie || {}; if (!envoyes["inext:" + pp.lid]) { envoyes["inext:" + pp.lid] = 1; self.suivante(); } };
+    }
   };
 
   /* ---------- Le Carrousel : manches, salles qui se remplissent puis se ferment ---------- */
@@ -1442,7 +1611,7 @@
       if (!m) return false;
       var nbI = Math.max(1, Math.min(Number(c.nbIndices) || 5, m.indices.length));
       var motTxt = String(m.mot || ""), lettres = motTxt.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ0-9]/g, "").length;
-      maj["jeux/indices/courant"] = { k: k, lid: OLY.idUnique(), nbIndices: nbI, indices: { 0: m.indices[0] }, reveles: { 0: TS }, revelesLocal: { 0: db.now() }, module: m.module || "", valides: null, mot: null, fin: null,
+      maj["jeux/indices/courant"] = { k: k, lid: OLY.idUnique(), n: 0, nbIndices: nbI, indices: { 0: m.indices[0] }, reveles: { 0: TS }, revelesLocal: { 0: db.now() }, module: m.module || "", tentes: null, essais: null, trouve: null, dres: null, mot: null, fin: null,
         motif: motTxt.replace(/[A-Za-zÀ-ÖØ-öø-ÿ0-9]/g, "_"), lettres: lettres };
       maj["jeux/indices/index"] = k + 1;
       maj["prive/jouees/" + id] = "indices";
@@ -1461,28 +1630,53 @@
       return Math.max(1, n);
     },
     privees: function (S) { var C = S.courant || {}; return ((priveJ("indices").rep || {})[C.k]) || {}; },
+    /* Une tentative par indice et par équipe. Dans chaque duel : si une équipe a juste, le duel a trouvé le mot
+       (les deux réponses de l'indice sont comparées) ; si les deux ont faux, on passe à l'indice suivant.
+       Le mot est le même pour tous les duels : on dévoile l'indice suivant quand tous les duels encore en
+       course ont tenté leur chance, et on révèle le mot quand tous les duels l'ont trouvé ou après le dernier indice. */
+    duelDe: function (S, eid) { var st = S.equipes[eid] || {}; return st.duel != null ? String(st.duel) : null; },
     tick: function (p, S) {
       var now = db.now(), C = S.courant || {}, c = cfgJ("indices"), J = JEUX.indices, self = this;
       if (p.phase === "indices") {
         if (typeof (C.reveles || {})[0] !== "number") return;
-        var reps = (etat.indicesRep || {})[C.lid] || {}, pv = this.privees(S), m = this.motCourant(S), maj = {}, n = 0;
+        var reps = (etat.indicesRep || {})[C.lid] || {}, pv = this.privees(S), m = this.motCourant(S), maj = {}, nouv = 0, n = Number(C.n) || 0, dres = C.dres || {};
+        /* 1. nouvelles tentatives à l'indice courant */
         J.actifs(S).forEach(function (eid) {
-          var r = reps[eid];
-          if (!r || typeof r.at !== "number" || pv[eid] || envoyes["ir:" + C.lid + eid]) return;
-          envoyes["ir:" + C.lid + eid] = 1; n++;
-          var niv = self.niveauA(C, r.at), ok = !!(m && OLY.motCorrespond(r.texte, m));
-          maj["prive/jeux/indices/rep/" + C.k + "/" + eid] = { texte: String(r.texte || "").slice(0, 60), niveau: niv, ok: ok, auto: ok, pts: ok ? J.pointsIndice(S, niv) : 0, t: Math.max(0, r.at - C.reveles[0]) };
-          maj["jeux/indices/courant/valides/" + eid] = niv;
+          var dk = self.duelDe(S, eid), r = (reps[eid] || {})[n];
+          if (dk == null || dres[dk] || !r || typeof r.at !== "number" || envoyes["ir:" + C.lid + eid + ":" + n]) return;
+          if (((pv[eid] || {}).essais || {})[n]) return;
+          envoyes["ir:" + C.lid + eid + ":" + n] = 1; nouv++;
+          var ok = !!(m && OLY.motCorrespond(r.texte, m)), txt = String(r.texte || "").slice(0, 60);
+          var base = "prive/jeux/indices/rep/" + C.k + "/" + eid;
+          maj[base + "/essais/" + n] = { texte: txt, ok: ok, t: Math.max(0, r.at - C.reveles[0]) };
+          maj[base + "/texte"] = txt; maj[base + "/niveau"] = n + 1; maj[base + "/t"] = Math.max(0, r.at - C.reveles[0]);
+          if (!(pv[eid] || {}).ok) { maj[base + "/ok"] = ok; maj[base + "/pts"] = ok ? J.pointsIndice(S, n + 1) : 0; maj[base + "/auto"] = ok; }
+          maj["jeux/indices/courant/tentes/" + eid + "/" + n] = true;
         });
-        if (n) return db.update("", maj);
-        var valides = Object.keys(C.valides || {}).length, act = J.actifs(S).length;
-        var nbRev = Object.keys(C.reveles || {}).length, dernier = C.reveles[nbRev - 1];
-        if (valides >= act) return this.reveler(S);
-        if (typeof dernier === "number" && now > dernier + (Number(c.dureeIndice) || 60) * 1000) {
-          if (nbRev < C.nbIndices) return this.indiceSuivant(S);
-          return this.reveler(S);
-        }
-        return;
+        if (nouv) return db.update("", maj);
+        /* 2. bilan de l'indice dans chaque duel encore en course */
+        var dernier = C.reveles[n], expire = typeof dernier === "number" && now > dernier + (Number(c.dureeIndice) || 60) * 1000;
+        var enAttente = 0, encore = 0;
+        Object.keys(S.duels || {}).forEach(function (k) {
+          if (dres[k] || envoyes["idu:" + C.lid + k + ":" + n]) { if (!dres[k]) encore++; return; }
+          var d = S.duels[k], eqs = [d.a, d.b].filter(function (e) { return S.equipes[e] && !S.equipes[e].exempt; });
+          var fait = function (e) { return !!(((pv[e] || {}).essais || {})[n]); };
+          if (!expire && !eqs.every(fait)) { enAttente++; encore++; return; }
+          envoyes["idu:" + C.lid + k + ":" + n] = 1;
+          var gagnants = eqs.filter(function (e) { var x = ((pv[e] || {}).essais || {})[n]; return x && x.ok; });
+          eqs.forEach(function (e) { var x = ((pv[e] || {}).essais || {})[n]; if (x && !x.ok) maj["jeux/indices/courant/essais/" + e + "/" + n] = x.texte; });
+          if (gagnants.length) {
+            maj["jeux/indices/courant/dres/" + k] = n + 1;
+            gagnants.forEach(function (e) { maj["jeux/indices/courant/trouve/" + e] = n + 1; maj["jeux/indices/equipes/" + e + "/points"] = (Number((S.equipes[e] || {}).points) || 0) + J.pointsIndice(S, n + 1); });
+            annoncer(maj, "🔎 " + gagnants.map(nomEq).join(" et ") + " " + (gagnants.length > 1 ? "trouvent" : "trouve") + " le mot à l'indice " + (n + 1) + " ! (+" + J.pointsIndice(S, n + 1) + " pts)");
+          } else encore++;
+        });
+        if (Object.keys(maj).length) return db.update("", maj);
+        if (enAttente) return;
+        /* 3. tous les duels ont joué cet indice */
+        if (!encore) return this.reveler(S);
+        if (n + 1 < C.nbIndices) return this.indiceSuivant(S);
+        return this.reveler(S);
       }
       if (p.phase === "indices_rev" && p.debut && now > p.debut + (Number(c.pause) || 7) * 1000 && !envoyes["inext:" + C.lid] && S.auto !== false) {
         envoyes["inext:" + C.lid] = 1;
@@ -1494,6 +1688,7 @@
       if (!m || i >= C.nbIndices || envoyes["ii:" + C.lid + i]) return;
       envoyes["ii:" + C.lid + i] = 1;
       var maj = {}; maj["jeux/indices/courant/indices/" + i] = m.indices[i]; maj["jeux/indices/courant/reveles/" + i] = TS; maj["jeux/indices/courant/revelesLocal/" + i] = db.now();
+      maj["jeux/indices/courant/n"] = i;
       db.update("", maj);
     },
     reveler: function (S) {
@@ -1502,7 +1697,8 @@
       envoyes["irev:" + C.lid] = 1;
       maj["jeux/indices/courant/mot"] = m ? m.mot : "?"; maj["jeux/indices/courant/fin"] = TS;
       J.actifs(S).forEach(function (eid) {
-        var r = pv[eid] || { texte: "", niveau: 0, ok: false, pts: 0, sansReponse: true };
+        var r = pv[eid] ? Object.assign({}, pv[eid]) : { texte: "", niveau: 0, ok: false, pts: 0, sansReponse: true };
+        if (r.ok) { var ess = r.essais || {}, kOk = Object.keys(ess).filter(function (i) { return ess[i].ok; })[0]; if (kOk != null) { r.texte = ess[kOk].texte; r.niveau = Number(kOk) + 1; r.t = ess[kOk].t; } }
         maj["jeux/indices/equipes/" + eid + "/mots/" + C.k] = r;
       });
       maj["jeux/indices/joues"] = (Number(S.joues) || 0) + 1;
@@ -2076,7 +2272,7 @@
 
     var txt = !S ? "Non préparé" : LIB_ETAT[S.etat] + (S.etat === "en_cours" ? (S.auto ? " — enchaînement automatique" : " — pause après cette question") : "");
     $("jeu-etat").innerHTML = '<div class="etat-partie">' + E(J.nom) + ' : <b>' + E(txt) + '</b>' +
-      (S && S.file ? " · " + (J.libelleQ || "question").toLowerCase() + " " + Math.min(S.index || 0, S.file.length) + (J.phase === 1 ? " / " + S.file.length : "") : "") +
+      (S && S.file ? " · " + (J.libelleQ || "question").toLowerCase() + " " + (J.fileComplete ? (S.index || 0) + (Number((S.config || {}).maxQuestions) ? " / " + S.config.maxQuestions : "") + " · " + Object.keys(S.pris || {}).length + " questions d'étudiants posées sur " + S.file.length + " disponibles" : Math.min(S.index || 0, S.file.length) + (J.phase === 1 ? " / " + S.file.length : "")) : "") +
       (S && S.etat === "en_cours" && p.jeu === id ? ' · <span id="j-chrono"></span>' : "") +
       (S && S.etat === "en_cours" && (J.phase === 1 || J.limiteTemps) ? ' · temps de jeu restant <b id="j-chrono-jeu"></b>' : "") + '</div>';
 
@@ -2103,7 +2299,7 @@
       if (!confirm("Rejouer « " + J.nom + " » ?\n\nLe jeu en cours ou terminé est effacé, ainsi que tous les points marqués dans ce jeu. Vous pourrez ensuite le préparer à nouveau.")) return;
       var m = {}; m["jeux/" + id] = null; m["prive/jeux/" + id] = null;
       if (p.jeu === id) m.partie = { phase: "lobby" };
-      if (id === "carrousel") m.carrRep = null; if (id === "pont") m.pontRep = null; if (id === "indices") m.indicesRep = null; if (id === "escalier") m.escalierSecu = null;
+      if (id === "carrousel") m.carrRep = null; if (id === "pont") m.pontRep = null; if (id === "inseparables") m.insepRep = null; if (id === "indices") m.indicesRep = null; if (id === "escalier") m.escalierSecu = null;
       Object.keys(envoyes).forEach(function (k) { delete envoyes[k]; });
       db.update("", m);
     };
@@ -2698,6 +2894,7 @@
     db.on("config", function (v) {
       var premier = etat.config === null;
       etat.config = v;
+      try { majBoutonTheme(v && v.theme); } catch (e) {}
       if (!v) { var d = OLY.reglages({}); d.qualifies = 16; delete d.dureeParDefaut; db.set("config", d); return; }
       var ae = document.activeElement;
       if (premier || !ae || !((ae.id && ae.id.indexOf("r-") === 0) || ae.hasAttribute("data-zone"))) remplirReglages();
@@ -2718,6 +2915,7 @@
     db.on("jeux", function (v) { etat.jeux = v || {}; majDynamique(); rendreJeu(); syncTournoi(); });
     db.on("prive/jeux", function (v) { etat.priveJeux = v || {}; });
     db.on("pontRep", function (v) { etat.pontRep = v || {}; });
+    db.on("insepRep", function (v) { etat.insepRep = v || {}; });
     db.on("carrRep", function (v) { etat.carrRep = v || {}; });
     db.on("escalierSecu", function (v) { etat.escalierSecu = v || {}; });
     db.on("prive/mots", function (v) { etat.mots = v || {}; var n = Object.keys(etat.mots).length; $("info-mots").textContent = n ? n + " mots dans la banque" : "aucun mot"; rendreJeu(); });

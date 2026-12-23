@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07080a">
+  <title>Inscription — Olympiades de la Finance</title>
+  <meta name="description" content="Vous avez reçu une invitation. Inscrivez votre équipe aux Olympiades de la Finance.">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/inscription.css">
+</head>
+<body class="insc">
+  <div class="insc-fond" aria-hidden="true">
+    <i class="f rond" style="--x:8%;--d:0s;--t:26s"></i><i class="f tri" style="--x:28%;--d:-9s;--t:31s"></i>
+    <i class="f carre" style="--x:52%;--d:-4s;--t:28s"></i><i class="f rond" style="--x:71%;--d:-15s;--t:34s"></i>
+    <i class="f tri" style="--x:88%;--d:-21s;--t:29s"></i><i class="f carre" style="--x:18%;--d:-18s;--t:36s"></i>
+    <i class="f rond" style="--x:62%;--d:-26s;--t:40s"></i><i class="f carre" style="--x:92%;--d:-7s;--t:33s"></i>
+  </div>
+  <div class="insc-vignette" aria-hidden="true"></div>
+
+  <main class="insc-app" id="app">
+    <section class="ecran actif" id="e-chargement"><div class="insc-charge"><i></i><i></i><i></i></div></section>
+
+    <!-- 0. L'invitation -->
+    <section class="ecran" id="e-seuil">
+      <div class="seuil-texte" id="seuil-texte" aria-live="polite"></div>
+      <div class="carte-inv" id="carte-inv" tabindex="0" role="button" aria-label="Retourner l'invitation">
+        <div class="ci-face ci-avant">
+          <div class="ci-formes"><span class="s-rond"></span><span class="s-tri"></span><span class="s-carre"></span></div>
+          <div class="ci-pour">INVITATION PERSONNELLE</div>
+          <div class="ci-titre">Olympiades<br>de la Finance</div>
+          <div class="ci-tap">Touchez la carte pour la retourner</div>
+        </div>
+        <div class="ci-face ci-arriere">
+          <div class="ci-quand" id="ci-quand"></div>
+          <div class="ci-ou" id="ci-ou"></div>
+          <div class="ci-chiffres" id="ci-chiffres"></div>
+          <div class="ci-compte" id="ci-compte"></div>
+        </div>
+      </div>
+      <button class="ib ib-rose cache" id="b-entrer">Entrer</button>
+    </section>
+
+    <!-- 1. Le jeu -->
+    <section class="ecran" id="e-jeu">
+      <div class="kicker">○ L'évènement</div>
+      <h1 class="titre">Bienvenue dans<br>une compétition <em>100&nbsp;% digitale</em>.</h1>
+      <p class="lead" id="jeu-lead"></p>
+      <p>Les épreuves s'inspirent des jeux de la série <b>Squid Game</b>, revisités pour devenir <b>instructifs</b>&nbsp;: chaque épreuve se joue sur <b>votre téléphone</b>, en questions-réponses portant sur <b>six matières</b>. Rapidité, précision, stratégie et esprit d'équipe feront la différence.</p>
+      <p class="aparte">Rassurez-vous&nbsp;: ici, la seule chose que l'on risque de perdre, ce sont des points.</p>
+      <div class="chiffres" id="chiffres"></div>
+
+      <h2 class="sous">Les matières en jeu</h2>
+      <p class="note-i">Révisez-les&nbsp;: chaque bonne réponse rapporte des points à votre équipe.</p>
+      <div class="matieres" id="matieres"></div>
+
+      <h2 class="sous">Les épreuves</h2>
+      <p class="note-i">Six enveloppes scellées. Touchez-en une… vous n'aurez qu'un indice.</p>
+      <div class="enveloppes" id="enveloppes"></div>
+      <p class="note-i centre">Le reste&nbsp;? Vous le découvrirez <b id="jeu-jour">le jour J</b>.</p>
+      <p class="note-i centre">Le jour J, venez à l'heure, avec au moins un téléphone chargé par équipe.</p>
+      <button class="ib ib-rose" id="b-ticket">Revenir à mon ticket</button>
+    </section>
+
+    <!-- 2. Le règlement -->
+    <section class="ecran" id="e-regles">
+      <div class="kicker">△ Le règlement</div>
+      <h1 class="titre">Avant d'entrer,<br>lisez attentivement.</h1>
+      <ol class="articles">
+        <li><span class="art">Article 1</span><b>Chaque équipe est composée de 3 étudiants.</b> Ni plus, ni moins.</li>
+        <li><span class="art">Article 2</span><b>Chaque équipe a un(e) chef d'équipe.</b> Il ou elle parle au nom des trois.</li>
+        <li><span class="art">Article 3</span><b>Seul(e) le chef d'équipe remplit ce formulaire</b>, avec le nom et le prénom des 3 membres et le nom choisi pour l'équipe. Une seule inscription par équipe.</li>
+        <li><span class="art">Article 4</span><b>Vérifiez l'orthographe.</b> Ces noms apparaîtront sur tous les supports de la compétition&nbsp;: écran géant, téléphones, classements…</li>
+      </ol>
+      <p class="sceau">En acceptant, vous vous engagez à respecter ce règlement.</p>
+      <div class="choix-regles">
+        <button class="ib ib-fantome" id="b-refuser">Je refuse</button>
+        <button class="ib ib-rose" id="b-accepter">J'accepte</button>
+      </div>
+      <p class="note-i centre" id="refus-msg" aria-live="polite"></p>
+    </section>
+
+    <!-- 3. Le formulaire -->
+    <section class="ecran" id="e-form">
+      <div class="etapes" id="etapes">
+        <div class="et" data-et="1"><span class="s-rond"></span><small>L'équipe</small></div><i></i>
+        <div class="et" data-et="2"><span class="s-tri"></span><small>Les joueurs</small></div><i></i>
+        <div class="et" data-et="3"><span class="s-carre"></span><small>Vérification</small></div>
+      </div>
+
+      <div class="etape" id="et-1">
+        <h1 class="titre petit">Votre équipe</h1>
+        <p class="consigne">Deux choses à faire&nbsp;: indiquez votre école, puis donnez un nom à votre équipe.</p>
+        <label class="lab">1. Votre école</label>
+        <p class="note-i aide">Touchez l'école à laquelle appartiennent les trois membres de l'équipe.</p>
+        <div class="ecoles" id="ecoles" role="radiogroup"></div>
+        <p class="err" id="err-ecole"></p>
+        <label class="lab" for="f-equipe">2. Le nom de votre équipe</label>
+        <p class="note-i aide">Écrivez le nom de votre choix, <b>ou</b> touchez 🎲 pour en générer un automatiquement (touchez-le encore pour en obtenir un autre).</p>
+        <div class="champ-nom">
+          <input id="f-equipe" maxlength="30" autocomplete="off" autocapitalize="words" placeholder="Ex. Les Fonds Propres">
+          <button class="de" id="b-inspi" type="button" title="Besoin d'inspiration ?">🎲</button>
+        </div>
+        <div class="aide-nom"><span id="nom-etat"></span><span id="nom-cpt">0 / 30</span></div>
+        <p class="note-i">C'est ce nom que toute la salle verra. Choisissez-le bien&nbsp;: il ne pourra plus changer le jour J. Il doit être différent de celui des autres équipes.</p>
+        <div class="apercu-titre">Aperçu sur l'écran géant</div>
+        <div class="dalle-ap" id="ap-1"></div>
+        <button class="ib ib-rose" id="b-et1">Continuer</button>
+      </div>
+
+      <div class="etape" id="et-2">
+        <h1 class="titre petit">Les trois joueurs</h1>
+        <p class="consigne">Saisissez le <b>prénom</b> et le <b>nom</b> de chaque membre, en commençant par vous, le chef d'équipe. Écrivez-les exactement comme ils doivent apparaître&nbsp;: la ligne « Affiché&nbsp;: » montre le résultat.</p>
+        <div class="joueur chef">
+          <div class="j-tete"><span class="j-num">1</span><b>Chef d'équipe <small class="vous">(vous)</small></b><span class="j-badge">★</span></div>
+          <div class="j-champs"><input data-j="0" data-c="prenom" placeholder="Prénom" autocomplete="given-name" autocapitalize="words"><input data-j="0" data-c="nom" placeholder="Nom" autocomplete="family-name" autocapitalize="characters"></div>
+          <input id="f-tel" type="tel" inputmode="tel" placeholder="Téléphone (WhatsApp) — facultatif" autocomplete="tel">
+          <div class="j-ap" data-ap="0"></div>
+        </div>
+        <div class="joueur">
+          <div class="j-tete"><span class="j-num">2</span><b>Joueur 2</b></div>
+          <div class="j-champs"><input data-j="1" data-c="prenom" placeholder="Prénom" autocomplete="off" autocapitalize="words"><input data-j="1" data-c="nom" placeholder="Nom" autocomplete="off" autocapitalize="characters"></div>
+          <div class="j-ap" data-ap="1"></div>
+        </div>
+        <div class="joueur">
+          <div class="j-tete"><span class="j-num">3</span><b>Joueur 3</b></div>
+          <div class="j-champs"><input data-j="2" data-c="prenom" placeholder="Prénom" autocomplete="off" autocapitalize="words"><input data-j="2" data-c="nom" placeholder="Nom" autocomplete="off" autocapitalize="characters"></div>
+          <div class="j-ap" data-ap="2"></div>
+        </div>
+        <p class="err" id="err-j"></p>
+        <div class="rang-btn"><button class="ib ib-fantome" data-retour="1">Retour</button><button class="ib ib-rose" id="b-et2">Continuer</button></div>
+      </div>
+
+      <div class="etape" id="et-3">
+        <h1 class="titre petit">Dernière vérification</h1>
+        <p class="consigne">Relisez lettre par lettre&nbsp;: une faute ici sera vue par <b>toute la salle</b>. Si tout est juste, cochez la case puis touchez « Envoyer l'inscription ». Sinon, touchez « Corriger ».</p>
+        <div class="dalle-ap grand" id="ap-3"></div>
+        <div class="recap" id="recap"></div>
+        <label class="coche"><input type="checkbox" id="f-ok"><span>J'ai vérifié l'orthographe du nom de l'équipe et des noms des trois joueurs.</span></label>
+        <p class="err" id="err-envoi"></p>
+        <div class="rang-btn"><button class="ib ib-fantome" data-retour="2">Corriger</button><button class="ib ib-rose" id="b-envoyer">Envoyer l'inscription</button></div>
+      </div>
+    </section>
+
+    <!-- 4. Confirmation -->
+    <section class="ecran" id="e-ok">
+      <div class="ticket" id="ticket"></div>
+      <div class="rdv" id="rdv"></div>
+      <div class="rang-btn col">
+        <button class="ib ib-rose" id="b-decouvrir">Découvrir l'évènement</button>
+        <button class="ib ib-lien" id="b-modifier">Modifier l'inscription</button>
+      </div>
+    </section>
+
+    <!-- Fermé -->
+    <section class="ecran" id="e-ferme">
+      <div class="ferme">
+        <div class="ci-formes grand"><span class="s-rond"></span><span class="s-tri"></span><span class="s-carre"></span></div>
+        <h1 class="titre" id="ferme-titre"></h1>
+        <p class="lead" id="ferme-txt"></p>
+        <div class="ci-compte" id="ferme-compte"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/inscription.js"></script>
+</body>
+</html>
