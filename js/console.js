@@ -182,7 +182,10 @@
     var q = etat.questions[selection];
     if (!q) return;
     if (jeuActif()) { alert("Un jeu est en cours : terminez-le avant de lancer une question libre."); return; }
-    if (!Object.keys(etat.equipes).length) { alert("Créez d'abord les équipes (colonne de droite)."); return; }
+    if (!Object.keys(etat.equipes).length) {
+      if (OLY.CLASSE && OLY.classeValider) { OLY.classeValider(function () { lancer(); }); return; }
+      alert("Créez d'abord les équipes (colonne de droite)."); return;
+    }
     var lid = OLY.idUnique(), maj = {};
     var numero = etat.jouees[q.id] || (Object.keys(etat.jouees).length + 1);
     Object.keys(etat.resultats).forEach(function (l) { if (etat.resultats[l] && etat.resultats[l].qid === q.id) maj["resultats/" + l] = null; });
@@ -390,7 +393,70 @@
     deconnecterEquipes(ids);
   };
 
+  /* ---------------------------------------------------------- vérification des noms d'équipe
+     Les équipes proposent un nom sur leur téléphone (equipes/<id>/nomPropose). Par défaut il ne s'affiche
+     qu'une fois accepté ici (copié dans equipes/<id>/nom). Un nom corrigé par la console est « fixé » :
+     l'équipe ne peut plus l'écraser. */
+  var MOTS_A_VERIFIER = ["con", "conne", "connard", "connasse", "pute", "putain", "merde", "encul", "salop", "nique", "niqu", "batard", "bâtard", "bordel",
+    "chienne", "pd", "fdp", "ntm", "tg", "zebi", "zeb", "zab", "9a7ba", "qahba", "kahba", "7mar", "hmar", "zamel", "zml", "tabon", "t9wad", "fuck", "shit", "bitch", "dick", "sex", "porn"];
+  function nomSuspect(t) {
+    var mots = String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    var l = mots.split(/[^a-z0-9]+/).filter(Boolean);
+    return MOTS_A_VERIFIER.some(function (m) { return l.some(function (w) { return w === m || (m.length >= 5 && w.indexOf(m) === 0); }); });
+  }
+  function fixerNom(id, val) {
+    val = String(val || "").replace(/\s+/g, " ").trim().slice(0, 40);
+    var maj = {}; maj["equipes/" + id + "/nom"] = val || null; maj["equipes/" + id + "/nomPropose"] = null; maj["equipes/" + id + "/nomFixe"] = val ? true : null;
+    return db.update("", maj);
+  }
+  function nomsEnAttente() {
+    return OLY.listeEquipes(etat.equipes).filter(function (e) { return e.nomPropose && e.nomPropose !== e.nom; });
+  }
+  var cleNoms = "";
+  function rendreNoms() {
+    var z = $("noms-verif"); if (!z) return;
+    var cfg = etat.config || {}, libres = cfg.nomsLibres === true, att = nomsEnAttente();
+    var b = document.querySelector('#console nav [data-vue="equipes"]') || document.querySelector('[data-vue="equipes"]');
+    if (b) { if (!b.getAttribute("data-txt")) b.setAttribute("data-txt", b.innerHTML); b.innerHTML = b.getAttribute("data-txt") + (att.length ? ' <span class="badge-noms">' + att.length + '</span>' : ""); }
+    var cle = JSON.stringify([libres, att.map(function (e) { return [e.id, e.nomPropose, e.nom]; })]);
+    if (cle === cleNoms || (document.activeElement && z.contains(document.activeElement))) return;
+    cleNoms = cle;
+    var h = '<div class="rangee"><b>✏️ Noms choisis par les équipes</b>' +
+      '<label class="note"><input type="checkbox" id="noms-verifier"' + (libres ? "" : " checked") + '> vérifier chaque nom avant qu\'il s\'affiche à l\'écran</label>' +
+      (att.length > 1 ? '<button class="btn btn-petit btn-vert" id="noms-tout">✔ Tout accepter</button>' : "") + '</div>';
+    if (!att.length) h += '<p class="note">' + (libres ? "Les noms s'affichent dès que l'équipe les saisit. Corrigez-les dans la colonne « Nom » du tableau si besoin." :
+      "Aucun nom en attente. Les noms proposés apparaîtront ici ; tant qu'ils ne sont pas acceptés, l'écran affiche « Équipe n ».") + ' Un nom modifié dans le tableau est définitif : l\'équipe ne peut plus le changer.</p>';
+    else h += att.map(function (e) {
+      var sus = nomSuspect(e.nomPropose);
+      return '<div class="nv-ligne' + (sus ? " suspect" : "") + '"><b>' + E(OLY.numEq(e)) + '</b>' + (sus ? '<span class="nv-alerte">⚠️ mot à vérifier</span>' : "") +
+        '<input data-nv="' + e.id + '" maxlength="40" value="' + E(e.nomPropose) + '">' +
+        '<button class="btn btn-petit btn-vert" data-nv-ok="' + e.id + '">✔ Accepter</button>' +
+        '<button class="btn btn-petit" data-nv-non="' + e.id + '" title="L\'équipe garde « ' + E(e.nom || ("Équipe " + e.num)) + ' »">✖ Refuser</button></div>';
+    }).join("");
+    z.innerHTML = h;
+    $("noms-verifier").onchange = function () { db.set("config/nomsLibres", this.checked ? null : true); };
+    if ($("noms-tout")) $("noms-tout").onclick = function () {
+      var l = nomsEnAttente(), sus = l.filter(function (e) { return nomSuspect(e.nomPropose); });
+      if (sus.length && !confirm(sus.length + " nom(s) contiennent un mot à vérifier (" + sus.map(function (e) { return "« " + e.nomPropose + " »"; }).join(", ") + "). Les accepter quand même ?")) return;
+      var maj = {}; l.forEach(function (e) { maj["equipes/" + e.id + "/nom"] = e.nomPropose; maj["equipes/" + e.id + "/nomPropose"] = null; });
+      cleNoms = ""; db.update("", maj);
+    };
+    Array.prototype.forEach.call(z.querySelectorAll("[data-nv-ok]"), function (bt) {
+      bt.onclick = function () {
+        var id = bt.getAttribute("data-nv-ok"), inp = z.querySelector('[data-nv="' + id + '"]'), e = etat.equipes[id] || {}, v = inp.value.replace(/\s+/g, " ").trim();
+        if (!v) return alert("Le nom est vide.");
+        var maj = {}; maj["equipes/" + id + "/nom"] = v.slice(0, 40); maj["equipes/" + id + "/nomPropose"] = null;
+        if (v !== e.nomPropose) maj["equipes/" + id + "/nomFixe"] = true;   /* corrigé : l'équipe ne peut plus le changer */
+        cleNoms = ""; db.update("", maj);
+      };
+    });
+    Array.prototype.forEach.call(z.querySelectorAll("[data-nv-non]"), function (bt) {
+      bt.onclick = function () { cleNoms = ""; db.set("equipes/" + bt.getAttribute("data-nv-non") + "/nomPropose", null); };
+    });
+  }
+
   function rendreEquipes() {
+    rendreNoms();
     var eqs = OLY.listeEquipes(etat.equipes), cfg = etat.config || {}, el = cfg.elim || {};
     if (document.activeElement !== $("nb-equipes") && eqs.length) $("nb-equipes").value = eqs.length;
     if (document.activeElement !== $("ecoles")) {
@@ -414,7 +480,7 @@
             '<td><button class="btn btn-petit" title="Déconnecter et changer le code" data-kick="' + e.id + '">🔌</button></td></tr>';
         }).join("") + '</table><p class="note">Pastille verte = téléphone connecté. « Ajust. » = points ajoutés ou retirés à la main. 🔌 = déconnecter le téléphone et changer le code.</p>';
       Array.prototype.forEach.call(document.querySelectorAll("[data-nom]"), function (inp) {
-        inp.onchange = function () { db.set("equipes/" + inp.getAttribute("data-nom") + "/nom", inp.value.trim() || null); };
+        inp.onchange = function () { fixerNom(inp.getAttribute("data-nom"), inp.value); };
       });
       Array.prototype.forEach.call(document.querySelectorAll("[data-membres]"), function (inp) {
         inp.onchange = function () { var l = inp.value.split(/[;,]/).map(function (x) { return x.trim(); }).filter(Boolean); db.set("equipes/" + inp.getAttribute("data-membres") + "/membres", l.length ? l : null); };
@@ -906,7 +972,10 @@
     var J = JEUX[id], S = SJ(id), autre = jeuActif();
     if (J.phase === 2) { try { syncTournoi(); } catch (e) {} }
     if (autre && autre !== id) { alert("Le jeu « " + JEUX[autre].nom + " » est en cours. Terminez-le d'abord."); return; }
-    if (!Object.keys(etat.equipes).length) { alert("Créez d'abord les équipes."); return; }
+    if (!Object.keys(etat.equipes).length) {
+      if (OLY.CLASSE && OLY.classeValider) { OLY.classeValider(function () { cleParticipants = ""; try { rendreParticipants(id, false); } catch (e) {} preparerJeu(id); }); return; }
+      alert("Créez d'abord les équipes."); return;
+    }
     if (S && S.etat === "termine" && !confirm("Préparer une nouvelle manche efface les résultats actuels de « " + J.nom + " ». Continuer ?")) return;
     var lu = lireChamps(id), c = lu.cfg, l = questionsPour(id, c);
     if (!l.length) { alert(J.banque === "mots" ? "Aucun mot disponible : importez la banque de mots (colonne de gauche, « Banque de mots — jeu des Indices »)." : "Aucune question disponible avec ces critères."); return; }
@@ -1765,7 +1834,7 @@
   /* ======================================================= JOKERS */
   var JK = OLY.JOKERS;
   function annoncer(maj, texte) { maj["annonces/" + OLY.idUnique()] = { texte: texte, at: TS }; }
-  function nomEq(eid) { var e = etat.equipes[eid] || {}; return OLY.numEq(e) + " " + (e.nom || ""); }
+  function nomEq(eid) { var e = (etat.equipes || {})[eid] || {}; return OLY.titreEq(e) + (OLY.affEq(e) ? " (" + OLY.affEq(e) + ")" : ""); }
   function jokersActifs() { return !etat.config || etat.config.jokersActifs !== false; }
   function estFinale(id) { return id === OLY.jeuFinal(etat.config); }
   function jokerDispo(eid, type) { return OLY.jokersDe(etat.jokers, eid, type)[0] || null; }

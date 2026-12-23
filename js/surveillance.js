@@ -45,7 +45,7 @@
     cleGrille = cle; miroirs = {};
     $("sv-grille").innerHTML = eqs.map(function (e) {
       return '<div class="sv-carte" id="sv-' + e.id + '">' +
-        '<div class="sv-tete"><b class="n">' + OLY.numEq(e) + '</b> <span>' + E(e.nom || "") + '</span></div>' +
+        '<div class="sv-tete">' + OLY.etiquetteEq(e) + '</div>' +
         '<div class="sv-statut"></div>' +
         '<div class="sv-stats"></div>' +
         '<div class="sv-rep"></div>' +
@@ -146,7 +146,7 @@
     z.classList.toggle("cache", !l.length);
     var h = l.map(function (eid) {
       var e = etat.equipes[eid], m = OLY.membres(e);
-      return '<div class="sv-aide"><span class="sv-aide-ic">🆘</span><b>' + OLY.numEq(e) + '</b> ' + E(e.nom || "") +
+      return '<div class="sv-aide"><span class="sv-aide-ic">🆘</span>' + OLY.etiquetteEq(e) +
         (m.length ? ' <span class="note">(' + E(m.join(", ")) + ')</span>' : "") +
         ' demande de l\'aide <span class="note">· il y a ' + duree(now - etat.surv[eid].aide) + '</span>' +
         '<button class="btn btn-petit btn-vert" data-aide-ok="' + eid + '">✔ Pris en charge</button></div>';
@@ -174,7 +174,7 @@
     cleJournal = cle;
     $("sv-journal").innerHTML = l.length ? '<table class="t"><tr><th>Heure</th><th>Équipe</th><th>Jeu</th><th>Durée</th><th></th></tr>' + l.slice(0, 80).map(function (x) {
       var e = etat.equipes[x.eid] || {};
-      return '<tr class="' + (x.q && !vus[x.k] ? "sv-ligne-alerte" : "") + '"><td>' + heure(x.debut) + '</td><td><b>' + OLY.numEq(e) + '</b> ' + E(e.nom || "") + '</td>' +
+      return '<tr class="' + (x.q && !vus[x.k] ? "sv-ligne-alerte" : "") + '"><td>' + heure(x.debut) + '</td><td>' + OLY.etiquetteEq(e) + '</td>' +
         '<td>' + E(nomJeu(x.jeu)) + (x.numero ? " · Q" + x.numero : "") + '</td><td>' + duree(x.duree) + '</td><td>' + (x.q ? "⚠️ pendant une question" : "hors question") + '</td></tr>';
     }).join("") + '</table>' : "Aucune sortie pour le moment.";
   }

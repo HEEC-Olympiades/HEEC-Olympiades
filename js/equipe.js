@@ -125,7 +125,7 @@
     etoile: '<polygon points="50,20 57,40 78,40 61,52 67,74 50,61 33,74 39,52 22,40 43,40"/>',
     parapluie: '<path d="M22,54 A28,26 0 0,1 78,54 Q71,48 64,54 Q57,48 50,54 Q43,48 36,54 Q29,48 22,54 Z M50,54 L50,74 Q50,81 43,79"/>'
   };
-  function nomEq(eid) { var e = etat.equipes[eid] || {}; return OLY.numEq(e) + " " + (e.nom || ""); }
+  function nomEq(eid) { var e = etat.equipes[eid] || {}; return OLY.titreEq(e) + (OLY.affEq(e) ? " (" + OLY.affEq(e) + ")" : ""); }
   function vueAction(p, S, J) {
     var a = p.action, deja = etat.actions[moi.eid], h = entete() + '<div class="tel-chrono" id="tchrono"></div>';
     if (a.type === "cible") {
@@ -133,7 +133,7 @@
       if (deja) return h + '<div class="attente"><div class="gros" style="font-size:40px">' + (deja === "aucune" ? "Pas d'attaque" : "⚔ " + E(nomEq(deja))) + '</div><div class="centre">Cible enregistrée — la question arrive</div></div>';
       return h + '<div class="cibles">' + Object.keys(S.equipes).filter(function (e) { return e !== moi.eid; })
         .sort(function (x, y) { return ((etat.equipes[x] || {}).num || 0) - ((etat.equipes[y] || {}).num || 0); })
-        .map(function (e) { return '<button class="cible-btn" data-action="' + e + '"' + (actionEnCours ? " disabled" : "") + '><b>' + OLY.numEq((etat.equipes[e] || {})) + '</b><span>' + E((etat.equipes[e] || {}).nom || "") + '</span><i>' + ((S.equipes[e] || {}).points || 0) + ' pts</i></button>'; }).join("") +
+        .map(function (e) { return '<button class="cible-btn" data-action="' + e + '"' + (actionEnCours ? " disabled" : "") + '><span>' + OLY.etiquetteEq(etat.equipes[e] || {}) + '</span><i>' + ((S.equipes[e] || {}).points || 0) + ' pts</i></button>'; }).join("") +
         '</div><button class="btn-large" style="margin-top:12px;background:var(--fond-3);color:var(--texte)" data-action="aucune">Ne pas attaquer</button>' +
         (actionErreur ? '<p class="centre ko">' + E(actionErreur) + '</p>' : "");
     }
@@ -324,7 +324,7 @@
     var C = S.courant || {}, st = S.equipes[moi.eid] || {}, J = OLY.JEUX.indices, adv = J.adversaire(S, moi.eid);
     if (indSaisie.lid !== C.lid) { indSaisie = { lid: C.lid, texte: "" }; indConfirm = false; }
     var nb = Object.keys(C.indices || {}).length, h = entete();
-    h += '<div class="ind-tel"><div class="ind-duel">' + (adv ? 'Duel contre <b>' + E(OLY.numEq(etat.equipes[adv] || {})) + '</b> · ' + ((S.equipes[adv] || {}).points || 0) + ' pts' : "") + '</div>';
+    h += '<div class="ind-tel"><div class="ind-duel">' + (adv ? 'Duel contre <b>' + E(OLY.titreEq(etat.equipes[adv] || {})) + '</b> · ' + ((S.equipes[adv] || {}).points || 0) + ' pts' : "") + '</div>';
     h += '<div class="ind-titre">' + (p.prolong ? "⚖️ Mot décisif" : "Mot " + (p.numero || 1) + (p.total ? " / " + p.total : "")) + (C.module ? ' · ' + E(C.module) : "") + '</div><ol class="ind-liste">';
     for (var i = 0; i < C.nbIndices; i++) h += i < nb ? '<li class="vu"><span>' + E(C.indices[i]) + '</span><b>' + J.pointsIndice(S, i + 1) + ' pts</b></li>' : '<li class="cache-i">Indice ' + (i + 1) + ' — ' + J.pointsIndice(S, i + 1) + ' pts</li>';
     h += '</ol>' + (C.motif ? '<div class="centre motif-tel">' + OLY.motifMot(C) + '<div class="note">' + C.lettres + ' lettres</div></div>' : "") +
@@ -367,7 +367,7 @@
         var adv = m.a === moiE ? m.b : m.a, ea = etat.equipes[adv] || {};
         if (m.v === moiE) txt = "Vous avez gagné votre face-à-face (" + OLY.nomTour(tours[i].matchs.length * 2) + ").";
         else if (m.v) txt = "Éliminés en " + OLY.nomTour(tours[i].matchs.length * 2).toLowerCase() + ". Le repêchage vous attend !";
-        else txt = OLY.nomTour(tours[i].matchs.length * 2) + " : votre adversaire est " + OLY.numEq(ea) + " " + (ea.nom || "") + ".";
+        else txt = OLY.nomTour(tours[i].matchs.length * 2) + " : votre adversaire est « " + OLY.titreEq(ea) + " »" + (OLY.affEq(ea) ? " (" + OLY.affEq(ea) + ")" : "") + ".";
       });
     }
     return vueAttente("Tableau du tournoi", txt || "Regardez l'écran de l'arène.");
@@ -460,7 +460,7 @@
       if (choisi || a.applique) return h + (choisi ? '<p class="centre">Cible : <b>' + E(nomEq(choisi)) + '</b></p>' : "") + (a.resultat ? '<p class="centre ok"><b>' + E(a.resultat) + '</b></p>' : "");
       return h + '<p class="centre"><b>Choisissez l\'équipe à qui voler des points :</b></p><div class="cibles">' + Object.keys(etat.equipes).filter(function (e) { return e !== moi.eid; })
         .sort(function (x, y) { return (etat.equipes[x].num || 0) - (etat.equipes[y].num || 0); })
-        .map(function (e) { return '<button class="cible-btn" data-action="' + e + '"><b>' + OLY.numEq(etat.equipes[e]) + '</b><span>' + E(etat.equipes[e].nom || "") + '</span></button>'; }).join("") + '</div>';
+        .map(function (e) { return '<button class="cible-btn" data-action="' + e + '"><span>' + OLY.etiquetteEq(etat.equipes[e]) + '</span></button>'; }).join("") + '</div>';
     }
     var mj = OLY.modeJoker(j.type);
     return h + '<p class="centre"><b>' + E(mj.famille) + '</b><br>' + E(mj.quand) + '</p>' + (a.resultat ? '<p class="centre ok"><b>' + E(a.resultat) + '</b></p>' : "");
@@ -484,7 +484,7 @@
       var def = OLY.JOKERS[j.type], u = jokerUtilisable(j);
       h += '<div class="tray-jk ' + (def.famille || "") + '"><div class="tj-ico">' + def.icone + '</div><div class="tj-txt"><b>' + E(def.nom) + (j.usages > 1 ? " ×" + j.usages : "") + '</b><span>' + E(def.desc) + '</span>' +
         (u.ok ? (def.cible ? (trayCible === j.id ? '<div class="cibles petites">' + Object.keys((etat.jeux[etat.partie.jeu] || {}).equipes || {}).filter(function (e) { return e !== moi.eid; })
-              .map(function (e) { return '<button class="cible-btn" data-utiliser="' + j.id + '" data-cible="' + e + '"><b>' + OLY.numEq((etat.equipes[e] || {})) + '</b></button>'; }).join("") + '</div>'
+              .map(function (e) { return '<button class="cible-btn" data-utiliser="' + j.id + '" data-cible="' + e + '">' + OLY.etiquetteEq(etat.equipes[e] || {}) + '</button>'; }).join("") + '</div>'
               : '<button class="btn-large btn-rose petit" data-choisir="' + j.id + '">Choisir la cible</button>')
             : '<button class="btn-large btn-vert petit" data-utiliser="' + j.id + '">Utiliser maintenant</button>')
           : '<i>' + E(u.pourquoi || "") + '</i>') + '</div></div>';
@@ -514,7 +514,8 @@
   function vueNoms() {
     var e = etat.equipes[moi.eid] || {}, mb = OLY.membres(e), n = Math.max(1, Number((etat.config || {}).joueurs) || 3), h = "";
     h += '<h1>' + E(OLY.numEq(e)) + '</h1>';
-    h += '<label class="champ">Nom de votre équipe<input id="nom-equipe" maxlength="24" autocomplete="off" placeholder="ex. Les Auditeurs" value="' + E(nomEquipeSaisi != null ? nomEquipeSaisi : (e.nom || "")) + '"></label>';
+    h += '<label class="champ">Nom de votre équipe<input id="nom-equipe" maxlength="24" autocomplete="off" placeholder="ex. Les Auditeurs" value="' + E(nomEquipeSaisi != null ? nomEquipeSaisi : (e.nomPropose || e.nom || "")) + '"' + (e.nomFixe ? " disabled" : "") + '></label>' +
+      (e.nomFixe ? '<p class="note centre">Nom fixé par l\'organisation.</p>' : ((etat.config || {}).nomsLibres === true ? "" : '<p class="note centre">Votre nom s\'affichera à l\'écran après vérification par l\'organisation.</p>'));
     h += '<p class="centre">Entrez le <b>prénom et le nom</b> des ' + n + ' étudiants de votre équipe.<br><span class="note">L\'ordre compte : l\'étudiant 1 joue la 1re manche de la finale, l\'étudiant 2 la 2e, etc.</span></p>';
     for (var i = 0; i < n; i++) h += '<label class="champ">Étudiant ' + (i + 1) + '<input class="nom-etudiant" data-i="' + i + '" maxlength="50" autocomplete="off" placeholder="Prénom Nom" value="' + E(mb[i] || "") + '"></label>';
     if (nomsErreur) h += '<p class="centre ko">' + E(nomsErreur) + '</p>';
@@ -529,7 +530,12 @@
       if (ne.length < 2) { nomsErreur = "Donnez un nom à votre équipe (2 caractères au moins)."; dernierHTML = ""; rendre(true); return; }
       if (l.some(function (x) { return x.length < 3; })) { nomsErreur = "Remplissez le prénom et le nom de chaque étudiant."; dernierHTML = ""; rendre(true); return; }
       nomsEnCours = true; nomsErreur = ""; dernierHTML = ""; rendre(true);
-      var maj = {}; maj["equipes/" + moi.eid + "/membres"] = l; maj["equipes/" + moi.eid + "/nom"] = ne;
+      var e0 = etat.equipes[moi.eid] || {}, maj = {}; maj["equipes/" + moi.eid + "/membres"] = l;
+      /* le nom est proposé à l'organisation (sauf si les noms sont libres) ; un nom fixé par la console ne change plus */
+      if (!e0.nomFixe && ne !== e0.nom) {
+        if ((etat.config || {}).nomsLibres === true) maj["equipes/" + moi.eid + "/nom"] = ne;
+        else maj["equipes/" + moi.eid + "/nomPropose"] = ne;
+      }
       var ctl = db.mode === "demo" ? verifierLiaisonDemo(moi.eid) : Promise.resolve();
       ctl.then(function () { return db.update("", maj); })
         .then(function () { ecrireLocal("oly_noms_" + moi.eid + "_" + moi.code, 1); })

@@ -21,7 +21,6 @@
   function bots() { return Object.keys(C.presences).filter(function (u) { return estBot(u) && C.presences[u]; }); }
   function liste() { return (C.seance && C.seance.liste) || {}; }
   function membres(g) { return Object.keys(C.presences).filter(function (u) { return C.presences[u] && C.presences[u].groupe === g; }); }
-  var LETTRES = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
   /* ------------------------------------------------------------- interface */
   var carte = document.createElement("section");
@@ -67,15 +66,26 @@
   /* en mode groupes, un étudiant virtuel sans groupe rejoint un groupe incomplet ou en crée un */
   function formerGroupes() {
     var S = C.seance;
-    if (!S || !S.ouverte || S.verrou || S.mode !== "groupes") return;
-    var max = Number(S.tailleMax) || 3, sans = bots().filter(function (u) { var g = C.presences[u].groupe; return !g || !C.groupes[g]; });
-    if (!sans.length) return;
-    var u = sans[Math.floor(Math.random() * sans.length)];
-    var ouverts = Object.keys(C.groupes).filter(function (g) { var n = membres(g).length; return C.groupes[g] && n > 0 && n < max; });
-    if (ouverts.length && Math.random() < 0.75) { db.update("presences/" + u, { groupe: ouverts[Math.floor(Math.random() * ouverts.length)] }); return; }
-    var n = Object.keys(C.groupes).length;
-    db.set("groupes/" + u, { nom: "Groupe virtuel " + (LETTRES[n % 26] + (n >= 26 ? Math.floor(n / 26) : "")) })
-      .then(function () { return db.update("presences/" + u, { groupe: u }); }).catch(function () {});
+    if (!S || !S.ouverte || S.verrou || S.mode !== "groupes" || !Object.keys(C.groupes || {}).length) return;
+    var info = OLY.clGroupes(C.groupes, C.presences, S.tailleMax);
+    /* arrivé en même temps qu'un autre dans un groupe complet : l'étudiant virtuel repart */
+    var sortir = info.ordre.map(function (g) { return info.g[g].dernier; }).filter(function (u) { return u && estBot(u); });
+    if (sortir.length) { db.update("presences/" + sortir[0], { groupe: null, ok: null, j: null }); return; }
+    /* un étudiant virtuel dans un groupe valide (après un petit délai) */
+    var aValider = bots().filter(function (u) { var p = C.presences[u]; return p.groupe && info.g[p.groupe] && !p.ok; });
+    if (aValider.length && Math.random() < 0.5) { db.update("presences/" + aValider[Math.floor(Math.random() * aValider.length)], { ok: TS }); return; }
+    /* un étudiant virtuel sans groupe (ou seul quand tout est complet) rejoint un groupe permis */
+    var candidats = bots().filter(function (u) {
+      var p = C.presences[u], cur = p.groupe && info.g[p.groupe] ? p.groupe : null;
+      return !cur || OLY.clSeul(info, cur);
+    });
+    if (!candidats.length) return;
+    var u = candidats[Math.floor(Math.random() * candidats.length)], p = C.presences[u], cur = p.groupe && info.g[p.groupe] ? p.groupe : null;
+    var cibles = info.ordre.filter(function (g) { return OLY.clPeutRejoindre(info, cur, g); });
+    if (!cibles.length) return;
+    var libres = cibles.filter(function (g) { return !info.g[g].plein; });
+    var g = (libres.length ? libres : cibles)[Math.floor(Math.random() * (libres.length ? libres : cibles).length)];
+    db.update("presences/" + u, { groupe: g, ok: info.g[g].plein ? TS : null, j: TS }).catch(function () {});
   }
   /* les équipes dont le répondant est virtuel sont jouées par l'ordinateur */
   var signature = "";

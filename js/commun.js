@@ -32,6 +32,21 @@
   };
   OLY.membres = function (e) { var m = e && e.membres; return !m ? [] : (Array.isArray(m) ? m : Object.keys(m).sort().map(function (k) { return m[k]; })).filter(Boolean); };
   OLY.ecoleEquipe = function (e) { if (!e) return ""; if (e.ecole) return e.ecole; var m = String(e.sigle || "").match(/^[A-Za-z]+/); return m ? m[0].toUpperCase() : ""; };
+  /* Nom choisi par l'équipe (vide si c'est le nom par défaut : nom de l'école ou « Équipe n ») */
+  OLY.nomChoisi = function (e) { e = e || {}; var n = String(e.nom || "").trim(); return n && n !== e.ecole && !/^Équipe \d+$/.test(n) ? n : ""; };
+  /* Nom mis en valeur : le nom choisi par l'équipe (sinon son code) */
+  OLY.titreEq = function (e) { e = e || {}; return OLY.nomChoisi(e) || OLY.numEq(e); };
+  /* Affiliation, en petit : le code de l'équipe (ENCG004, HEEC001…) quand elle a choisi un nom */
+  OLY.affEq = function (e) {
+    e = e || {};
+    if (!OLY.nomChoisi(e) || (OLY.CLASSE && !e.sigle)) return "";
+    return OLY.numEq(e);
+  };
+  /* Étiquette en ligne : nom en avant, affiliation en petit */
+  OLY.etiquetteEq = function (e) {
+    var E2 = OLY.echap || function (x) { return x; }, a = OLY.affEq(e);
+    return '<b class="et-nom">' + E2(OLY.titreEq(e)) + '</b>' + (a ? ' <small class="et-aff">' + E2(a) + '</small>' : "");
+  };
   OLY.ecolesConfig = function (config) {
     var txt = (config && config.ecoles) || "";
     return String(txt).split(/\n/).map(function (l) { return l.split("|").map(function (x) { return x.trim(); }); })

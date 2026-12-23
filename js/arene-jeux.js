@@ -7,8 +7,9 @@
   "use strict";
   var E = OLY.echap, V = {};
 
-  function eqNum(ctx, eid) { return OLY.numEq((ctx.equipes[eid] || {})); }
-  function eqNom(ctx, eid) { return E((ctx.equipes[eid] || {}).nom || ""); }
+  /* nom choisi en avant (sinon le code), puis le code en petit */
+  function eqNum(ctx, eid) { return E(OLY.titreEq(ctx.equipes[eid] || {})); }
+  function eqNom(ctx, eid) { return E(OLY.affEq(ctx.equipes[eid] || {})); }
   function q$(root, sel) { return root.querySelector(sel); }
   function chaque(root, sel, f) { Array.prototype.forEach.call(root.querySelectorAll(sel), f); }
   function ordreNum(ctx, eids) { return eids.slice().sort(function (a, b) { return ((ctx.equipes[a] || {}).num || 0) - ((ctx.equipes[b] || {}).num || 0); }); }

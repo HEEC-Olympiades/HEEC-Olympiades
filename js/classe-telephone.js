@@ -45,24 +45,45 @@
     return '<div class="cl-moi">👤 <b>' + E(nomEtu(p.mat)) + '</b><button class="cl-lien" data-cl="pasmoi">Ce n\'est pas moi</button></div>';
   }
   function vueGroupes(p) {
-    var S = C.seance, max = Number(S.tailleMax) || 3, ids = Object.keys(C.groupes).filter(function (g) { return C.groupes[g] && (membresGroupe(g).length || g === uid()); });
-    if (p.groupe && C.groupes[p.groupe]) {
-      var mb = membresGroupe(p.groupe);
-      return entete(p) + '<div class="cl-carte"><div class="cl-gtitre">👥 ' + E(C.groupes[p.groupe].nom) + '</div>' +
-        '<ul class="cl-membres">' + mb.map(function (m) { return '<li>' + E(m.nom) + (m.uid === p.groupe ? ' <small>(a créé le groupe)</small>' : "") + '</li>'; }).join("") + '</ul>' +
-        '<p class="centre note">' + mb.length + ' / ' + max + ' membres</p>' +
-        (S.verrou ? '<p class="centre">Groupes validés. Le jeu va commencer…</p>' : '<button class="btn-large" data-cl="quitter" style="background:var(--fond-3);color:var(--texte)">Quitter ce groupe</button>') +
-        '</div><p class="centre">En attente de l\'enseignante…</p>';
+    var S = C.seance, info = OLY.clGroupes(C.groupes, C.presences, S.tailleMax), cur = p.groupe && info.g[p.groupe] ? p.groupe : null;
+    var msg = C.msg ? '<p class="centre ko">' + E(C.msg) + '</p>' : "";
+    if (S.verrou) {
+      if (cur) return entete(p) + '<div class="cl-carte"><div class="cl-gtitre">👥 ' + E(info.g[cur].nom) + '</div><ul class="cl-membres">' +
+        info.g[cur].membres.map(function (u) { return '<li>' + E(nomEtu(C.presences[u].mat)) + '</li>'; }).join("") + '</ul><p class="centre">Groupes validés. Le jeu va commencer…</p></div>';
+      return entete(p) + '<div class="attente"><div class="gros">🔒</div><div class="centre">Les groupes sont déjà validés. L\'enseignante va vous ajouter à un groupe.</div></div>';
     }
-    if (S.verrou) return entete(p) + '<div class="attente"><div class="gros">🔒</div><div class="centre">Les groupes sont déjà validés. Demandez à l\'enseignante de vous ajouter.</div></div>';
-    var h = entete(p) + '<h1>Votre groupe</h1><p class="centre">Groupes de ' + max + ' étudiants au maximum.</p>' + (C.msg ? '<p class="centre ko">' + E(C.msg) + '</p>' : "");
-    h += '<div class="cl-groupes">' + (ids.length ? ids.map(function (g) {
-      var mb = membresGroupe(g), plein = mb.length >= max;
-      return '<div class="cl-groupe"><div><b>' + E(C.groupes[g].nom) + '</b><small>' + (mb.map(function (m) { return E(m.nom); }).join(", ") || "vide") + '</small></div>' +
-        '<button class="btn" data-cl="rejoindre" data-g="' + E(g) + '"' + (plein ? " disabled" : "") + '>' + (plein ? "Complet" : "Rejoindre") + '</button></div>';
-    }).join("") : '<p class="centre note">Aucun groupe pour l\'instant : créez le vôtre !</p>') + '</div>';
-    h += C.creer ? '<div class="cl-carte"><input id="cl-gnom" class="cl-filtre" maxlength="30" placeholder="Nom du groupe" value="' + E(C.gnom || "") + '"><button class="btn-large btn-rose" data-cl="creer-ok">Créer le groupe</button></div>'
-      : '<button class="btn-large btn-rose" data-cl="creer">➕ Créer un groupe</button>';
+    if (!info.ordre.length) return entete(p) + '<div class="attente"><div class="gros">🧩</div><div class="centre">Travail en <b>groupes de ' + info.taille + '</b>.<br>L\'enseignante va créer les groupes : patientez…</div></div>';
+    var h = entete(p);
+    if (cur && info.g[cur].dernier === uid() && !C.sortie) {
+      /* arrivé en même temps qu'un autre étudiant dans un groupe déjà complet : on libère la place */
+      C.sortie = true; C.msg = info.g[cur].nom + " s'est complété au même moment : choisissez un autre groupe.";
+      presence({ groupe: null, ok: null, j: null }).then(function () { C.sortie = false; rafraichir(); }, function () { C.sortie = false; });
+    }
+    if (cur) {
+      var x = info.g[cur], moiOk = !!p.ok;
+      h += '<div class="cl-carte' + (x.fige ? " fige" : "") + '"><div class="cl-gtitre">👥 ' + E(x.nom) + (x.fige ? " 🔒" : "") + '</div>' +
+        '<ul class="cl-membres">' + x.membres.map(function (u) { var q = C.presences[u]; return '<li>' + (q.ok ? "✅ " : "⏳ ") + E(nomEtu(q.mat)) + (u === uid() ? " <small>(vous)</small>" : "") + '</li>'; }).join("") + '</ul>' +
+        '<p class="centre note">' + x.membres.length + ' / ' + info.taille + ' membres' + (x.membres.length > info.taille ? " (un membre en plus)" : "") + '</p>' + msg;
+      if (x.fige) h += '<p class="centre">🔒 <b>Groupe figé.</b> En attente de l\'enseignante…</p></div>';
+      else {
+        h += (moiOk ? '<p class="centre">Vous avez validé. ' + (x.plein ? "Il manque la validation de votre partenaire." : "En attente d'un autre membre…") + '</p><button class="btn-large" data-cl="annuler-ok" style="background:var(--fond-3);color:var(--texte)">Annuler ma validation</button>'
+          : '<button class="btn-large btn-rose" data-cl="valider">✅ Valider notre groupe</button>') +
+          '<button class="btn-large" data-cl="quitter" style="background:var(--fond-3);color:var(--texte);margin-top:8px">Quitter ce groupe</button></div>' +
+          '<p class="centre note">Le groupe est figé quand il est complet et que tous ses membres ont validé.</p>';
+      }
+      var seul = OLY.clSeul(info, cur);
+      if (!seul) return h;
+      h += '<p class="centre"><b>Vous êtes seul dans votre groupe</b> : rejoignez l\'équipe de votre choix.</p>';
+    } else {
+      h += '<h1>Choisissez votre groupe</h1><p class="centre">Groupes de ' + info.taille + ' étudiants.' + (OLY.clLibreAilleurs(info, null) ? "" : " Tous les groupes sont complets : rejoignez celui de votre choix.") + '</p>' + msg;
+    }
+    h += '<div class="cl-groupes">' + info.ordre.map(function (k) {
+      var x = info.g[k], ok = OLY.clPeutRejoindre(info, cur, k);
+      if (k === cur) return "";
+      return '<div class="cl-groupe' + (x.fige ? " fige" : "") + '"><div><b>' + E(x.nom) + (x.fige ? " 🔒" : "") + '</b><small>' +
+        (x.membres.map(function (u) { return E(nomEtu(C.presences[u].mat)); }).join(", ") || "vide") + ' · ' + x.membres.length + '/' + info.taille + '</small></div>' +
+        '<button class="btn" data-cl="rejoindre" data-g="' + E(k) + '"' + (ok ? "" : " disabled") + '>' + (ok ? (x.plein ? "Rejoindre (en plus)" : "Rejoindre") : (x.fige ? "Figé" : "Complet")) + '</button></div>';
+    }).join("") + '</div>';
     return h;
   }
   function vueAttenteIndiv(p) {
@@ -129,23 +150,20 @@
         if (a === "nom") {
           var mat = b.getAttribute("data-mat");
           if (!confirm("Vous êtes bien " + nomEtu(mat) + " ?")) return;
-          presence({ mat: mat, vu: TS, groupe: null, prendre: null }).then(rafraichir);
+          presence({ mat: mat, vu: TS, groupe: null, prendre: null, ok: null, j: null }).then(rafraichir);
         } else if (a === "pasmoi") {
           if (!confirm("Changer de nom ?")) return;
           db.set("presences/" + uid(), null).then(rafraichir);
         } else if (a === "rejoindre") {
-          var g = b.getAttribute("data-g"), max = Number(C.seance.tailleMax) || 3;
-          if (membresGroupe(g).length >= max) { C.msg = "Ce groupe est complet."; return rafraichir(); }
-          presence({ groupe: g }).then(rafraichir);
-        } else if (a === "quitter") presence({ groupe: null }).then(rafraichir);
-        else if (a === "creer") { C.creer = true; dernier = ""; rafraichir(); setTimeout(function () { var x = document.getElementById("cl-gnom"); if (x) x.focus(); }, 30); }
-        else if (a === "creer-ok") {
-          var nom = (document.getElementById("cl-gnom") || {}).value || "";
-          nom = nom.trim().slice(0, 30);
-          if (!nom) { C.msg = "Donnez un nom à votre groupe."; return rafraichir(); }
-          C.creer = false; C.gnom = "";
-          db.set("groupes/" + uid(), { nom: nom }).then(function () { return presence({ groupe: uid() }); }).then(rafraichir);
-        } else if (a === "prendre") presence({ prendre: TS }).then(rafraichir);
+          var g = b.getAttribute("data-g"), info = OLY.clGroupes(C.groupes, C.presences, C.seance.tailleMax), p0 = moiP() || {};
+          var cur = p0.groupe && info.g[p0.groupe] ? p0.groupe : null;
+          if (!OLY.clPeutRejoindre(info, cur, g)) { C.msg = "Ce groupe est complet."; return rafraichir(); }
+          /* rejoindre un groupe déjà complet (dernier étudiant seul) : on y entre validé, le groupe reste figé */
+          presence({ groupe: g, ok: info.g[g].plein ? TS : null, j: TS }).then(rafraichir);
+        } else if (a === "quitter") presence({ groupe: null, ok: null, j: null }).then(rafraichir);
+        else if (a === "valider") presence({ ok: TS }).then(rafraichir);
+        else if (a === "annuler-ok") presence({ ok: null }).then(rafraichir);
+        else if (a === "prendre") presence({ prendre: TS }).then(rafraichir);
       };
     });
   }

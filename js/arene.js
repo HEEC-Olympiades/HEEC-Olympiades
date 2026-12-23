@@ -22,17 +22,18 @@
 
   /* ---------------------------------------------------------- Rendus */
   function tuileJoueur(eq, classe, extra) {
+    var a = OLY.affEq(eq);
     return '<div class="joueur ' + (classe || "") + '">' +
-      '<div class="num">' + OLY.numEq(eq) + '</div>' +
-      '<div class="nom">' + E(eq.nom || "Équipe " + eq.num) + '</div>' +
+      '<div class="t-nom">' + E(OLY.titreEq(eq)) + '</div>' + (a ? '<div class="t-aff">' + E(a) + '</div>' : "") +
       (extra != null ? '<div class="temps">' + extra + '</div>' : "") + '</div>';
   }
 
   /* Tuile de la salle des joueurs : numéro, puis les étudiants saisis à la connexion */
   function tuileLobby(e) {
-    var mb = OLY.membres(e), co = OLY.enLigne(e);
-    return '<div class="joueur ' + (co ? "connecte" : "") + '"><div class="num">' + OLY.numEq(e) + '</div>' +
-      '<div class="nom">' + (mb.length ? E(mb.map(function (n) { return String(n).split(" ")[0]; }).join(" · ")) : (co ? "connectée" : "en attente")) + '</div></div>';
+    var mb = OLY.membres(e), co = OLY.enLigne(e), a = OLY.affEq(e);
+    return '<div class="joueur ' + (co ? "connecte" : "") + '"><div class="t-nom">' + E(OLY.titreEq(e)) + '</div>' +
+      (a ? '<div class="t-aff">' + E(a) + '</div>' : "") +
+      '<div class="t-mb">' + (mb.length ? E(mb.map(function (n) { return String(n).split(" ")[0]; }).join(" · ")) : (co ? "connectée" : "en attente")) + '</div></div>';
   }
   function vueLobby() {
     if (OLY.CLASSE && OLY.classeLobby) { var hc = OLY.classeLobby(urlEquipe(), tuileLobby, etat.equipes); if (hc) return hc; }
@@ -90,7 +91,7 @@
       if (p.explication) h += '<div class="explication">' + E(p.explication) + '</div>';
       if (podium.length) {
         h += '<div class="podium-vitesse">' + podium.map(function (e, i) {
-          return '<div class="p"><b>' + (i + 1) + '</b> · ' + OLY.numEq(e) + ' ' + E(e.nom || "") + ' — ' + OLY.formatTemps(res[e.id].tempsMs) + '</div>';
+          return '<div class="p"><b>' + (i + 1) + '</b> · ' + OLY.etiquetteEq(e) + ' — ' + OLY.formatTemps(res[e.id].tempsMs) + '</div>';
         }).join("") + '</div>';
       }
       h += '<div class="grille-joueurs">' + eqs.map(function (e) {
@@ -112,9 +113,9 @@
     function ligne(e, i) {
       var q = i < nq || (nq && sauvees[e.id]);
       var delai = nq ? (q ? (nq - Math.min(i, nq - 1)) * 1.1 + 0.4 : 0) : i * 0.06;
-      return '<div class="ligne-classement entree ' + (q ? "qualifie" : (nq ? "non-qualifie" : "")) + '" style="animation-delay:' + delai.toFixed(2) + 's"><span class="rang">' + (i + 1) + '</span>' +
-        '<span class="n">' + OLY.numEq(e) + '</span><span>' + E(e.nom || "Équipe " + e.num) +
-        '<small class="detail">' + Object.keys(detail).map(function (id) { return OLY.JEUX[id].nom + " " + (detail[id][e.id] || 0); }).join(" · ") +
+      return '<div class="ligne-classement v2 entree ' + (q ? "qualifie" : (nq ? "non-qualifie" : "")) + '" style="animation-delay:' + delai.toFixed(2) + 's"><span class="rang">' + (i + 1) + '</span>' +
+        '<span class="lc-eq"><b>' + E(OLY.titreEq(e)) + '</b>' +
+        '<small class="detail">' + (OLY.affEq(e) ? '<span class="et-aff">' + E(OLY.affEq(e)) + '</span>' + (Object.keys(detail).length ? " · " : "") : "") + Object.keys(detail).map(function (id) { return OLY.JEUX[id].nom + " " + (detail[id][e.id] || 0); }).join(" · ") +
         (sauvees[e.id] ? " · 🛡️ sauvée par immunité" : "") + '</small></span><span class="pts">' + e.total + '</span></div>';
     }
     var g = cl.slice(0, moitie).map(function (e, i) { return ligne(e, i); }).join("");
@@ -136,7 +137,7 @@
         if (x.attaque && x.attaque.issue === "reussie") s.vols++;
       });
     });
-    var nomE = function (e) { var q = eqs[e] || {}; return '<b>' + OLY.numEq(q) + '</b> ' + E(q.nom || ""); };
+    var nomE = function (e) { var q = eqs[e] || {}; return OLY.etiquetteEq(q); };
     var meilleur = function (f, filtre) { var l = Object.keys(st).filter(filtre || function () { return true; }); l.sort(function (a, b) { return f(b) - f(a); }); return l[0]; };
     var prix = [];
     var rapide = meilleur(function (e) { return -st[e].temps / st[e].justes; }, function (e) { return st[e].justes >= 3; });
@@ -164,7 +165,7 @@
     if (p.classement) {
       var cl = OLY.classement(etat.equipes, etat.resultats, etat.jeux).slice(0, 6);
       h += '<div class="pause-classement">' + cl.map(function (e, i) {
-        return '<span><b>' + (i + 1) + '.</b> ' + OLY.numEq(e) + ' ' + E(e.nom || "") + ' · ' + e.total + '</span>';
+        return '<span><b>' + (i + 1) + '.</b> ' + OLY.etiquetteEq(e) + ' · ' + e.total + '</span>';
       }).join("") + '</div>';
     }
     return h;
@@ -187,7 +188,7 @@
     var dalle = function (e) {
       var q = etat.equipes[e] || {}, i = i0++;
       return '<div class="dalle allumee" data-e="' + e + '" style="animation-delay:' + (i * 0.05).toFixed(2) + 's">' +
-        '<span class="dl-num">' + E(OLY.numEq(q)) + '</span><span class="dl-pts">' + (T[e] || 0) + ' pts</span>' +
+        '<span class="dl-num">' + E(OLY.titreEq(q)) + '</span>' + (OLY.affEq(q) ? '<span class="dl-aff">' + E(OLY.affEq(q)) + '</span>' : "") + '<span class="dl-pts">' + (T[e] || 0) + ' pts</span>' +
         ((p.sauvees || {})[e] ? '<span class="dl-sauve">🛡️ immunité</span>' : "") + '</div>';
     };
     return '<h2 class="titre-ecran" id="elim-titre">' + (p.etape === "extinction" ? "Élimination…" : "Fin de la phase 1 : " + ordre.length + " équipes, " + n + " places pour la phase 2") + '</h2>' +
@@ -201,7 +202,7 @@
       var e = d.getAttribute("data-e"), off = !!st.eteintes[e];
       if (off && !d.classList.contains("eteinte")) {
         d.classList.add("eteinte"); d.classList.remove("allumee");
-        if (!dallesVues[p.debut + e]) { dallesVues[p.debut + e] = 1; OLY.son.jouer("extinction"); var eq = etat.equipes[e] || {}; OLY.FX.fil("⬛ " + OLY.numEq(eq) + " " + (eq.nom || "") + " est éliminée"); }
+        if (!dallesVues[p.debut + e]) { dallesVues[p.debut + e] = 1; OLY.son.jouer("extinction"); var eq = etat.equipes[e] || {}; OLY.FX.fil("⬛ " + OLY.titreEq(eq) + (OLY.affEq(eq) ? " (" + OLY.affEq(eq) + ")" : "") + " est éliminée"); }
       }
       if (st.fini && !off) d.classList.add("qualifiee");
     });
@@ -217,11 +218,11 @@
   function vueTournoi() {
     var T = (etat.config || {}).tournoi || {}, tab = OLY.tableauComplet(T), enc = OLY.tourEnCours(T), fin = OLY.finalistes(T);
     var Sf = etat.jeux.face || {}, champion = Sf.champion || null;
-    var nomB = function (e, cls, ph) { var q = etat.equipes[e] || {}; return e ? '<div class="tb-eq ' + (cls || "") + '"><b>' + E(OLY.numEq(q)) + '</b> <span>' + E(q.nom || "") + '</span></div>' : '<div class="tb-eq vide">' + (ph || "?") + '</div>'; };
+    var nomB = function (e, cls, ph) { var q = etat.equipes[e] || {}; return e ? '<div class="tb-eq ' + (cls || "") + '">' + OLY.etiquetteEq(q) + '</div>' : '<div class="tb-eq vide">' + (ph || "?") + '</div>'; };
     if (!tab.length) return '<h2 class="titre-ecran">🏆 Tableau du tournoi</h2><p class="grand-message">Le tirage des face-à-face va commencer…</p>';
     var cols = tab.map(function (t, i) {
       var courant = enc ? enc.index === i : false, n = t.matchs.length;
-      return '<div class="tb-col' + (courant ? " courant" : "") + (t.virtuel ? " avenir" : "") + '"><div class="tb-tour">' + E(OLY.nomTour(n * 2)) +
+      return '<div class="tb-col' + (courant ? " courant" : "") + (t.virtuel ? " avenir" : "") + (n > 4 ? " serre" : "") + '"><div class="tb-tour">' + E(OLY.nomTour(n * 2)) +
         (t.jeu && OLY.JEUX[t.jeu] ? '<small>' + E(OLY.JEUX[t.jeu].nom) + '</small>' : "") + (courant && !t.virtuel ? '<em>en cours</em>' : "") + '</div><div class="tb-matchs">' +
         t.matchs.map(function (m, k) {
           var ca = m.v ? (m.v === m.a ? "gagne" : "perd") : "", cb = m.v ? (m.v === m.b ? "gagne" : "perd") : "";
@@ -302,17 +303,17 @@
     var cf = J.classement(S), ch = S.champion || cf[0], e = etat.equipes[ch] || {};
     var place = function (eid, r) {
       var q = etat.equipes[eid] || {}; if (!eid) return "";
-      return '<div class="ff-place r' + r + '"><div class="ff-nom"><b>' + E(OLY.numEq(q)) + '</b>' + E(q.nom || "") + '</div><div class="ff-socle"><span>' + r + '</span><small>' + (S.equipes[eid].points || 0) + ' pts</small></div></div>';
+      return '<div class="ff-place r' + r + '"><div class="ff-nom">' + OLY.etiquetteEq(q) + '</div><div class="ff-socle"><span>' + r + '</span><small>' + (S.equipes[eid].points || 0) + ' pts</small></div></div>';
     };
     var mb = OLY.membres(e);
     return '<div class="fin-finale"><div class="ff-podium">' + place(cf[1], 2) + place(cf[0], 1) + place(cf[2], 3) + '</div>' +
       '<div class="ff-champion"><div class="ff-coupe">🏆</div><div class="ff-sur">Vainqueurs des Olympiades de la Finance</div>' +
-      '<div class="ff-equipe"><b>' + E(OLY.numEq(e)) + '</b> ' + E(e.nom || "") + '</div>' +
+      '<div class="ff-equipe">' + OLY.etiquetteEq(e) + '</div>' +
       (mb.length ? '<ul class="ff-membres">' + mb.map(function (n, i) { return '<li style="animation-delay:' + (11 + i * 0.5) + 's">' + E(n) + '</li>'; }).join("") + '</ul>' : "") + '</div></div>';
   }
   function zoneFin(id, S, J) {
     var ctxE = etat.equipes, h = '<h2 class="jq-titre">Résultat — ' + E(J.nom) + '</h2>';
-    function nomE(eid) { var e = ctxE[eid] || {}; return '<b>' + OLY.numEq(e) + '</b> ' + E(e.nom || ""); }
+    function nomE(eid) { var e = ctxE[eid] || {}; return OLY.etiquetteEq(e); }
     if (J.aScore) {
       var n = OLY.score100(id, S), bf = OLY.bonusFin(id, S), nbF = Object.keys(bf).filter(function (e) { return bf[e] > 0; }).length;
       h += '<div class="podium-jeu">' + OLY.classementJeu(id, S).slice(0, 3).map(function (eid, i) {
@@ -456,20 +457,20 @@
     var ecoule = OLY.db.now() - (p.action.debut || 0), revele = ecoule > 4200;
     var cartes = Object.keys(OLY.JOKERS).map(function (t) { return '<div class="jk-carte"><span>' + OLY.JOKERS[t].icone + '</span>' + E(OLY.JOKERS[t].nom) + '</div>'; }).join("");
     var rg = j.rang ? '<div class="jk-rang">' + (j.rang === 1 ? "🥇 1re" : j.rang === 2 ? "🥈 2e" : "🥉 3e") + ' place du jeu' + (j.sur > 1 ? " · joker " + j.rang + " / " + j.sur : "") + '</div>' : "";
-    var h = '<div class="joker-scene">' + rg + '<div class="jk-titre">🃏 ' + (revele ? "Joker obtenu par" : "Tirage du joker pour") + ' <b>' + E(OLY.numEq(e)) + ' · ' + E(e.nom || "") + '</b></div>';
+    var h = '<div class="joker-scene">' + rg + '<div class="jk-titre">🃏 ' + (revele ? "Joker obtenu par" : "Tirage du joker pour") + ' ' + OLY.etiquetteEq(e) + '</div>';
     if (!revele) h += '<div class="jk-roue"><div class="jk-defile">' + cartes + cartes + cartes + '</div></div>';
     else {
       var mj = OLY.modeJoker(j.type);
       h += '<div class="jk-revele ' + (J.famille || "") + '"><div class="jk-famille">' + E(mj.famille) + '</div><div class="jk-ico">' + (J.icone || "🃏") + '</div><div class="jk-nom">' + E(J.nom || "") + '</div>' +
         '<div class="jk-desc">' + E(J.desc || "") + '</div><div class="jk-quand">' + E(mj.quand) + '</div></div>';
       if (p.action.resultat) h += '<div class="jk-resultat">' + E(p.action.resultat) + '</div>';
-      else if (J.cible && J.mode === "immediat") h += '<div class="jk-attente">' + E(OLY.numEq(e)) + ' choisit sa cible sur son téléphone…</div>';
+      else if (J.cible && J.mode === "immediat") h += '<div class="jk-attente">' + E(OLY.titreEq(e)) + ' choisit sa cible sur son téléphone…</div>';
     }
     return h + '</div>';
   }
 
   /* Réactions aux changements d'état : sons, flashs, éclats, fil d'actualité */
-  function nomCourt(eid) { var e = etat.equipes[eid] || {}; return OLY.numEq(e) + " " + (e.nom || ""); }
+  function nomCourt(eid) { var e = etat.equipes[eid] || {}; return OLY.titreEq(e) + (OLY.affEq(e) ? " (" + OLY.affEq(e) + ")" : ""); }
   var feuArtifice = null;
   function reagir() {
     var p = etat.partie || {}, ph = p.phase, cle = ph + "|" + (p.lid || "") + "|" + (p.action ? p.action.cle : "");
@@ -545,7 +546,7 @@
       tomb.forEach(function (e, i) {
         setTimeout(function () { OLY.son.jouer("extinction"); OLY.FX.flash("rgba(255,40,40,.45)", 450); OLY.FX.eclats(tuile(e), ["#7fb3ff", "#ffffff", "#ff4d4d"], 40); }, 300 + i * 450);
       });
-      if (tomb.length) msgs.unshift("⬛ Éliminée" + (tomb.length > 1 ? "s" : "") + " : " + tomb.map(function (e) { return OLY.numEq(etat.equipes[e] || {}); }).join(", "));
+      if (tomb.length) msgs.unshift("⬛ Éliminée" + (tomb.length > 1 ? "s" : "") + " : " + tomb.map(function (e) { return OLY.titreEq(etat.equipes[e] || {}); }).join(", "));
       var sv = Object.keys(res).filter(function (e) { return res[e].survivante; })[0];
       if (sv) { msgs.unshift("🏆 " + nomCourt(sv) + " est la dernière équipe debout !"); setTimeout(function () { OLY.son.jouer("victoire"); OLY.FX.confettis(200); }, 800 + tomb.length * 450); }
       if (Object.keys(res).some(function (e) { return res[e].sursisGeneral; })) msgs.unshift("😮 Toutes les équipes restantes se sont trompées : personne n'est éliminé !");
@@ -565,7 +566,7 @@
     }
     if (id === "carrousel") {
       var entres = Object.keys(res).filter(function (e) { return res[e].salle; }).sort(function (a, b) { return res[a].tempsMs - res[b].tempsMs; });
-      if (entres.length) { OLY.son.jouer("porte"); msgs = ["🚪 " + (entres.length > 1 ? "Entrent" : "Entre") + " : " + entres.slice(0, 10).map(function (e) { return OLY.numEq(etat.equipes[e] || {}); }).join(", ") + (entres.length > 10 ? "…" : "")]; }
+      if (entres.length) { OLY.son.jouer("porte"); msgs = ["🚪 " + (entres.length > 1 ? "Entrent" : "Entre") + " : " + entres.slice(0, 10).map(function (e) { return OLY.titreEq(etat.equipes[e] || {}); }).join(", ") + (entres.length > 10 ? "…" : "")]; }
       var fe = (res[Object.keys(res)[0]] || {}).fermees || [];
       fe.forEach(function (k) { msgs.push("🔒 La salle " + k + " est pleine : elle se ferme !"); });
       if (fe.length) setTimeout(function () { OLY.son.jouer("porte"); }, 500);
@@ -590,7 +591,7 @@
       Jc.salles(Sc, mc).forEach(function (l, k) { l.forEach(function (e) { if (!crVus[mc + e + Sc.debut]) { crVus[mc + e + Sc.debut] = 1; nouv.push({ e: e, k: k }); } }); });
       if (nouv.length) { OLY.son.jouer("porte"); OLY.son.jouer("juste"); OLY.FX.flash("rgba(43,209,126,.38)", 500);
         nouv.forEach(function (x) { var sl = document.querySelector('.cr-salle2[data-s="' + x.k + '"]'); if (sl && OLY.FX.eclats) OLY.FX.eclats(sl, ["#2bd17e", "#ffffff", "#e9b949"], 26); });
-        nouv.forEach(function (x) { OLY.FX.fil("🚪 " + OLY.numEq(etat.equipes[x.e] || {}) + " entre dans la salle " + (x.k + 1)); }); }
+        nouv.forEach(function (x) { OLY.FX.fil("🚪 " + OLY.titreEq(etat.equipes[x.e] || {}) + " entre dans la salle " + (x.k + 1)); }); }
     }
     if (p.jeu === "indices" && p.phase === "indices") {
       var Ci = (etat.jeux.indices || {}).courant || {}, ni = Object.keys(Ci.indices || {}).length, kv = Ci.lid + "|" + ni, nv = Object.keys(Ci.valides || {}).length;

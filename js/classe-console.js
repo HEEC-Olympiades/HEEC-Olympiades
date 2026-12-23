@@ -172,7 +172,7 @@
       "config/joueurs": mode === "groupes" ? taille : 1, "config/nbEquipes": 2,
       "config/phasesJeux": { p1: ["libre", "soleil", "battle", "billes", "carrousel", "biscuits", "cartes", "sablier"], p2: ["corde", "indices", "escalier", "pont", "face"] }
     };
-    db.update("", maj).then(function () { $("cl-snom").value = ""; });
+    db.update("", maj).then(function () { $("cl-snom").value = ""; }).catch(erreurFirebase);
   }
   function fermerSeance() {
     if (!K.seance) return;
@@ -191,15 +191,40 @@
       var max = Number(S.tailleMax) || 3, parG = {}, seuls = [];
       uids.forEach(function (u) {
         if (ajoutSeul && dejaEq[pres[u].mat]) return;
-        var g = pres[u].groupe; if (g && K.groupes[g]) (parG[g] = parG[g] || []).push(u); else seuls.push(u);
+        var g = pres[u].groupe; if (g && K.groupes[g]) (parG[g] = parG[g] || []).push(u);
+        else if (ajoutSeul || enLigne(pres[u])) seuls.push(u);   /* parti sans groupe : absent (pourra être ajouté s'il revient) */
       });
-      Object.keys(parG).forEach(function (g) { nouveaux.push({ gid: g, nom: K.groupes[g].nom, membres: parG[g] }); });
-      /* étudiants sans groupe : complètent les groupes incomplets, sinon forment de nouveaux groupes */
-      seuls.forEach(function (u) {
-        var cible = nouveaux.filter(function (x) { return x.membres.length < max; })[0];
-        if (!cible) { cible = { nom: "Groupe " + (nEx + nouveaux.length + 1), membres: [] }; nouveaux.push(cible); }
-        cible.membres.push(u);
-      });
+      var info = OLY.clGroupes(K.groupes, K.presences, max);
+      info.ordre.forEach(function (g) { if (parG[g]) nouveaux.push({ gid: g, nom: K.groupes[g].nom, membres: parG[g] }); });
+      if (ajoutSeul) {
+        /* retardataires : complètent les équipes déjà formées ou forment un nouveau groupe */
+        seuls.forEach(function (u) {
+          var cible = nouveaux.filter(function (x) { return x.membres.length < max; })[0];
+          if (!cible) { cible = { nom: "Groupe " + OLY.clLettre(nEx + nouveaux.length), membres: [] }; nouveaux.push(cible); }
+          cible.membres.push(u);
+        });
+      } else {
+        /* personne sans groupe ni seul : les étudiants sans groupe vont dans les groupes les moins remplis */
+        var plusPetit = function (sauf) {
+          return nouveaux.filter(function (x) { return x !== sauf; }).sort(function (a, b) { return a.membres.length - b.membres.length; })[0];
+        };
+        seuls.forEach(function (u) {
+          var cible = nouveaux.filter(function (x) { return x.membres.length < max; }).sort(function (a, b) { return a.membres.length - b.membres.length; })[0];
+          if (!cible) {
+            var pris = {}; nouveaux.forEach(function (x) { pris[x.nom] = 1; });
+            var k = 0; while (pris["Groupe " + OLY.clLettre(k)]) k++;
+            cible = { nom: "Groupe " + OLY.clLettre(k), membres: [] }; nouveaux.push(cible);
+          }
+          cible.membres.push(u);
+        });
+        /* un groupe d'un seul membre rejoint le plus petit des autres groupes */
+        var change = true;
+        while (change && nouveaux.length > 1) {
+          change = false;
+          var solo = nouveaux.filter(function (x) { return x.membres.length === 1; })[0];
+          if (solo) { var c2 = plusPetit(solo); c2.membres.push(solo.membres[0]); nouveaux.splice(nouveaux.indexOf(solo), 1); change = true; }
+        }
+      }
     } else {
       uids.forEach(function (u) { if (!(ajoutSeul && dejaEq[pres[u].mat])) nouveaux.push({ nom: nomEtu(liste, pres[u].mat), membres: [u] }); });
     }
@@ -210,7 +235,7 @@
       var rep = x.membres.filter(function (u) { return u === x.gid && enLigne(pres[u]); })[0] || x.membres.filter(function (u) { return enLigne(pres[u]); })[0] || x.membres[0];
       var mb = {}, et = {};
       x.membres.forEach(function (u, i) { mb[i] = nomEtu(liste, pres[u].mat); et[i] = pres[u].mat; });
-      maj["equipes/" + eid] = { num: num, nom: String(x.nom).slice(0, 40), sigle: null, ecole: null, ajust: 0, membres: mb, etus: et };
+      maj["equipes/" + eid] = { num: num, nom: String(x.nom || ("Équipe " + num)).slice(0, 40), sigle: null, ecole: null, ajust: 0, membres: mb, etus: et };
       maj["prive/equipes/" + eid] = { code: code };
       maj["liaisons/" + eid] = {}; maj["liaisons/" + eid][code] = rep;
       x.membres.forEach(function (u) {
@@ -219,8 +244,58 @@
     });
     maj["config/nbEquipes"] = Math.max(2, nEx + nouveaux.length);
     maj["seance/verrou"] = true;
-    return db.update("", maj);
+    return db.update("", maj).catch(erreurFirebase);
   }
+  /* Création des groupes A, B, C… d'après les étudiants connectés à cet instant (les autres sont absents) */
+  function majGroupes(maj, taille) {
+    var S = K.seance, pres = K.presences || {}, liste = (S && S.liste) || {};
+    var presents = Object.keys(pres).filter(function (u) { return pres[u] && liste[pres[u].mat] && enLigne(pres[u]); });
+    var nb = Math.max(1, Math.floor(presents.length / taille));
+    maj.groupes = {};
+    for (var i = 0; i < nb; i++) maj.groupes["g" + OLY.clLettre(i)] = { nom: "Groupe " + OLY.clLettre(i) };
+    Object.keys(pres).forEach(function (u) { maj["presences/" + u + "/groupe"] = null; maj["presences/" + u + "/ok"] = null; maj["presences/" + u + "/j"] = null; });
+    return { presents: presents.length, groupes: nb };
+  }
+  /* Groupes automatiques : tant que les groupes ne sont pas validés, le nombre de groupes suit le nombre
+     d'étudiants présents (connectés ou déjà dans un groupe). Un étudiant jamais connecté est absent ;
+     un retardataire ajoute un groupe si besoin. On ne supprime qu'un groupe vide (après 2 contrôles). */
+  var baisse = 0;
+  function nPresents() {
+    var S = K.seance || {}, pres = K.presences || {}, liste = S.liste || {}, gr = K.groupes || {};
+    return Object.keys(pres).filter(function (u) { var p = pres[u]; return p && liste[p.mat] && (enLigne(p) || (p.groupe && gr[p.groupe])); }).length;
+  }
+  function syncGroupes() {
+    var S = K.seance; if (!S || !S.ouverte || S.verrou || S.mode !== "groupes") { baisse = 0; return; }
+    var taille = Number(S.tailleMax) || 2, pres = K.presences || {}, liste = S.liste || {}, gr = K.groupes || {};
+    var n = Object.keys(pres).filter(function (u) { var p = pres[u]; return p && liste[p.mat] && (enLigne(p) || (p.groupe && gr[p.groupe])); }).length;
+    if (!n) { baisse = 0; return; }
+    var cible = Math.max(1, Math.floor(n / taille)), ids = Object.keys(gr).filter(function (k) { return gr[k]; }), maj = {};
+    if (cible > ids.length) {
+      baisse = 0;
+      var pris = {}, i = 0, nb = ids.length; ids.forEach(function (k) { pris[k] = 1; });
+      while (nb < cible) { while (pris["g" + OLY.clLettre(i)]) i++; var L = OLY.clLettre(i); maj["groupes/g" + L] = { nom: "Groupe " + L }; pris["g" + L] = 1; nb++; }
+    } else if (cible < ids.length) {
+      if (++baisse < 2) return;
+      var info = OLY.clGroupes(gr, pres, taille);
+      info.ordre.filter(function (k) { return !info.g[k].membres.length; }).reverse().slice(0, ids.length - cible)
+        .forEach(function (k) { maj["groupes/" + k] = null; });
+      baisse = 0;
+    } else baisse = 0;
+    if (Object.keys(maj).length) db.update("", maj).catch(function () {});
+  }
+  function creerGroupes() {
+    var S = K.seance; if (!S || S.verrou) return;
+    var taille = Number(S.tailleMax) || 2, maj = {}, deja = Object.keys(K.groupes || {}).length;
+    var pres = K.presences || {}, n = Object.keys(pres).filter(function (u) { return pres[u] && (S.liste || {})[pres[u].mat] && enLigne(pres[u]); }).length;
+    if (!n) { alert("Aucun étudiant connecté pour l'instant."); return; }
+    var nb = Math.max(1, Math.floor(n / taille));
+    if (!confirm(n + " étudiant" + (n > 1 ? "s" : "") + " connecté" + (n > 1 ? "s" : "") + " : création de " + nb + " groupe" + (nb > 1 ? "s" : "") + " de " + taille + " (Groupe A, B, C…)." +
+      (n % taille ? "\n" + (n % taille) + " étudiant(s) en plus rejoindront le groupe de leur choix." : "") +
+      "\nLes étudiants non connectés maintenant sont considérés comme absents." + (deja ? "\n\nLes groupes actuels seront remplacés." : ""))) return;
+    majGroupes(maj, taille);
+    db.update("", maj).catch(erreurFirebase);
+  }
+
   /* Changer d'organisation en cours de séance (individuel ↔ groupes, taille des groupes).
      Les jeux déjà joués sont archivés étudiant par étudiant : ils restent dans la note. */
   function reorganiser(mode, taille) {
@@ -228,7 +303,7 @@
     if (jeuEnCours()) { alert("Un jeu est en cours ou préparé : terminez-le (ou annulez sa préparation) d'abord."); return; }
     taille = Math.max(2, Math.min(6, Number(taille) || 3));
     var joues = jeuxJoues();
-    var txt = mode === "groupes" ? "Passer en groupes de " + taille + " étudiants maximum ? Les étudiants forment leurs nouveaux groupes sur leur téléphone, puis vous validez."
+    var txt = mode === "groupes" ? "Passer en groupes de " + taille + " ? Les groupes A, B, C… sont créés tout de suite d'après les étudiants connectés maintenant (les autres sont absents). Les étudiants rejoignent un groupe sur leur téléphone et le valident, puis vous validez les groupes."
       : "Passer en individuel ? Chaque étudiant connecté jouera seul (vous validez les joueurs).";
     if (!confirm(txt + (joues.length ? "\n\nLes " + joues.length + " jeu(x) déjà joué(s) sont gardés dans la note de chaque étudiant." : ""))) return;
     var maj = {}, eq = equipeDe(), t0 = Date.now();
@@ -242,7 +317,7 @@
       var r = (K.reglNotes || {})[g.id];
       if (r) { maj["prive/notesReglages/" + key] = r; maj["prive/notesReglages/" + g.id] = null; }
     });
-    Object.keys(K.presences || {}).forEach(function (u) { maj["presences/" + u + "/groupe"] = null; maj["presences/" + u + "/prendre"] = null; });
+    Object.keys(K.presences || {}).forEach(function (u) { maj["presences/" + u + "/groupe"] = null; maj["presences/" + u + "/prendre"] = null; maj["presences/" + u + "/ok"] = null; maj["presences/" + u + "/j"] = null; });
     Object.assign(maj, {
       "seance/mode": mode, "seance/tailleMax": taille, "seance/verrou": false, groupes: null,
       equipes: null, "prive/equipes": null, liaisons: null, affect: null, notesPub: null,
@@ -250,7 +325,12 @@
       surveillance: null, pontRep: null, carrRep: null, indicesRep: null, escalierSecu: null, "prive/jeux": null,
       "config/joueurs": mode === "groupes" ? taille : 1, "config/nbEquipes": 2
     });
-    db.update("", maj).then(function () { message(""); });
+    if (mode === "groupes") majGroupes(maj, taille);   /* groupes A, B, C… créés tout de suite pour les étudiants connectés */
+    db.update("", maj).then(function () { message(""); }).catch(erreurFirebase);
+  }
+  function erreurFirebase(e) {
+    alert("Firebase a refusé l'enregistrement : " + (e && e.message || e) + "\n\nVérifiez que les règles Firebase (database.rules.json) de la dernière mise à jour ont bien été publiées.");
+    throw e;
   }
   /* Changer le téléphone qui répond pour un groupe */
   function changerRepondant(eid, nouvelUid) {
@@ -420,7 +500,8 @@
       h = '<div class="cl-seance-info"><b>' + E(S.nom) + '</b><span>' + E(S.classeNom) + ' · ' + (S.mode === "groupes" ? "groupes de " + S.tailleMax + " max." : "individuel") + '</span>' +
         '<span>' + nP + ' / ' + Object.keys(S.liste || {}).length + ' étudiants connectés</span>' +
         '<span>' + (S.verrou ? "🔒 " + (S.mode === "groupes" ? "groupes validés" : "joueurs validés") : "🟢 connexions ouvertes") + '</span></div>' +
-        '<div class="rangee">' + (S.verrou ? "" : '<button class="btn btn-or" id="cl-valider">✅ Valider ' + (S.mode === "groupes" ? "les groupes" : "les joueurs") + ' et passer aux jeux</button>') +
+        '<div class="rangee">' + (!S.verrou && S.mode === "groupes" ? '<button class="btn" id="cl-creer-groupes">🧩 ' + (Object.keys(K.groupes || {}).length ? "Refaire les groupes à zéro" : "Créer les groupes") + '</button>' : "") +
+        (S.verrou ? "" : '<button class="btn btn-or" id="cl-valider">✅ Valider ' + (S.mode === "groupes" ? "les groupes" : "les joueurs") + ' et passer aux jeux</button>') +
         '<button class="btn btn-danger" id="cl-fermer">⏹ Fermer la séance</button></div>' +
         '<div class="cl-reorg"><b>🔄 Organisation des prochains jeux</b>' +
           '<div class="rangee"><select id="cl-reorg-mode" class="btn"><option value="individuel"' + (S.mode !== "groupes" ? " selected" : "") + '>Individuel</option>' +
@@ -433,7 +514,18 @@
     var z = $("cl-seance"), ae = document.activeElement;
     if (ae && z.contains(ae) && /SELECT|INPUT/.test(ae.tagName)) return;   /* ne pas gêner un choix en cours */
     if (z.getAttribute("data-h") !== h) { z.setAttribute("data-h", h); z.innerHTML = h; }
-    if ($("cl-valider")) $("cl-valider").onclick = function () { construireEquipes(false); };
+    if ($("cl-creer-groupes")) $("cl-creer-groupes").onclick = creerGroupes;
+    if ($("cl-valider")) $("cl-valider").onclick = function () {
+      if (S.mode === "groupes") {
+        if (!Object.keys(K.groupes || {}).length) { alert("Créez d'abord les groupes (bouton 🧩), puis laissez les étudiants les rejoindre."); return; }
+        var info = OLY.clGroupes(K.groupes, K.presences, S.tailleMax), pres = K.presences || {};
+        var nonFiges = info.ordre.filter(function (g) { return info.g[g].membres.length && !info.g[g].fige; }).length;
+        var sans = Object.keys(pres).filter(function (u) { return pres[u] && (S.liste || {})[pres[u].mat] && !(pres[u].groupe && info.g[pres[u].groupe]); }).length;
+        if ((nonFiges || sans) && !confirm((nonFiges ? nonFiges + " groupe(s) ne sont pas encore figés. " : "") + (sans ? sans + " étudiant(s) sans groupe. " : "") +
+          "\n\nValider quand même ? Les étudiants sans groupe ou seuls seront placés dans les groupes les moins remplis.")) return;
+      }
+      construireEquipes(false);
+    };
     if ($("cl-reorg")) $("cl-reorg").onclick = function () { reorganiser($("cl-reorg-mode").value, $("cl-reorg-taille").value); };
     if ($("cl-fermer")) $("cl-fermer").onclick = fermerSeance;
     $("cl-nouvelle").open = !S || !S.ouverte;
@@ -450,12 +542,16 @@
       h += '<div class="cl-equipes">' + eids.map(function (eid) {
         var eq = K.equipes[eid], et = eq.etus || {}, mats = Object.keys(et).map(function (k) { return et[k]; });
         var repU = Object.keys((K.liaisons || {})[eid] || {}).map(function (c) { return K.liaisons[eid][c]; })[0];
+        var repAbsent = !repU || !enLigne(pres[repU]);
         return '<div class="cl-eq"><div class="cl-eq-t"><b>' + E(OLY.num3(eq.num)) + '</b> ' + E(eq.nom) + '</div><ul>' + mats.map(function (m) {
           var u = parMat[m], p = u && pres[u], rep = u && u === repU, dem = p && p.prendre && db.now() - p.prendre < 60000 && !rep;
+          /* bouton seulement si le téléphone répondant est déconnecté, ou si un membre demande à répondre */
+          var bouton = S.mode === "groupes" && !rep && u && enLigne(p) && (dem || repAbsent);
           return '<li class="' + (enLigne(p) ? "on" : "off") + '">' + (S.mode === "groupes" ? (rep ? "✋ " : "👀 ") : "") + E(nomEtu(liste, m)) +
-            (S.mode === "groupes" && !rep && u ? ' <button class="btn btn-mini" data-rep="' + eid + '" data-u="' + u + '" title="Ce téléphone répondra pour le groupe">' + (dem ? "⚠️ demande à répondre : accepter" : "faire répondre") + '</button>' : "") + '</li>';
+            (bouton ? ' <button class="btn btn-mini" data-rep="' + eid + '" data-u="' + u + '" title="Ce téléphone répondra pour le groupe">' + (dem ? "⚠️ demande à répondre : accepter" : "📱 le répondant est parti : faire répondre ce téléphone") + '</button>' : "") + '</li>';
         }).join("") + '</ul></div>';
       }).join("") + '</div>';
+      if (S.mode === "groupes") h += '<p class="note">✋ téléphone qui répond pour le groupe · 👀 spectateur. Un bouton apparaît si le téléphone répondant se déconnecte ou si un spectateur demande à répondre.</p>';
       var tard = Object.keys(pres).filter(function (u) { return pres[u] && liste[pres[u].mat] && !eqDe[pres[u].mat]; });
       if (tard.length) {
         h += '<div class="cl-tard"><b>Arrivés après la validation :</b> ' + tard.map(function (u) {
@@ -464,15 +560,16 @@
         }).join(" ") + (S.mode !== "groupes" ? ' <button class="btn btn-petit" id="cl-tard-ok">➕ Ajouter comme joueurs</button>' : "") + '</div>';
       }
     } else if (S.mode === "groupes") {
-      var gids = Object.keys(K.groupes || {}), max = Number(S.tailleMax) || 3;
-      h += '<div class="cl-equipes">' + gids.map(function (g) {
-        var mb = Object.keys(pres).filter(function (u) { return pres[u].groupe === g; });
-        if (!mb.length) return "";
-        return '<div class="cl-eq' + (mb.length > max ? " trop" : "") + '"><div class="cl-eq-t"><b>' + E(K.groupes[g].nom) + '</b> <span class="note">' + mb.length + '/' + max + '</span></div><ul>' +
-          mb.map(function (u) { return '<li class="' + (enLigne(pres[u]) ? "on" : "off") + '">' + E(nomEtu(liste, pres[u].mat)) + '</li>'; }).join("") + '</ul></div>';
+      var info = OLY.clGroupes(K.groupes, K.presences, S.tailleMax), max = info.taille;
+      if (!info.ordre.length) h += '<p class="note">Les groupes A, B, C… se créent automatiquement dès que les étudiants se connectent (1 groupe pour ' + max + ' étudiants présents ; les non-connectés sont absents).</p>';
+      else h += '<p class="note">' + nPresents() + ' étudiants présents → ' + info.ordre.length + ' groupes de ' + max + ' · <b>' + info.ordre.filter(function (g) { return info.g[g].fige; }).length + ' figé(s)</b> (complets et validés par tous leurs membres).</p>';
+      h += '<div class="cl-equipes">' + info.ordre.map(function (g) {
+        var x = info.g[g];
+        return '<div class="cl-eq' + (x.fige ? " fige" : "") + (x.membres.length > max ? " trop" : "") + '"><div class="cl-eq-t"><b>' + E(x.nom) + '</b> ' + (x.fige ? "🔒 " : "") + '<span class="note">' + x.membres.length + '/' + max + '</span></div><ul>' +
+          (x.membres.length ? x.membres.map(function (u) { return '<li class="' + (enLigne(pres[u]) ? "on" : "off") + '">' + (pres[u].ok ? "✅ " : "") + E(nomEtu(liste, pres[u].mat)) + '</li>'; }).join("") : '<li class="note">vide</li>') + '</ul></div>';
       }).join("") + '</div>';
-      var sans = Object.keys(pres).filter(function (u) { return pres[u] && liste[pres[u].mat] && !(pres[u].groupe && K.groupes[pres[u].groupe]); });
-      if (sans.length) h += '<p class="note">Sans groupe (seront placés automatiquement à la validation) : ' + sans.map(function (u) { return E(nomEtu(liste, pres[u].mat)); }).join(", ") + '</p>';
+      var sans = Object.keys(pres).filter(function (u) { return pres[u] && liste[pres[u].mat] && enLigne(pres[u]) && !(pres[u].groupe && K.groupes[pres[u].groupe]); });
+      if (sans.length) h += '<p class="note">⚠️ Connectés mais sans groupe (comptés dans le nombre de groupes ; placés dans les groupes les moins remplis à la validation) : ' + sans.map(function (u) { return E(nomEtu(liste, pres[u].mat)); }).join(", ") + '</p>';
     }
     var absents = Object.keys(liste).filter(function (m) { return !parMat[m]; }).sort(sortNoms(liste));
     var connectes = Object.keys(liste).filter(function (m) { return parMat[m]; });
@@ -576,6 +673,17 @@
   var rendreBientot = (function () { var t = null; return function () { if (t) return; t = setTimeout(function () { t = null; rendre(); }, 120); }; })();
 
   OLY.classeNotes = calculNotes;   /* pour les tests */
+  /* appelé par la console quand on prépare un jeu alors qu'aucun joueur n'est encore validé */
+  OLY.classeValider = function (ensuite) {
+    var S = K.seance;
+    if (!S || !S.ouverte) { alert("Ouvrez d'abord une séance : onglet 🎓 Classe, « Ouvrir une nouvelle séance »."); return; }
+    var pres = K.presences || {}, n = Object.keys(pres).filter(function (u) { return pres[u] && (S.liste || {})[pres[u].mat]; }).length;
+    if (!n) { alert("Aucun étudiant n'est connecté à la séance « " + S.nom + " ».\n\nLes étudiants (ou les étudiants virtuels de la page 🤖) doivent d'abord se connecter."); return; }
+    if (!confirm(n + " étudiant" + (n > 1 ? "s sont connectés" : " est connecté") + " mais " + (S.mode === "groupes" ? "les groupes ne sont pas encore validés" : "les joueurs ne sont pas encore validés") +
+      ".\n\nValider maintenant et préparer le jeu ?")) return;
+    var r = construireEquipes(false);
+    if (r && r.then) r.then(function () { setTimeout(function () { if (ensuite) ensuite(); }, 900); });
+  };
   OLY.classeConsoleDemarrer = function () {
     if (vue) return;
     vue = $("v-classe"); if (!vue) return;
@@ -583,11 +691,12 @@
     squelette();
     var ecoute = function (path, cle) { db.on(path, function (v) { K[cle] = v || (cle === "seance" || cle === "partie" || cle === "config" ? null : {}); rendreBientot(); }); };
     ecoute("prive/classes", "classes"); ecoute("prive/historique", "historique"); ecoute("seance", "seance");
+    db.on("presences", function () { setTimeout(syncGroupes, 300); });
     ecoute("presences", "presences"); ecoute("groupes", "groupes"); ecoute("equipes", "equipes"); ecoute("prive/equipes", "codes");
     ecoute("liaisons", "liaisons"); ecoute("jeux", "jeux"); ecoute("resultats", "resultats"); ecoute("partie", "partie");
     ecoute("affect", "affect"); ecoute("prive/notesReglages", "reglNotes"); ecoute("config", "config"); ecoute("prive/archives", "archives");
     if (minuteur) clearInterval(minuteur);
-    minuteur = setInterval(rendreBientot, 4000);   /* statut « connecté » */
+    minuteur = setInterval(function () { rendreBientot(); syncGroupes(); }, 4000);   /* statut « connecté » + groupes automatiques */
   };
   /* la console a pu être déverrouillée avant le chargement de ce fichier (mode démo) */
   if ($("console") && !$("console").classList.contains("cache")) OLY.classeConsoleDemarrer();
