@@ -45,6 +45,14 @@
     var ecouteurs = [];
 
     function charger() { try { return JSON.parse(localStorage.getItem(CLE)) || {}; } catch (e) { return {}; } }
+    /* lecture partagée tant que le stockage n'a pas changé (une grosse banque de questions
+       n'est plus relue en entier pour chaque écouteur) ; chaque écouteur reçoit sa propre copie */
+    var cRaw = null, cObj = {};
+    function chargerCache() {
+      var raw = localStorage.getItem(CLE);
+      if (raw !== cRaw) { cRaw = raw; try { cObj = JSON.parse(raw) || {}; } catch (e) { cObj = {}; } }
+      return cObj;
+    }
     function lire(obj, path) {
       var p = decoupe(path), cur = obj;
       for (var i = 0; i < p.length; i++) { if (cur == null || typeof cur !== "object") return null; cur = cur[p[i]]; }
@@ -76,8 +84,8 @@
       /* l'état est relu pour chaque écouteur : une écriture faite par un écouteur
          (écriture imbriquée) ne doit pas être suivie d'une valeur périmée */
       ecouteurs.slice().forEach(function (l) {
-        var v = lire(charger(), l.path), s = JSON.stringify(v);
-        if (s !== l.dernier) { l.dernier = s; try { l.cb(v); } catch (e) { console.error(e); } }
+        var v = lire(chargerCache(), l.path), s = JSON.stringify(v);
+        if (s !== l.dernier) { l.dernier = s; try { l.cb(s === undefined ? null : JSON.parse(s)); } catch (e) { console.error(e); } }
       });
     }
     window.addEventListener("storage", function (e) { if (cleEvt(e.key) === CLE) notifier(); });

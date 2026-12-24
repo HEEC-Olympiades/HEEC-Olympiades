@@ -14,7 +14,12 @@
   function noms() { var o = {}; OLY.listeEquipes(etat.equipes).forEach(function (e) { o[e.id] = e; }); return o; }
 
   /* ============================================================ Questions */
+  var questionsAJour = false;
   function rendreQuestions() {
+    /* la liste (parfois plusieurs milliers de questions) n'est dessinée que si l'onglet Questions est ouvert */
+    var vq = $("v-questions");
+    if (vq && vq.classList.contains("cache")) { questionsAJour = false; return; }
+    questionsAJour = true;
     var liste = OLY.listeQuestions(etat.questions);
     var filtre = $("filtre-module").value, masquer = $("masquer-jouees").checked;
     var modules = [];
@@ -659,6 +664,7 @@
     try { localStorage.setItem("oly_vue_console", v); } catch (e) {}
     Array.prototype.forEach.call(document.querySelectorAll("#cs-nav [data-vue]"), function (b) { b.classList.toggle("actif", b.getAttribute("data-vue") === v); });
     Object.keys(VUES).forEach(function (k) { $(VUES[k]).classList.toggle("cache", VUES[k] !== VUES[v]); });
+    if (v === "questions" && !questionsAJour) rendreQuestions();
     if (v === "phase1" || v === "phase2") { var avant = jeuOuvert; rendrePuces(); if (avant !== jeuOuvert && typeof rendreJeu === "function") rendreJeu(); }
     window.scrollTo(0, 0);
   }
@@ -1024,6 +1030,11 @@
     maj["jeux/" + id] = Object.assign({ config: c, etat: "prepare", file: l.slice(0, n).map(function (q) { return q.id; }), index: 0, auto: true }, J.init(eids, c));
     if (J.PRIVE) maj["prive/jeux/" + id] = lu.prive;
     else maj["prive/jeux/" + id] = null;
+    if (J.phase === 1 && OLY.JEUX_INDIV && OLY.JEUX_INDIV.indexOf(id) >= 0 && OLY.CLASSE && c.qIndiv) {
+      var dispoI = OLY.listeQuestions(etat.questions).filter(function (q) { return (!q.jeu || q.jeu === id) && (!c.module || q.module === c.module) && (!c.exclureJouees || !etat.jouees[q.id]); }).length;
+      var besoinI = eids.length * n;
+      if (dispoI < besoinI && !confirm("Questions individuelles : " + eids.length + " joueurs × " + n + " questions = " + besoinI + " questions nécessaires au maximum, mais " + dispoI + " disponibles.\nQuand il n'y en a plus assez, les joueurs reçoivent des questions déjà posées. Continuer ?")) return;
+    }
     if (id === "indices") maj.indicesRep = null;
     if (id === "carrousel") maj.carrRep = null;
     if (id === "escalier") maj.escalierSecu = null;
@@ -1058,6 +1069,12 @@
       question: { module: q.module || "", niveau: q.niveau || 1, type: q.type, texte: q.texte, options: q.options } };
     maj["jeux/" + id + "/index"] = i + 1;
     maj["prive/jouees/" + q.id] = J.num + "-" + (i + 1);
+    if (indivActif(id)) {
+      var di = distribuerIndiv(id, S, c, q, maj.partie.lid, maj.partie.dureeMs);
+      Object.keys(di).forEach(function (k) { maj[k] = di[k]; });
+      maj.partie.indiv = true;
+      maj.partie.question = { module: q.module || "", niveau: q.niveau || 1, type: "indiv", texte: "", options: {} };
+    }
     if (OLY.JEUX_JOKER_DEMANDE.indexOf(id) >= 0 && !estFinale(id)) {
       var ef = { gel: {}, brouillard: {} }, n = 0;
       Object.keys(etat.effets || {}).forEach(function (e) {
@@ -1068,6 +1085,44 @@
     }
     clotureEnvoyee = null;
     db.update("", maj);
+  }
+  /* ---------- questions individuelles (Mode Classe : Soleil, Battle royale) ---------- */
+  function indivActif(id) {
+    var S = SJ(id), c = S ? cfgJ(id) : {};
+    return !!(OLY.CLASSE && OLY.JEUX_INDIV && OLY.JEUX_INDIV.indexOf(id) >= 0 && c.qIndiv);
+  }
+  /* une question différente pour chaque joueur encore en jeu : même niveau que la question prévue,
+     et même durée si la durée du fichier est utilisée ; jamais déjà posée */
+  function distribuerIndiv(id, S, c, modele, lid, dureeMs) {
+    var J = JEUX[id], act = J.actifs ? J.actifs(S) : Object.keys(S.equipes || {}), pris = S.pris || {}, maj = {}, qi = {};
+    var duree = function (q) { return Math.round((c.dureeFichier ? q.duree : c.dureeQ) * 1000); };
+    var dispo = OLY.listeQuestions(etat.questions).filter(function (q) {
+      return q.id !== modele.id && (!q.jeu || q.jeu === id) && (!c.module || q.module === c.module) && !pris[q.id] && (!c.exclureJouees || !etat.jouees[q.id]);
+    });
+    for (var i = dispo.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = dispo[i]; dispo[i] = dispo[j]; dispo[j] = t; }
+    var niv = Number(modele.niveau) || 1, rangs = [
+      function (q) { return (Number(q.niveau) || 1) === niv && duree(q) === dureeMs; },
+      function (q) { return (Number(q.niveau) || 1) === niv && duree(q) <= dureeMs; },
+      function (q) { return duree(q) <= dureeMs; },
+      function () { return true; }];
+    var ordre = act.slice();
+    for (var k = ordre.length - 1; k > 0; k--) { var m = Math.floor(Math.random() * (k + 1)), u = ordre[k]; ordre[k] = ordre[m]; ordre[m] = u; }
+    var utilises = {};
+    ordre.forEach(function (eid, n) {
+      var q = null;
+      if (n === 0 && !pris[modele.id]) q = modele;   /* la question prévue va à un joueur tiré au sort (si elle n'a pas déjà servi) */
+      for (var r = 0; r < rangs.length && !q; r++) q = dispo.filter(function (x) { return !utilises[x.id] && rangs[r](x); })[0] || null;
+      if (!q) {   /* plus assez de questions neuves : on réutilise une question déjà posée dans ce jeu */
+        var deja = Object.keys(pris).filter(function (x) { return etat.questions[x] && !utilises[x]; });
+        q = etat.questions[deja[Math.floor(Math.random() * deja.length)]] || modele;
+      }
+      utilises[q.id] = true;
+      qi[eid] = { lid: lid, qid: q.id, question: qPub(q) };
+      maj["jeux/" + id + "/pris/" + q.id] = true;
+      maj["prive/jouees/" + q.id] = J.num + "-i";
+    });
+    maj["jeux/" + id + "/qi"] = qi;
+    return maj;
   }
   function demarrerJeu(id) {
     var m = {};
@@ -1100,7 +1155,16 @@
       Object.keys(etat.effets || {}).forEach(function (e) { if ((etat.effets[e] || {}).malediction) mal[e] = true; });
       var mods = { passe: (p.mods || {}).passe || {}, double: (p.mods || {}).double || {}, gel: (p.effets || {}).gel || {}, malediction: mal };
       if (estFinale(id) || !jokersActifs()) mods = {};
-      var out = J.avancer(S, q, p, rep || {}, { tol: R().toleranceMs, prive: priveJ(id), mods: mods }), maj = {};
+      var qEval = q, qiEq = {};
+      if (p.indiv) {
+        qEval = Object.assign({}, q, { parEq: {} });
+        Object.keys(S.qi || {}).forEach(function (e) { var x = S.qi[e]; if (x && x.lid === p.lid && etat.questions[x.qid]) { qiEq[e] = etat.questions[x.qid]; qEval.parEq[e] = qiEq[e].reponse; } });
+      }
+      var out = J.avancer(S, qEval, p, rep || {}, { tol: R().toleranceMs, prive: priveJ(id), mods: mods }), maj = {};
+      if (p.indiv) Object.keys(out.resultats || {}).forEach(function (e) {
+        var qq = qiEq[e]; if (!qq) return;
+        out.resultats[e].bonne = qq.reponse; out.resultats[e].expl = qq.explication || null;
+      });
       Object.keys(out.maj).forEach(function (k) { maj["jeux/" + id + "/" + k] = out.maj[k]; });
       Object.keys(mods.malediction || {}).forEach(function (e) {
         var r = out.resultats[e];
@@ -1113,8 +1177,8 @@
         if (sr === 3 || sr === 5 || sr === 7 || (sr >= 10 && sr % 5 === 0)) annoncer(maj, "🔥 " + nomEq(e) + " : " + sr + " bonnes réponses d'affilée" + (out.resultats[e].bonusSerie ? " (+" + out.resultats[e].bonusSerie + " bonus)" : "") + " !");
       });
       maj["resultats/" + p.lid] = { qid: p.qid, numero: p.numero, jeu: id, equipes: out.resultats };
-      maj["partie/phase"] = "revelation"; maj["partie/reponse"] = q.reponse;
-      maj["partie/explication"] = q.explication || null; maj["partie/reveleA"] = TS;
+      maj["partie/phase"] = "revelation"; maj["partie/reponse"] = p.indiv ? null : q.reponse;
+      maj["partie/explication"] = p.indiv ? null : (q.explication || null); maj["partie/reveleA"] = TS;
       return db.update("", maj);
     });
   }
@@ -2236,6 +2300,11 @@
     var qid = p.qid || (p.phase === "action" && p.action && p.action.index != null ? (S.file || [])[p.action.index] : null), q = qid && etat.questions[qid];
     if (!q) return "";
     var avant = !p.qid;
+    if (p.indiv && !avant) {
+      var nq = Object.keys(S.qi || {}).filter(function (e) { return (S.qi[e] || {}).lid === p.lid; }).length;
+      return '<div class="q-console"><div class="note">Question ' + (p.numero || "") + (p.total ? " / " + p.total : "") + ' · niveau ' + E(q.niveau || 1) + '</div>' +
+        '<div class="qc-texte">📱 Questions individuelles : ' + nq + ' joueurs, ' + nq + ' questions différentes</div></div>';
+    }
     return '<div class="q-console"><div class="note">' + (avant ? "Question à venir (les équipes ne la voient pas encore)" : "Question en cours") +
       (p.numero ? " · n° " + p.numero : "") + (q.module ? " · " + E(q.module) : "") + '</div><div class="qc-texte">' + E(q.question || "") + '</div>' +
       '<div class="qc-options">' + Object.keys(q.options || {}).map(function (L) {

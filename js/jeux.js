@@ -12,7 +12,9 @@
     var fin = partie.debut + partie.dureeMs + (toleranceMs || 1500), out = {};
     eids.forEach(function (eid) {
       var r = (reponses || {})[eid], l = { sansReponse: !r, correct: false, choix: null, tempsMs: null };
-      if (r) { l.choix = r.choix; l.tempsMs = r.at - partie.debut; l.correct = r.at <= fin && r.choix === question.reponse; }
+      /* questions individuelles (Mode Classe) : chaque équipe a sa propre bonne réponse */
+      var bonne = question.parEq ? question.parEq[eid] : question.reponse;
+      if (r) { l.choix = r.choix; l.tempsMs = r.at - partie.debut; l.correct = r.at <= fin && bonne != null && r.choix === bonne; }
       out[eid] = l;
     });
     eids.filter(function (e) { return out[e].correct; })
@@ -999,6 +1001,14 @@
   /* « Jeu 3 · Les Billes », « Repêchage · Pont de verre », « Finale · … » */
   OLY.titreJeu = function (id) { var j = J[id] || {}; return j.etiquette ? j.etiquette : j.num ? "Jeu " + j.num : ""; };
   OLY.cfgJeu = function (id, S) { return cfgDe(J[id], S); };
+
+  /* Mode Classe : 1, 2, 3 Soleil et Battle royale en questions individuelles
+     (chaque joueur reçoit sa propre question, même chrono pour tous, révélation commune) */
+  OLY.JEUX_INDIV = ["soleil", "battle"];
+  if (OLY.CLASSE) OLY.JEUX_INDIV.forEach(function (id) {
+    J[id].REGLAGES = Object.assign({}, J[id].REGLAGES, { qIndiv: true });
+    J[id].champs = J[id].champs.concat([{ id: "qIndiv", label: "questions individuelles : chaque joueur reçoit une question différente (même chrono pour tous)", type: "case" }]);
+  });
 
   /* Comptage des questions jouées / répondues (pour le bonus de fin du Quiz et des Cartes) */
   /* + compteurs de départage : bonnes réponses et temps cumulé des bonnes réponses */

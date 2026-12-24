@@ -286,6 +286,17 @@
   /* ======================================================= Vue des jeux */
   function zoneQuestion(p, S, J, revele) {
     var q = p.question || {}, res = (etat.resultats[p.lid] || {}).equipes || {}, compte = {};
+    if (p.indiv) {   /* Mode Classe : chacun sa question */
+      var nb = Object.keys(S.qi || {}).filter(function (e) { return (S.qi[e] || {}).lid === p.lid; }).length;
+      if (!revele) {
+        var faits = Object.keys(etat.repondu || {}).length;
+        return '<div class="jq-texte jq-indiv">📱 Question ' + (p.numero || "") + (p.total ? " / " + p.total : "") + ' — chacun répond à <b>sa</b> question, sur <b>son</b> téléphone</div>' +
+          '<div class="jq-indiv-info">' + nb + ' questions différentes en jeu · <b>' + faits + '</b> / ' + nb + ' ont répondu</div>';
+      }
+      var ok = Object.keys(res).filter(function (e) { return res[e].correct; }).length;
+      return '<div class="jq-texte jq-indiv">' + (ok ? "✅ <b>" + ok + "</b> bonne" + (ok > 1 ? "s" : "") + " réponse" + (ok > 1 ? "s" : "") + " sur " + nb : "😶 Aucune bonne réponse sur " + nb) + '</div>' +
+        '<div class="jq-indiv-info">Chacun voit sa correction sur son téléphone.</div>';
+    }
     Object.keys(res).forEach(function (eid) { if (res[eid].choix) compte[res[eid].choix] = (compte[res[eid].choix] || 0) + 1; });
     var h = '<div class="jq-texte">' + E(q.texte || "") + '</div><div class="q-options compact">' +
       Object.keys(q.options || {}).map(function (L) {

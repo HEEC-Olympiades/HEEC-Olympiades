@@ -77,6 +77,7 @@
         var ef = p.effets || {};
         if (ef.gel && ef.gel[eid]) { noter(eid, "❄️ Gelée"); return; }
         var q = etat.questions[p.qid];
+        if (p.indiv) { var qiB = (S.qi || {})[eid]; q = qiB && qiB.lid === p.lid ? etat.questions[qiB.qid] : null; }
         if (!q) return;
         if (R.jokers) envisagerJoker(eid, p, S);
         var d = delaiReponse(p.dureeMs) + (ef.brouillard && ef.brouillard[eid] ? 5000 : 0);

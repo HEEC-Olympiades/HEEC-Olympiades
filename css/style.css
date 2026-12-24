@@ -1811,3 +1811,5 @@ body.mode-classe #etape-courante, body.mode-classe #aff-qualifies { display: non
 .ic-tag.tr { background: rgba(23,166,115,.18); color: #5fe0b0; }
 .ic-tag.mod { background: rgba(75,143,226,.18); color: #8fbaf0; }
 .ic-jo { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+.jq-indiv { font-size: min(4.2vh, 2.6vw); }
+.jq-indiv-info { text-align: center; color: var(--texte-2); font-size: min(2.4vh, 1.5vw); margin-top: 1vh; }

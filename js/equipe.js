@@ -426,8 +426,17 @@
     return vueAttente("Tableau du tournoi", txt || "Regardez l'écran de l'arène.");
   }
 
+  /* Mode Classe, questions individuelles : la question (et la correction) propres à ce téléphone */
+  function partiePerso() {
+    var p = etat.partie || {};
+    if (!p.indiv || !moi) return p;
+    var S = (etat.jeux || {})[p.jeu] || {}, mq = (S.qi || {})[moi.eid], r = (((etat.resultats || {})[p.lid] || {}).equipes || {})[moi.eid] || {};
+    var o = Object.assign({}, p, { question: mq && mq.lid === p.lid ? mq.question : { texte: "Chargement de votre question…", options: {} } });
+    if (p.phase === "revelation") { o.reponse = r.bonne || ""; o.explication = r.expl || null; }
+    return o;
+  }
   function vueQuestion() {
-    var p = etat.partie, q = p.question || {}, deja = etat.repondu[moi.eid];
+    var p = partiePerso(), q = p.question || {}, deja = etat.repondu[moi.eid];
     var monChoix = lireLocal("oly_choix_" + p.lid + "_" + moi.eid);
     var ouvert = p.phase === "question" && OLY.restantMs(p) > 0 && !deja;
     var ef = p.effets || {}, cache5050 = (p.cinquante || {})[moi.eid] || [];
@@ -475,7 +484,7 @@
   }
 
   function vueRevelation() {
-    var p = etat.partie, r = ((etat.resultats[p.lid] || {}).equipes || {})[moi.eid];
+    var p = partiePerso(), r = ((etat.resultats[p.lid] || {}).equipes || {})[moi.eid];
     var q = p.question || {};
     var h = entete() + '<div class="attente">';
     var u = (r && r.unite) || "pts", s = function (n) { return (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n) + " " + u; };
@@ -497,7 +506,8 @@
     if (r && r.neutre) h += '<div class="centre jk-actif">⏭️ Joker Passe : aucune pénalité</div>';
     if (r && r.maudit) h += '<div class="centre ko">☠️ La malédiction double votre pénalité</div>';
     if (r && r.gele) h += '<div class="centre">❄️ Vous étiez gelés sur cette question</div>';
-    h += '<div class="centre">Bonne réponse : <b>' + E(p.reponse) + ' — ' + E((q.options || {})[p.reponse] || "") + '</b></div></div>';
+    h += '<div class="centre">Bonne réponse : <b>' + E(p.reponse) + ' — ' + E((q.options || {})[p.reponse] || "") + '</b></div>' +
+      (p.indiv && p.explication ? '<div class="note centre" style="margin-top:8px">' + E(p.explication) + '</div>' : "") + '</div>';
     return h;
   }
 
