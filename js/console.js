@@ -1003,6 +1003,13 @@
       if (estim > c.tempsMaxMin) h += ' · <span class="ko">le temps maximum arrêtera le jeu avant la dernière question</span>';
       if (dispo < c.nbQuestions) h += ' · <span class="ko">pas assez de questions</span>';
     }
+    if (id === "carrousel") {
+      var tRepC = Math.min(25, 0.6 * (Number(c.dureeQ) || 20)) + 0.4 * (Number(c.penalite) || 0) + 1;
+      var parEqC = Math.ceil((Number(c.manches) || 1) * (Number(c.dureeMancheMin) || 5) * 60 / tRepC), nEqC = Math.max(1, Object.keys(etat.equipes || {}).length);
+      h += '<br>🎠 Une équipe répond au plus à environ <b>' + parEqC + ' questions</b> sur l\'ensemble des manches. ' + (c.ordreParEquipe ?
+        'Mêmes questions pour toutes les équipes, chacune dans son ordre, jamais la même au même moment : une réserve d\'environ <b>' + (parEqC + 2 * nEqC) + '</b> questions suffit (' + parEqC + ' + 2 × ' + nEqC + ' équipes).' :
+        'Questions différentes pour chaque équipe : prévoyez une réserve d\'environ <b>' + parEqC * nEqC + '</b> questions (' + parEqC + ' × ' + nEqC + ' équipes).');
+    }
     if (id === "biscuits") h += '<br>Les réglages marqués d\'un cadenas sont secrets : ils ne sont jamais envoyés aux téléphones.';
     $("jeu-info").innerHTML = h;
   }
@@ -1135,6 +1142,18 @@
     }
     clotureEnvoyee = null;
     db.update("", maj);
+  }
+  /* Carrousel « mêmes questions, ordre différent » : permutation de 0..L-1 propre à chaque équipe (déterministe) */
+  var cachePerm = {}, carrAttribuees = {};
+  function ordreEquipe(eid, L) {
+    var cle = eid + ":" + L;
+    if (cachePerm[cle]) return cachePerm[cle];
+    var h = 2166136261;
+    for (var i = 0; i < eid.length; i++) { h ^= eid.charCodeAt(i); h = Math.imul(h, 16777619); }
+    var x = h >>> 0, alea = function () { x = (x + 0x6D2B79F5) >>> 0; var t = Math.imul(x ^ (x >>> 15), 1 | x); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    var p = []; for (var k = 0; k < L; k++) p.push(k);
+    for (var j = L - 1; j > 0; j--) { var r = Math.floor(alea() * (j + 1)), t = p[j]; p[j] = p[r]; p[r] = t; }
+    return (cachePerm[cle] = p);
   }
   /* ---------- questions individuelles (Mode Classe : Soleil, Battle royale) ---------- */
   function indivActif(id) {
@@ -1563,10 +1582,22 @@
       db.update("", maj);
     },
     rythme: function () { return true; },
+    /* (ordreEquipe : permutation de la réserve, toujours la même pour une équipe donnée) */
     /* mode « à son rythme » : question propre à chaque équipe (après une éventuelle attente) */
     questionR: function (maj, S, eid, apresMs, dernier) {
       var file = S.file || [], L = file.length, eqs = Object.keys(S.equipes).sort(), i = eqs.indexOf(eid), pas = Math.max(1, Math.floor(L / Math.max(1, eqs.length)));
       var n = (Number((S.equipes[eid] || {}).nq) || 0) + 1, qid = null;
+      if (cfgJ("carrousel").ordreParEquipe) {
+        /* même réserve pour toutes les équipes, ordre propre à chaque équipe ; jamais une question déjà vue par
+           l'équipe, ni une question affichée au même moment sur le téléphone d'une autre équipe */
+        var perm = ordreEquipe(eid, L), vus = (S.vus || {})[eid] || {}, encours = {}, now0 = db.now();
+        Object.keys(S.q || {}).forEach(function (e) { var x = S.q[e]; if (e !== eid && x && x.qid) encours[x.qid] = 1; });
+        Object.keys(carrAttribuees).forEach(function (q) { if (now0 - carrAttribuees[q].t < 4000 && carrAttribuees[q].e !== eid) encours[q] = 1; });
+        var essais = [function (q) { return !vus[q] && !encours[q]; }, function (q) { return !vus[q]; }, function (q) { return !encours[q]; }, function () { return true; }];
+        for (var r = 0; r < essais.length && !qid; r++)
+          for (var k = 0; k < L && !qid; k++) { var c0 = file[perm[(n - 1 + k) % L]]; if (etat.questions[c0] && essais[r](c0)) qid = c0; }
+        if (qid) { carrAttribuees[qid] = { t: now0, e: eid }; maj["jeux/carrousel/vus/" + eid + "/" + qid] = true; }
+      } else
       for (var k = 0; k < L && !qid; k++) { var c = file[(i * pas + n + k) % L]; if (etat.questions[c]) qid = c; }
       if (!qid) return;
       var Q = { lid: OLY.idUnique(), qid: qid, dernier: dernier || null };

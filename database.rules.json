@@ -36,8 +36,12 @@
           }
         },
         "nom": {
-          ".write": "auth != null && root.child('liaisons/' + $eid + '/' + root.child('prive/equipes/' + $eid + '/code').val()).val() == auth.uid",
-          ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 30"
+          ".write": "auth != null && root.child('liaisons/' + $eid + '/' + root.child('prive/equipes/' + $eid + '/code').val()).val() == auth.uid && root.child('config/nomsLibres').val() == true && !root.child('equipes/' + $eid + '/nomFixe').exists()",
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+        },
+        "nomPropose": {
+          ".write": "auth != null && root.child('liaisons/' + $eid + '/' + root.child('prive/equipes/' + $eid + '/code').val()).val() == auth.uid && !root.child('equipes/' + $eid + '/nomFixe').exists()",
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
         }
       }
     },
@@ -145,8 +149,10 @@
       ".write": "auth != null && auth.uid == root.child('admin').val()",
       "$lid": {
         "$eid": {
-          ".write": "auth != null && root.child('liaisons/' + $eid + '/' + root.child('prive/equipes/' + $eid + '/code').val()).val() == auth.uid && !data.exists() && newData.exists()",
-          ".validate": "newData.hasChildren(['texte','at']) && newData.child('texte').isString() && newData.child('texte').val().length <= 60 && $lid == root.child('jeux/indices/courant/lid').val() && root.child('partie/phase').val() == 'indices' && root.child('jeux/indices/equipes/' + $eid).exists() && newData.child('at').val() == now"
+          "$i": {
+            ".write": "auth != null && root.child('liaisons/' + $eid + '/' + root.child('prive/equipes/' + $eid + '/code').val()).val() == auth.uid && !data.exists() && newData.exists()",
+            ".validate": "newData.hasChildren(['texte','at']) && newData.child('texte').isString() && newData.child('texte').val().length <= 60 && $lid == root.child('jeux/indices/courant/lid').val() && root.child('partie/phase').val() == 'indices' && root.child('jeux/indices/equipes/' + $eid).exists() && $i == root.child('jeux/indices/courant/n').val() + '' && !root.child('jeux/indices/courant/trouve/' + $eid).exists() && newData.child('at').val() == now"
+          }
         }
       }
     },
@@ -175,6 +181,95 @@
         "$lid": {
           ".write": "auth != null && root.child('liaisons/' + $eid + '/' + root.child('prive/equipes/' + $eid + '/code').val()).val() == auth.uid && !data.exists() && newData.exists()",
           ".validate": "newData.hasChildren(['choix','at']) && $lid == root.child('jeux/pont/q/' + $eid + '/lid').val() && newData.child('at').val() == now"
+        }
+      }
+    },
+    "insepRep": {
+      ".read": "auth != null && auth.uid == root.child('admin').val()",
+      ".write": "auth != null && auth.uid == root.child('admin').val()",
+      "$lid": {
+        "$uid": {
+          ".write": "auth != null && auth.uid == $uid && !data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['choix', 'at']) && newData.child('at').val() == now && root.child('partie/lid').val() == $lid && root.child('partie/phase').val() == 'insep_q' && now <= root.child('partie/debut').val() + root.child('partie/dureeMs').val() + 1500 && root.child('jeux/inseparables/q/' + $uid + '/lid').val() == $lid"
+        }
+      }
+    },
+    "inscriptions": {
+      ".read": "auth != null && auth.uid == root.child('admin').val()",
+      ".write": "auth != null && auth.uid == root.child('admin').val()",
+      "$id": {
+        ".read": "auth != null && data.child('u').val() == auth.uid",
+        ".write": "auth != null && root.child('config/inscriptions/ouvert').val() == true && (!root.child('config/inscriptions/fin').exists() || now <= root.child('config/inscriptions/fin').val()) && (!data.exists() || data.child('u').val() == auth.uid)",
+        ".validate": "newData.hasChildren(['u', 'equipe', 'cleNom', 'ecole', 'ecolePrefixe', 'membres', 'cree', 'maj']) && (newData.child('u').val() == auth.uid || auth.uid == root.child('admin').val())",
+        "u": {
+          ".validate": "newData.isString()"
+        },
+        "equipe": {
+          ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 30"
+        },
+        "cleNom": {
+          ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9]{2,40}$/)"
+        },
+        "ecole": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+        },
+        "ecolePrefixe": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12"
+        },
+        "membres": {
+          "$i": {
+            ".validate": "$i.matches(/^[0-2]$/) && newData.hasChildren(['prenom', 'nom'])",
+            "prenom": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+            },
+            "nom": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+            },
+            "$autre": {
+              ".validate": false
+            }
+          }
+        },
+        "tel": {
+          ".validate": "newData.isString() && newData.val().length <= 25"
+        },
+        "cree": {
+          ".validate": "newData.isNumber()"
+        },
+        "maj": {
+          ".validate": "newData.isNumber()"
+        },
+        "eid": {
+          ".validate": "newData.isString() && newData.val().length <= 12"
+        },
+        "transfere": {
+          ".validate": "newData.isNumber()"
+        },
+        "$autre": {
+          ".validate": false
+        }
+      }
+    },
+    "inscriptionsNoms": {
+      ".read": true,
+      ".write": "auth != null && auth.uid == root.child('admin').val()",
+      "$cle": {
+        ".write": "auth != null && root.child('config/inscriptions/ouvert').val() == true && (!root.child('config/inscriptions/fin').exists() || now <= root.child('config/inscriptions/fin').val()) && (!data.exists() || data.child('u').val() == auth.uid)",
+        ".validate": "$cle.matches(/^[a-z0-9]{2,40}$/) && newData.hasChildren(['u', 'i', 'e', 'c']) && (newData.child('u').val() == auth.uid || auth.uid == root.child('admin').val())",
+        "u": {
+          ".validate": "newData.isString()"
+        },
+        "i": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "e": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 12"
+        },
+        "c": {
+          ".validate": "newData.isNumber()"
+        },
+        "$autre": {
+          ".validate": false
         }
       }
     },
@@ -211,12 +306,16 @@
             ".write": "auth != null && root.child('classe/liaisons/' + $eid + '/' + root.child('classe/prive/equipes/' + $eid + '/code').val()).val() == auth.uid",
             ".validate": "newData.hasChildren() || !newData.exists()",
             "$i": {
-              ".validate": "$i.matches(/^[0-5]$/) && newData.isString() && newData.val().length <= 60"
+              ".validate": "$i.matches(/^[0-9]{1,2}$/) && newData.isString() && newData.val().length <= 60"
             }
           },
           "nom": {
-            ".write": "auth != null && root.child('classe/liaisons/' + $eid + '/' + root.child('classe/prive/equipes/' + $eid + '/code').val()).val() == auth.uid",
-            ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 30"
+            ".write": "auth != null && root.child('classe/liaisons/' + $eid + '/' + root.child('classe/prive/equipes/' + $eid + '/code').val()).val() == auth.uid && root.child('classe/config/nomsLibres').val() == true && !root.child('classe/equipes/' + $eid + '/nomFixe').exists()",
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+          },
+          "nomPropose": {
+            ".write": "auth != null && root.child('classe/liaisons/' + $eid + '/' + root.child('classe/prive/equipes/' + $eid + '/code').val()).val() == auth.uid && !root.child('classe/equipes/' + $eid + '/nomFixe').exists()",
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
           }
         }
       },
@@ -225,7 +324,7 @@
         "$eid": {
           "$code": {
             ".write": "auth != null && root.child('classe/prive/equipes/' + $eid + '/code').val() == $code",
-            ".validate": "newData.val() == auth.uid"
+            ".validate": "newData.val() == auth.uid || auth.uid == root.child('classe/admin').val()"
           }
         }
       },
@@ -324,8 +423,10 @@
         ".write": "auth != null && auth.uid == root.child('classe/admin').val()",
         "$lid": {
           "$eid": {
-            ".write": "auth != null && root.child('classe/liaisons/' + $eid + '/' + root.child('classe/prive/equipes/' + $eid + '/code').val()).val() == auth.uid && !data.exists() && newData.exists()",
-            ".validate": "newData.hasChildren(['texte','at']) && newData.child('texte').isString() && newData.child('texte').val().length <= 60 && $lid == root.child('classe/jeux/indices/courant/lid').val() && root.child('classe/partie/phase').val() == 'indices' && root.child('classe/jeux/indices/equipes/' + $eid).exists() && newData.child('at').val() == now"
+            "$i": {
+              ".write": "auth != null && root.child('classe/liaisons/' + $eid + '/' + root.child('classe/prive/equipes/' + $eid + '/code').val()).val() == auth.uid && !data.exists() && newData.exists()",
+              ".validate": "newData.hasChildren(['texte','at']) && newData.child('texte').isString() && newData.child('texte').val().length <= 60 && $lid == root.child('classe/jeux/indices/courant/lid').val() && root.child('classe/partie/phase').val() == 'indices' && root.child('classe/jeux/indices/equipes/' + $eid).exists() && $i == root.child('classe/jeux/indices/courant/n').val() + '' && !root.child('classe/jeux/indices/courant/trouve/' + $eid).exists() && newData.child('at').val() == now"
+            }
           }
         }
       },
@@ -357,6 +458,16 @@
           }
         }
       },
+      "insepRep": {
+        ".read": "auth != null && auth.uid == root.child('classe/admin').val()",
+        ".write": "auth != null && auth.uid == root.child('classe/admin').val()",
+        "$lid": {
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && !data.exists() && newData.exists()",
+            ".validate": "newData.hasChildren(['choix', 'at']) && newData.child('at').val() == now && root.child('classe/partie/lid').val() == $lid && root.child('classe/partie/phase').val() == 'insep_q' && now <= root.child('classe/partie/debut').val() + root.child('classe/partie/dureeMs').val() + 1500 && root.child('classe/jeux/inseparables/q/' + $uid + '/lid').val() == $lid"
+          }
+        }
+      },
       "seance": {
         ".read": true,
         ".write": "auth != null && auth.uid == root.child('classe/admin').val()"
@@ -377,6 +488,12 @@
             ".validate": "newData.val() == now"
           },
           "prendre": {
+            ".validate": "newData.val() == now"
+          },
+          "ok": {
+            ".validate": "newData.val() == now && root.child('classe/seance/verrou').val() != true"
+          },
+          "j": {
             ".validate": "newData.val() == now"
           },
           "$autre": {
