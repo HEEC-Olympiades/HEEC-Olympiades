@@ -543,48 +543,78 @@
   }
   setInterval(majDynamique, 2000);
 
-  /* Cartes d'équipe (avec QR code de connexion) et étiquettes des boîtes à téléphones — 4 par page A4 */
+  /* Cartes d'équipe (avec QR code de connexion) et étiquettes des boîtes à téléphones — 4 par page A4.
+     Style « jeu » : fond noir, rose et vert, numéros d'équipe façon dossard ; pas de logo ni de nom d'équipe. */
+  var POLICES_IMPR = '<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">';
   function fenetreImpression(titre, corps, css, avecQR) {
     var w = window.open("", "impression" + Date.now());
-    w.document.write('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>' + E(titre) + '</title>' +
+    w.document.write('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>' + E(titre) + '</title>' + POLICES_IMPR +
       (avecQR ? '<script src="' + E(absolu("js/lib/qrcode.js")) + '"><\/script>' : "") +
-      '<style>@page{size:A4;margin:10mm}body{font-family:Cambria,Georgia,serif;margin:0;color:#111}' +
-      '.g{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:136mm;gap:5mm}' + css + '</style></head><body>' + corps +
-      '<script>function go(){' + (avecQR ? 'document.querySelectorAll("[data-qr]").forEach(function(el){var q=qrcode(0,"M");q.addData(el.getAttribute("data-qr"));q.make();el.innerHTML=q.createSvgTag({cellSize:4,margin:2});});' : "") +
-      'setTimeout(function(){window.print();},700);}if(document.readyState==="complete")go();else window.addEventListener("load",go);<\/script></body></html>');
+      '<style>@page{size:A4;margin:10mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+      'body{font-family:Inter,Arial,sans-serif;margin:0;color:#fff;background:#fff}' +
+      '.g{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:136mm;gap:5mm}' +
+      '.mono{font-family:"Share Tech Mono","Courier New",monospace}.anton{font-family:Anton,Impact,"Arial Narrow",sans-serif;font-weight:400}' +
+      '.formes{display:flex;gap:3mm;align-items:center;justify-content:center}.formes i{display:block}' +
+      '.f-o{width:5mm;height:5mm;border:.6mm solid #ff2d7a;border-radius:50%}.f-c{width:5mm;height:5mm;border:.6mm solid #ff2d7a}' +
+      '.f-t{width:0;height:0;border-left:3mm solid transparent;border-right:3mm solid transparent;border-bottom:5.2mm solid #ff2d7a}' +
+      css + '</style></head><body>' + corps +
+      '<script>function go(){' + (avecQR ? 'document.querySelectorAll("[data-qr]").forEach(function(el){var q=qrcode(0,"M");q.addData(el.getAttribute("data-qr"));q.make();el.innerHTML=q.createSvgTag({cellSize:4,margin:1});});' : "") +
+      'var f=document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve();var t=setTimeout(function(){window.print();},2500);' +
+      'f.then(function(){clearTimeout(t);setTimeout(function(){window.print();},500);});}' +
+      'if(document.readyState==="complete")go();else window.addEventListener("load",go);<\/script></body></html>');
     w.document.close();
   }
   function equipesAImprimer() { var ids = idsSelection(); return OLY.listeEquipes(etat.equipes).filter(function (e) { return !ids.length || selEq[e.id]; }); }
   function absolu(chemin) { try { return new URL(chemin, location.href).href; } catch (e) { return chemin; } }
+  /* « HEEC001 » → { pre: "HEEC", num: "001" } */
+  function dossard(e) {
+    var s = String(OLY.numEq(e) || ""), m = /^(.*?)(\d+)$/.exec(s);
+    return m ? { pre: m[1].trim(), num: m[2] } : { pre: "", num: s };
+  }
+  var FORMES = '<div class="formes"><i class="f-o"></i><i class="f-t"></i><i class="f-c"></i></div>';
   $("imprimer-cartes").onclick = function () {
-    var url = location.href.split("#")[0].split("?")[0].replace(/console\.html$/i, "equipe.html"), titre = R().titre;
+    var url = location.href.split("#")[0].split("?")[0].replace(/console\.html$/i, "equipe.html"), titre = R().titre || "Olympiades de la Finance";
     var cartes = equipesAImprimer().map(function (e) {
-      var code = (etat.codes[e.id] || {}).code || "", logo = OLY.logoEquipe(e);
-      return '<div class="carte">' + (logo ? '<img class="logo" src="' + E(absolu(logo)) + '">' : '<div class="logo"></div>') +
-        '<div class="t">' + E(titre) + '</div><div class="n">' + E(OLY.numEq(e)) + '</div><div class="nom">' + E(e.nom || "") + '</div>' +
+      var code = (etat.codes[e.id] || {}).code || "", d = dossard(e);
+      return '<div class="carte"><div class="haut mono"><span>' + E(titre.toUpperCase()) + '</span><span class="gris">CONFIDENTIEL</span></div>' +
+        FORMES +
+        '<div class="eq mono">ÉQUIPE</div><div class="dos">' + (d.pre ? '<span class="pre anton">' + E(d.pre) + '</span>' : "") + '<span class="num mono">' + E(d.num) + '</span></div>' +
         '<div class="qr" data-qr="' + E(url + "?e=" + encodeURIComponent(e.id) + "&c=" + encodeURIComponent(code)) + '"></div>' +
         '<div class="scan">Scannez avec <b>un seul</b> téléphone de l\'équipe</div>' +
-        '<div class="code">ou code : <b>' + E(code) + '</b></div><div class="url">' + E(url) + '</div>' +
-        '<div class="secret">Carte confidentielle — ne la montrez pas aux autres équipes</div></div>';
+        '<div class="code"><span class="mono gris">CODE</span><b class="mono">' + E(code) + '</b></div>' +
+        '<div class="url mono">' + E(url) + '</div>' +
+        '<div class="pied anton">NE MONTREZ CETTE CARTE À PERSONNE</div></div>';
     }).join("");
     fenetreImpression("Cartes des équipes", '<div class="g">' + cartes + '</div>',
-      '.carte{border:2px solid #155EA6;border-radius:14px;padding:8mm 6mm;text-align:center;display:flex;flex-direction:column;align-items:center;gap:2mm;page-break-inside:avoid;box-sizing:border-box}' +
-      '.logo{height:16mm;max-width:60mm;object-fit:contain}.t{font-size:11pt;color:#155EA6;letter-spacing:.05em;text-transform:uppercase}' +
-      '.n{font-size:34pt;font-weight:bold;letter-spacing:.06em;color:#155EA6}.nom{font-size:13pt;margin-top:-1mm}' +
-      '.qr{margin:2mm 0;padding:2mm;background:#fff}.scan{font-size:11pt}.code{font-size:16pt}.code b{letter-spacing:.15em;font-size:20pt}' +
-      '.url{font-size:7.5pt;color:#555;word-break:break-all}.secret{font-size:8pt;color:#b00020;margin-top:auto;border-top:1px dashed #bbb;padding-top:2mm;width:100%}', true);
+      '.carte{position:relative;background:#0b0b0f;border:.9mm solid #ff2d7a;border-radius:3mm;padding:6mm 6mm 0;display:flex;flex-direction:column;align-items:center;gap:2.2mm;page-break-inside:avoid;overflow:hidden;' +
+      'box-shadow:inset 0 0 0 1.6mm #0b0b0f,inset 0 0 0 1.9mm rgba(255,45,122,.45)}' +
+      '.haut{width:100%;display:flex;justify-content:space-between;font-size:7.5pt;letter-spacing:.18em;color:#ff2d7a}.gris{color:#6b6b78}' +
+      '.eq{font-size:8pt;letter-spacing:.4em;color:#9a9aa8;margin-top:1mm}' +
+      '.dos{display:flex;align-items:baseline;gap:2.5mm;line-height:.9;margin-top:-1mm}.pre{font-size:22pt;color:#1fd1a5;letter-spacing:.04em}.num{font-size:50pt;color:#fff}' +
+      '.qr{background:#fff;border-radius:2mm;padding:2mm;line-height:0}.qr svg{width:40mm;height:40mm;display:block}' +
+      '.scan{font-size:9.5pt;color:#e9e9ef}.scan b{color:#ff2d7a}' +
+      '.code{display:flex;align-items:center;gap:3mm;border:.4mm dashed #ff2d7a;border-radius:2mm;padding:1.2mm 4mm}.code span{font-size:7.5pt;letter-spacing:.3em}.code b{font-size:19pt;letter-spacing:.22em;color:#fff;font-weight:400}' +
+      '.url{font-size:6.5pt;color:#6b6b78;word-break:break-all;text-align:center}' +
+      '.pied{margin-top:auto;align-self:stretch;margin-left:-6mm;margin-right:-6mm;background:#ff2d7a;color:#0b0b0f;text-align:center;font-size:12pt;letter-spacing:.06em;padding:2.4mm 0}', true);
   };
   $("imprimer-etiquettes").onclick = function () {
     var etiq = equipesAImprimer().map(function (e) {
-      var logo = OLY.logoEquipe(e);
-      return '<div class="etq">' + (logo ? '<img class="logo" src="' + E(absolu(logo)) + '">' : "") +
-        '<div class="n">' + E(OLY.numEq(e)) + '</div><div class="nom">' + E(e.nom || "") + '</div>' +
-        '<div class="msg">📵 Téléphones de l\'équipe<br>à récupérer à la fin de la matinée</div></div>';
+      var d = dossard(e);
+      return '<div class="etq"><div class="haut mono"><span>DÉPÔT DES TÉLÉPHONES</span><span class="gris">CONFIDENTIEL</span></div>' +
+        FORMES +
+        '<div class="tenue">' + (d.pre ? '<div class="pre anton">' + E(d.pre) + '</div>' : "") + '<div class="patch mono">' + E(d.num) + '</div></div>' +
+        '<div class="msg">Téléphones de l\'équipe<br><b>rendus à la fin du jeu</b></div>' +
+        '<div class="pied anton">NE PAS OUVRIR AVANT LA FIN DE LA PARTIE</div></div>';
     }).join("");
     fenetreImpression("Étiquettes des boîtes", '<div class="g">' + etiq + '</div>',
-      '.etq{border:3px dashed #155EA6;border-radius:14px;padding:8mm;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4mm;page-break-inside:avoid;box-sizing:border-box}' +
-      '.logo{height:24mm;max-width:70mm;object-fit:contain}.n{font-size:54pt;font-weight:bold;letter-spacing:.05em;color:#155EA6}' +
-      '.nom{font-size:16pt}.msg{font-size:14pt;color:#333;border-top:2px solid #F7B512;padding-top:4mm}', false);
+      '.etq{background:#0b0b0f;border:.9mm solid #ff2d7a;border-radius:3mm;padding:6mm 6mm 0;display:flex;flex-direction:column;align-items:center;gap:4mm;page-break-inside:avoid;overflow:hidden}' +
+      '.haut{width:100%;display:flex;justify-content:space-between;font-size:7.5pt;letter-spacing:.16em;color:#ff2d7a;white-space:nowrap}.gris{color:#6b6b78}' +
+      '.tenue{width:100%;flex:1;background:#127c63;background:linear-gradient(180deg,#1fd1a5 0%,#13997a 100%);border-radius:2mm;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3mm;' +
+      'box-shadow:inset 0 0 0 .8mm rgba(255,255,255,.18)}' +
+      '.pre{font-size:30pt;color:#fff;letter-spacing:.08em;line-height:1}' +
+      '.patch{background:#fff;color:#0b0b0f;font-size:72pt;line-height:1;padding:1mm 7mm 0;border-radius:1mm;box-shadow:0 1mm 0 rgba(0,0,0,.25)}' +
+      '.msg{text-align:center;font-size:12pt;color:#c9c9d4;line-height:1.35}.msg b{color:#fff}' +
+      '.pied{align-self:stretch;margin:0 -6mm;background:#ff2d7a;color:#0b0b0f;text-align:center;font-size:12pt;letter-spacing:.05em;padding:2.4mm 0}', false);
   };
 
   /* ============================================================ Réglages */
