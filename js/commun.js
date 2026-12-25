@@ -17,7 +17,7 @@
   /* Étiquette courte d'une équipe : sigle par école (HEEC001…) ou numéro 001 */
   OLY.numEq = function (e) { e = e || {}; return e.sigle || OLY.num3(e.num || 0); };
   /* Logos des écoles (dossier img/ecoles) et liste des écoles saisie dans la console */
-  OLY.LOGOS = { HEEC: "img/ecoles/HEEC.png", ENCG: "img/ecoles/ENCG.jpg", FEGM: "img/ecoles/FEGM.jpg", FEGK: "img/ecoles/FEGK.jpg" };
+  OLY.LOGOS = { HEEC: "img/ecoles/HEEC.png", ENCG: "img/ecoles/ENCG.png", FEGM: "img/ecoles/FEGM.png", FEGK: "img/ecoles/FEGK.png" };
   OLY.logoPrefixe = function (pref) { var l = OLY.LOGOS[String(pref || "").toUpperCase()]; return l ? (OLY.BASE || "") + l : null; };
   OLY.logoEquipe = function (e) { var m = String((e && e.sigle) || "").match(/^[A-Za-z]+/); return m ? OLY.logoPrefixe(m[0]) : null; };
   /* Indices : instant où le dernier indice est apparu (heure serveur, sinon heure de la console) */

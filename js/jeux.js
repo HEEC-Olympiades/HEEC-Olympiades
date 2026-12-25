@@ -1002,6 +1002,17 @@
   OLY.titreJeu = function (id) { var j = J[id] || {}; return j.etiquette ? j.etiquette : j.num ? "Jeu " + j.num : ""; };
   OLY.cfgJeu = function (id, S) { return cfgDe(J[id], S); };
 
+  /* Option « jusqu'à la fin du temps » : le jeu pose des questions tant que le temps maximum n'est pas écoulé */
+  OLY.JEUX_TEMPS = ["libre", "soleil", "biscuits", "billes", "battle", "cartes", "escalier"];
+  OLY.JEUX_TEMPS.forEach(function (id) {
+    if (!J[id]) return;
+    J[id].REGLAGES = Object.assign({}, J[id].REGLAGES, { jusquAuTemps: false });
+    var ch = J[id].champs.slice(), k = ch.map(function (x) { return x.id; }).indexOf("nbQuestions");
+    ch.splice(k >= 0 ? k + 1 : ch.length, 0, { id: "jusquAuTemps", label: "poser des questions jusqu'à la fin du temps maximum (le nombre de questions ne compte plus)", type: "case" });
+    J[id].champs = ch;
+  });
+  OLY.jusquAuTemps = function (id, c) { return !!(c && c.jusquAuTemps && OLY.JEUX_TEMPS.indexOf(id) >= 0 && Number(c.tempsMaxMin) > 0); };
+
   /* Mode Classe : 1, 2, 3 Soleil et Battle royale en questions individuelles
      (chaque joueur reçoit sa propre question, même chrono pour tous, révélation commune) */
   OLY.JEUX_INDIV = ["soleil", "battle"];

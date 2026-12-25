@@ -928,12 +928,19 @@
     }
     return l;
   }
+  /* nombre de questions qu'on peut poser pendant le temps maximum */
+  function estimNbQ(id, c) {
+    var cyc = (Number(c.dureeQ) || 20) + (Number(c.pause) || 0) + 3 + (id === "billes" ? (Number(c.dureeMise) || 15) + 2 : 0);
+    return Math.max(1, Math.floor((Number(c.tempsMaxMin) || 0) * 60 / cyc));
+  }
   /* Durée estimée de chaque jeu, calculée à partir de ses réglages */
   function estimerDuree(id, c, dispo) {
     var n = Object.keys(etat.equipes || {}).length || 24, cyc = (Number(c.dureeQ) || 20) + (Number(c.pause) || 0) + 3, m = 0, plafond = Number(c.tempsMaxMin) || 0, det = "";
     function q(nb) { return Math.min(Number(nb) || 0, dispo || Number(nb) || 0); }
     if (id === "billes") cyc += (Number(c.dureeMise) || 15) + 2;
-    if (["libre", "soleil", "battle", "billes", "biscuits", "cartes"].indexOf(id) >= 0) {
+    if (OLY.jusquAuTemps(id, c)) {
+      m = plafond; det = "questions jusqu'à la fin du temps (environ " + estimNbQ(id, c) + ")";
+    } else if (["libre", "soleil", "battle", "billes", "biscuits", "cartes"].indexOf(id) >= 0) {
       m = q(c.nbQuestions) * cyc / 60 + (id === "biscuits" ? (Number(c.dureeChoix) || 20) / 60 : 0) + 0.5;
       det = cyc + " s par question";
       if (id === "battle") { m = Math.min(m, (6 + 2 * (Number(c.maxErreurs) || 2)) * cyc / 60 + 0.5); det += " · s'arrête dès qu'il ne reste qu'une équipe"; }
@@ -984,7 +991,14 @@
     }
     var parQ = c.dureeQ + c.pause + 3 + (id === "billes" ? c.dureeMise + 2 : 0);
     var h = "Questions disponibles : <b>" + dispo + "</b> · environ <b>" + parQ + " s</b> par question";
-    if (J.phase === 1) {
+    if (OLY.jusquAuTemps(id, c)) {
+      var nbT = estimNbQ(id, c), dispoT = questionsPour(id, Object.assign({}, c, { nbN1: 0, nbN2: 0, nbN3: 0 })).length;
+      var besoinT = nbT * (OLY.CLASSE && c.qIndiv && OLY.JEUX_INDIV && OLY.JEUX_INDIV.indexOf(id) >= 0 ? Math.max(1, Object.keys(etat.equipes || {}).length) : 1);
+      h += '<br>⏱ Questions posées <b>jusqu\'à la fin des ' + c.tempsMaxMin + ' min</b> : environ <b>' + nbT + ' questions</b>' +
+        (OLY.CLASSE && c.qIndiv && OLY.JEUX_INDIV && OLY.JEUX_INDIV.indexOf(id) >= 0 ? " par joueur" : "") +
+        (id === "soleil" ? ' · distance conseillée : <b>' + Math.max(4, Math.round(nbT * 1.5)) + ' pas</b>' : "") +
+        (dispoT < besoinT ? ' · <span class="ko">pas assez de questions pour tout le temps (' + dispoT + ' disponibles pour environ ' + besoinT + ' nécessaires)</span>' : "");
+    } else if (J.phase === 1) {
       var estim = Math.round(Math.min(c.nbQuestions, dispo) * parQ / 60);
       if (estim > c.tempsMaxMin) h += ' · <span class="ko">le temps maximum arrêtera le jeu avant la dernière question</span>';
       if (dispo < c.nbQuestions) h += ' · <span class="ko">pas assez de questions</span>';
@@ -1043,12 +1057,18 @@
     if (S && S.etat === "termine" && !confirm("Préparer une nouvelle manche efface les résultats actuels de « " + J.nom + " ». Continuer ?")) return;
     var lu = lireChamps(id), c = lu.cfg, l = questionsPour(id, c);
     if (!l.length) { alert(J.banque === "mots" ? "Aucun mot disponible : importez la banque de mots (colonne de gauche, « Banque de mots — jeu des Indices »)." : "Aucune question disponible avec ces critères."); return; }
-    var n = J.fileComplete ? l.length : l.niveaux ? l.length : J.phase === 1 ? c.nbQuestions : Math.min(l.length, J.perso ? 400 : 100);
-    if (l.niveaux) {
+    var parTemps = OLY.jusquAuTemps(id, c);
+    if (parTemps && l.niveaux) {   /* la répartition d'abord (progression), puis toutes les autres questions disponibles */
+      var dejaL = {}; l.forEach(function (q) { dejaL[q.id] = 1; });
+      var resteL = questionsPour(id, Object.assign({}, c, { nbN1: 0, nbN2: 0, nbN3: 0 })).filter(function (q) { return !dejaL[q.id]; });
+      l = l.concat(resteL); l.niveaux = true;
+    }
+    var n = parTemps || J.fileComplete ? l.length : l.niveaux ? l.length : J.phase === 1 ? c.nbQuestions : Math.min(l.length, J.perso ? 400 : 100);
+    if (l.niveaux && !parTemps) {
       var dem = (Number(c.nbN1) || 0) + (Number(c.nbN2) || 0) + (Number(c.nbN3) || 0);
       if (l.length < dem && !confirm("Répartition demandée : " + dem + " questions, mais seulement " + l.length + " disponibles aux niveaux voulus. Continuer avec " + l.length + " questions ?")) return;
     }
-    if (J.phase === 1 && !J.fileComplete && !l.niveaux && l.length < n) {
+    if (J.phase === 1 && !J.fileComplete && !l.niveaux && !parTemps && l.length < n) {
       if (!confirm("Seulement " + l.length + " questions disponibles. Jouer avec " + l.length + " questions ?")) return;
       n = l.length;
     }
@@ -1062,7 +1082,7 @@
     else maj["prive/jeux/" + id] = null;
     if (J.phase === 1 && OLY.JEUX_INDIV && OLY.JEUX_INDIV.indexOf(id) >= 0 && OLY.CLASSE && c.qIndiv) {
       var dispoI = OLY.listeQuestions(etat.questions).filter(function (q) { return (!q.jeu || q.jeu === id) && (!c.module || q.module === c.module) && (!c.exclureJouees || !etat.jouees[q.id]); }).length;
-      var besoinI = eids.length * n;
+      var besoinI = eids.length * (parTemps ? estimNbQ(id, c) : n);
       if (dispoI < besoinI && !confirm("Questions individuelles : " + eids.length + " joueurs × " + n + " questions = " + besoinI + " questions nécessaires au maximum, mais " + dispoI + " disponibles.\nQuand il n'y en a plus assez, les joueurs reçoivent des questions déjà posées. Continuer ?")) return;
     }
     if (id === "indices") maj.indicesRep = null;
@@ -1080,7 +1100,7 @@
 
   function ouvrirAction(id, type, i, extra) {
     var S = SJ(id), c = cfgJ(id), q = etat.questions[(S.file || [])[i]] || {}, maj = extra || {};
-    maj.partie = { phase: "action", jeu: id, numero: i + 1, total: (S.file || []).length,
+    maj.partie = { phase: "action", jeu: id, numero: i + 1, total: OLY.jusquAuTemps(id, c) ? null : (S.file || []).length,
       action: { cle: type + "-" + OLY.idUnique(), type: type, index: i, debut: TS,
                 dureeMs: 1000 * (Number({ forme: c.dureeChoix, mise: c.dureeMise, cible: c.dureeCible }[type]) || 15), module: q.module || "", niveau: q.niveau || 1 } };
     db.update("", maj);
@@ -1094,7 +1114,7 @@
     var J = JEUX[id], S = SJ(id), c = cfgJ(id), file = S.file || [], maj = extra || {};
     var q = etat.questions[file[i]];
     if (!q) { if (i + 1 < file.length) return lancerJeu(id, i + 1, maj); maj["jeux/" + id + "/index"] = file.length; return db.update("", maj); }
-    maj.partie = { phase: "question", jeu: id, lid: OLY.idUnique(), qid: q.id, numero: i + 1, total: J.phase === 1 && !J.reserve ? file.length : null,
+    maj.partie = { phase: "question", jeu: id, lid: OLY.idUnique(), qid: q.id, numero: i + 1, total: J.phase === 1 && !J.reserve && !OLY.jusquAuTemps(id, c) ? file.length : null,
       debut: TS, dureeMs: Math.round((c.dureeFichier ? q.duree : c.dureeQ) * 1000),
       question: { module: q.module || "", niveau: q.niveau || 1, type: q.type, texte: q.texte, options: q.options } };
     maj["jeux/" + id + "/index"] = i + 1;
