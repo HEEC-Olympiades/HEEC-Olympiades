@@ -112,7 +112,7 @@
 
   /* ============================================================ Pilotage */
   var LIBELLES = { lobby: "Salle d'attente", question: "Question en cours", cloture: "Temps écoulé",
-    revelation: "Réponse révélée", classement: "Classement affiché", message: "Message affiché", pause: "Pause affichée", recompenses: "Palmarès affiché", compte: "Compte à rebours" };
+    revelation: "Réponse révélée", classement: "Classement affiché", message: "Message affiché", pause: "Pause affichée", recompenses: "Palmarès affiché", podium: "Podium affiché", compte: "Compte à rebours" };
 
   function apercu(q) {
     if (!q) return '<p class="note">Sélectionnez une question dans la liste de gauche.</p>';
@@ -1065,13 +1065,19 @@
     var lu = lireChamps(id), c = lu.cfg, l = questionsPour(id, c);
     if (!l.length) { alert(J.banque === "mots" ? "Aucun mot disponible : importez la banque de mots (colonne de gauche, « Banque de mots — jeu des Indices »)." : "Aucune question disponible avec ces critères."); return; }
     var parTemps = OLY.jusquAuTemps(id, c);
-    if (parTemps && l.niveaux) {   /* la répartition d'abord (progression), puis toutes les autres questions disponibles */
+    /* phase 2 : la répartition par niveau fixe l'ORDRE (faciles, moyennes, difficiles), pas le nombre de questions.
+       Sans cela, une petite répartition (ex. 5 faciles) vidait la file : la finale s'arrêtait après la 1re manche. */
+    if ((parTemps || J.phase === 2) && l.niveaux) {   /* la répartition d'abord (progression), puis toutes les autres questions disponibles */
       var dejaL = {}; l.forEach(function (q) { dejaL[q.id] = 1; });
       var resteL = questionsPour(id, Object.assign({}, c, { nbN1: 0, nbN2: 0, nbN3: 0 })).filter(function (q) { return !dejaL[q.id]; });
       l = l.concat(resteL); l.niveaux = true;
     }
     var n = parTemps || J.fileComplete ? l.length : l.niveaux ? l.length : J.phase === 1 ? c.nbQuestions : Math.min(l.length, J.perso ? 400 : 100);
-    if (l.niveaux && !parTemps) {
+    if (id === "face") {
+      var besoin = (Number(c.manches) || 3) * (Number(c.qParManche) || 5);
+      if (Math.min(n, l.length) < besoin + 2 && !confirm("Finale : " + Math.min(n, l.length) + " question(s) disponible(s) pour " + (Number(c.manches) || 3) + " manches de " + (Number(c.qParManche) || 5) + " questions (" + besoin + " nécessaires, plus quelques-unes pour une mort subite).\nLa finale s'arrêtera dès qu'il n'y aura plus de questions. Continuer quand même ?")) return;
+    }
+    if (l.niveaux && !parTemps && J.phase !== 2) {
       var dem = (Number(c.nbN1) || 0) + (Number(c.nbN2) || 0) + (Number(c.nbN3) || 0);
       if (l.length < dem && !confirm("Répartition demandée : " + dem + " questions, mais seulement " + l.length + " disponibles aux niveaux voulus. Continuer avec " + l.length + " questions ?")) return;
     }
@@ -2039,7 +2045,7 @@
     },
     buzz: function (maj) {
       var S = SJ("face"), c = cfgJ("face"), q = prochaineQuestion("face", S, maj);
-      if (!q) return this.finir(maj, null);
+      if (!q) { annoncer(maj, "⚠️ Plus de questions disponibles : la finale s'arrête ici."); return this.finir(maj, null); }
       /* annonce « QUESTION N° X » + compte à rebours de 3 s, puis la question */
       maj.partie = { phase: "face_annonce", jeu: "face", qid: q.id, manche: S.manche || 1, numero: (S.qManche || 0) + 1, cle: OLY.idUnique(),
         total: S.mortSubite ? null : Number(c.qParManche), mortSubite: S.mortSubite || null, debut: TS, debutLocal: db.now(), dureeMs: 3000 };
@@ -2171,6 +2177,12 @@
   $("son-test").onclick = function () { enregistrerSon({ test: Date.now() }); };
   $("son-silence").onclick = function () { enregistrerSon({ silence: !((etat.config && etat.config.son) || {}).silence }); };
   $("aff-recompenses").onclick = function () { db.set("partie", { phase: "recompenses" }); };
+  /* Podium des 3 vainqueurs (après la finale) : équipe, école et étudiants */
+  $("aff-podium").onclick = $("aff-podium2").onclick = function () {
+    var S = SJ("face");
+    if (!S || S.etat !== "termine" || !S.champion) { alert("Le podium s'affiche une fois la finale terminée : il présente le champion, la 2e et la 3e équipe."); return; }
+    db.set("partie", { phase: "podium", debut: TS });
+  };
 
   /* ======================================================= JOKERS */
   var JK = OLY.JOKERS;
@@ -2195,7 +2207,8 @@
 
   /* Immunité : une élimination annulée une fois (sauf dans le jeu final) */
   function protegerEliminations(maj, id) {
-    if (!jokersActifs() || estFinale(id)) return maj;
+    /* pas d'immunité dans les duels du tournoi : chaque duel doit avoir un seul vainqueur, sinon le tableau se bloque */
+    if (!jokersActifs() || estFinale(id) || (JEUX[id] && JEUX[id].duels)) return maj;
     Object.keys(maj).forEach(function (k) {
       var m = k.match(/^jeux\/(\w+)\/equipes\/(\w+)\/statut$/);
       if (!m || maj[k] !== "elimine") return;

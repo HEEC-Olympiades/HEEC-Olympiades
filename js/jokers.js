@@ -15,7 +15,7 @@
     bonus:       { nom: "Bonus", icone: "💰", mode: "immediat", poids: 12, famille: "bonus",
                    desc: "+10 points immédiatement au classement général." },
     immunite:    { nom: "Immunité", icone: "🛡️", mode: "auto", poids: 9, famille: "protection",
-                   desc: "Vous sauve une fois d'une élimination (qualification, duel perdu, Sablier). Se déclenche toute seule." },
+                   desc: "Vous sauve une fois d'une élimination (salle des dalles, Sablier). Ne s'applique pas aux duels du tournoi. Se déclenche toute seule." },
     bouclier:    { nom: "Bouclier", icone: "🪞", mode: "auto", poids: 9, famille: "protection",
                    desc: "Bloque le prochain joker agressif lancé contre vous. Se déclenche tout seul." },
     passe:       { nom: "Passe ×2", icone: "⏭️", mode: "demande", usages: 2, poids: 10, famille: "bonus",

@@ -125,6 +125,33 @@
   }
 
   /* Palmarès de fin de matinée */
+  /* ---------- Podium des 3 vainqueurs de la finale : équipe, école, étudiants ---------- */
+  var podiumVu = {};
+  function vuePodium() {
+    var S = etat.jeux.face || {}, eqS = S.equipes || {}, rang = { champion: 1, deuxieme: 2, troisieme: 3 };
+    var ids = Object.keys(eqS).filter(function (e) { return rang[eqS[e].statut] && etat.equipes[e]; })
+      .sort(function (a, b) { return rang[eqS[a].statut] - rang[eqS[b].statut]; });
+    if (!ids.length) return '<h2 class="titre-ecran">🏆 Podium</h2><p class="grand-message">Le podium s\'affichera à la fin de la finale.</p>';
+    var ecs = OLY.ecolesConfig(etat.config);
+    function ecole(e) {
+      var m = String(e.sigle || "").match(/^[A-Za-z]+/), pre = m ? m[0].toUpperCase() : "";
+      var c = ecs.filter(function (x) { return (pre && x.prefixe === pre) || (e.ecole && x.nom === e.ecole); })[0];
+      return { nom: c ? c.nom : (e.ecole || pre), logo: c ? c.logo : OLY.logoPrefixe(pre) };
+    }
+    var titres = ["", "Champions", "2<sup>e</sup> place", "3<sup>e</sup> place"];
+    function place(eid, r) {
+      if (!eid) return '<div class="pd-place r' + r + ' pd-vide"></div>';
+      var e = etat.equipes[eid] || {}, ec = ecole(e), mb = OLY.membres(e);
+      return '<div class="pd-place r' + r + '"><div class="pd-carte">' +
+        (ec.logo ? '<img class="pd-logo" src="' + E(ec.logo) + '" alt="">' : "") +
+        '<div class="pd-nom">' + OLY.etiquetteEq(e) + '</div>' +
+        (ec.nom ? '<div class="pd-ecole">' + E(ec.nom) + '</div>' : "") +
+        (mb.length ? '<ul class="pd-membres">' + mb.map(function (n) { return '<li>' + E(n) + '</li>'; }).join("") + '</ul>' : "") +
+        '</div><div class="pd-socle"><span>' + r + '</span><small>' + titres[r] + '</small></div></div>';
+    }
+    return '<div class="podium-final"><h2 class="pd-titre">🏆 Le podium des Olympiades de la Finance</h2>' +
+      '<div class="pd-scene">' + place(ids[1], 2) + place(ids[0], 1) + place(ids[2], 3) + '</div></div>';
+  }
   function vueRecompenses() {
     var eqs = etat.equipes, st = {};
     Object.keys(eqs).forEach(function (e) { st[e] = { justes: 0, donnees: 0, temps: 0, vols: 0 }; });
@@ -265,6 +292,7 @@
     else if (p.phase === "message") html = vueMessage();
     else if (p.phase === "pause") html = vuePause(p);
     else if (p.phase === "recompenses") html = vueRecompenses();
+    else if (p.phase === "podium") html = vuePodium();
     else if (p.phase === "presentation") html = vuePresentation(p);
     else if (p.phase === "elimination") html = vueElimination(p);
     else if (p.phase === "tournoi") html = vueTournoi();
@@ -274,6 +302,10 @@
       dernierHTML = html; corps.innerHTML = html; qrFait = false; ajusterDiapo();
       changerScene(p.phase + (p.phase === "classement" ? (p.qualifies ? "q" : "") : "") + (p.phase === "presentation" ? (p.type || "") + (p.jeuP || "") + indexDiapo(p) : ""));
       tic();
+    }
+    if (p.phase === "podium" && !podiumVu[p.debut]) {
+      podiumVu[p.debut] = 1;
+      setTimeout(function () { try { OLY.FX.confettis(260); } catch (e) {} }, 2400);
     }
     if (document.getElementById("qr") && !qrFait) {
       qrFait = true;
@@ -506,10 +538,11 @@
         OLY.cfgJeu(p.jeu, Sm || {}).musique !== "aucune") bcl = p.jeu;
     /* fin de la finale : musique de victoire et feu d'artifice continu */
     var finale = p.jeu === "face" && ph === "fin" && (etat.jeux.face || {}).champion;
-    if (finale) bcl = "victoire";
+    /* champion : pas de son (la régie lance sa propre musique) */
+    if (finale) bcl = null;
     if (finale && !feuArtifice) {
-      OLY.son.jouer("impact"); OLY.FX.flash("rgba(255,215,100,.55)", 900); OLY.FX.confettis(260);
-      feuArtifice = setInterval(function () { OLY.FX.confettis(120); OLY.son.jouer("feuArtifice"); }, 2200);
+      OLY.FX.flash("rgba(255,215,100,.55)", 900); OLY.FX.confettis(260);
+      feuArtifice = setInterval(function () { OLY.FX.confettis(120); }, 2200);
     } else if (!finale && feuArtifice) { clearInterval(feuArtifice); feuArtifice = null; }
     OLY.son.boucle(bcl, bcl && bcl !== "victoire" ? OLY.cfgJeu(p.jeu, Sm || {}).musique : "auto");
     if (p.jeu === "soleil" && ph === "cloture") OLY.son.jouer("poupee");
@@ -521,7 +554,9 @@
     if (ph === "action" && p.action && p.action.type === "joker") { OLY.son.jouer("joker"); var t0 = Date.now(), roue = setInterval(function () { OLY.son.jouer("roue"); if (Date.now() - t0 > 4000) { clearInterval(roue); OLY.son.jouer("victoire"); OLY.FX.confettis(80); rendre(); } }, 140); }
     if (ph === "fin" && p.jeu && !finsVues[p.jeu + (p.debutFin || "")]) {
       finsVues[p.jeu + (p.debutFin || "")] = 1;
-      OLY.son.jouer("victoire"); setTimeout(function () { OLY.FX.confettis(p.jeu === OLY.jeuFinal(etat.config) ? 400 : 160); }, 300);
+      var jeuChampion = p.jeu === "face" || p.jeu === OLY.jeuFinal(etat.config);
+      if (!jeuChampion) OLY.son.jouer("victoire");
+      setTimeout(function () { OLY.FX.confettis(jeuChampion ? 400 : 160); }, 300);
     }
     if (ph === "indices_rev") { OLY.son.jouer("gong"); }
     if (ph === "carrousel_bilan") { setTimeout(function () { OLY.son.jouer("extinction"); }, 400); setTimeout(function () { OLY.son.jouer("gong"); OLY.FX.flash("rgba(247,181,18,.25)", 600); }, 2600); }

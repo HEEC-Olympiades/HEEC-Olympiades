@@ -790,6 +790,20 @@
       return c < 0 ? d.a : c > 0 ? d.b : null;
     },
     fini: function (S) { return S.etat === "termine"; },
+    /* « Terminer le jeu » avant la fin : chaque duel est décidé sur les mots déjà joués
+       (points, puis mots trouvés, puis temps ; égalité parfaite : tirage au sort) */
+    forcer: function (S) {
+      var self = this, maj = {};
+      Object.keys(S.duels || {}).forEach(function (k) {
+        var d = S.duels[k];
+        if (!d || d.vainqueur || !S.equipes[d.a] || !S.equipes[d.b]) return;
+        var v = self.vainqueurDuel(S, d) || (Math.random() < 0.5 ? d.a : d.b);
+        maj["duels/" + k + "/vainqueur"] = v;
+        maj["equipes/" + d.a + "/statut"] = v === d.a ? "qualifie" : "elimine";
+        maj["equipes/" + d.b + "/statut"] = v === d.b ? "qualifie" : "elimine";
+      });
+      return maj;
+    },
     classement: function (S) {
       var self = this;
       return participants(S).sort(function (a, b) {
