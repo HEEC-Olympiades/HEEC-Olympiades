@@ -1,0 +1,77 @@
+/* =====================================================================
+   Questionnaire de satisfaction (complète css/inscription.css)
+   ===================================================================== */
+
+/* ---------- progression : le pont de verre ---------- */
+.sat-pont { display: flex; align-items: center; gap: 6px; margin: 6px 0 8px; padding: 0 2px; }
+.sat-pont .rive { flex: 0 0 22px; height: 30px; border-radius: 6px; background: linear-gradient(180deg, #2a2c34, #16171c); border: 1px solid #3a3d45; }
+.sat-pont .vitre { position: relative; flex: 1; height: 30px; border-radius: 6px; border: 1px solid rgba(160,220,255,.28);
+  background: linear-gradient(135deg, rgba(180,225,255,.16), rgba(120,170,220,.05) 55%, rgba(200,240,255,.14)); box-shadow: inset 0 0 10px rgba(180,225,255,.10);
+  transition: background .5s, border-color .5s, box-shadow .5s; }
+.sat-pont .vitre::after { content: ""; position: absolute; inset: 3px 50% 3px 3px; border-radius: 4px; background: linear-gradient(115deg, rgba(255,255,255,.22), transparent 60%); }
+.sat-pont .vitre.franchie { background: linear-gradient(180deg, #ff3f86, #b3124c); border-color: #ff5b97; box-shadow: 0 0 14px -2px rgba(255,45,120,.65); }
+.sat-pont .vitre.ici { border-color: #ff5b97; animation: dalle-ici 1.6s ease-in-out infinite; }
+.sat-pont .vitre.ici::before { content: "●"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -54%); color: #fff; font-size: 13px; text-shadow: 0 0 8px #ff2d78; }
+@keyframes dalle-ici { 0%,100% { box-shadow: 0 0 0 0 rgba(255,45,120,.0), inset 0 0 10px rgba(180,225,255,.1); } 50% { box-shadow: 0 0 16px 2px rgba(255,45,120,.55), inset 0 0 10px rgba(180,225,255,.1); } }
+.sat-pont.fini .dalle { background: linear-gradient(180deg, #ff3f86, #b3124c); border-color: #ff5b97; }
+.sat-pont.fini .rive.arrivee { background: linear-gradient(180deg, #19c08a, #0e7f5b); border-color: #3fe0a8; box-shadow: 0 0 14px -2px rgba(25,192,138,.7); }
+.sat-prog-txt { font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: #a69e96; margin: 0 0 18px; text-align: center; }
+
+/* ---------- affirmations : des dalles à allumer ---------- */
+.lk-q { margin: 0 0 14px; padding: 16px 14px 12px; border-radius: 16px; background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.02)); border: 1px solid rgba(255,255,255,.08);
+  transition: border-color .3s, background .3s; animation: lk-in .55s cubic-bezier(.2,.8,.2,1) both; }
+.lk-q:nth-child(2) { animation-delay: .08s; } .lk-q:nth-child(3) { animation-delay: .16s; } .lk-q:nth-child(4) { animation-delay: .24s; }
+@keyframes lk-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.lk-q.repondu { border-color: rgba(255,45,120,.35); }
+.lk-q.manque { border-color: #e2554d; }
+.lk-txt { margin: 0 0 12px; font-size: 16.5px; line-height: 1.45; color: #f3eee8; }
+.lk-ech { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.lk-b { position: relative; height: 54px; min-width: 0; border-radius: 12px; border: 1px solid rgba(160,220,255,.25); color: #e8f4ff;
+  background: linear-gradient(135deg, rgba(180,225,255,.14), rgba(120,170,220,.04) 55%, rgba(200,240,255,.12));
+  font-family: var(--police); font-size: 19px; font-weight: 700; cursor: pointer; padding: 0; overflow: hidden;
+  transition: transform .15s, background .25s, border-color .25s, box-shadow .25s, color .25s; }
+.lk-b::after { content: ""; position: absolute; inset: 4px 55% 4px 4px; border-radius: 8px; background: linear-gradient(115deg, rgba(255,255,255,.18), transparent 60%); pointer-events: none; }
+.lk-b:active { transform: scale(.94); }
+.lk-b.choisi { background: linear-gradient(180deg, #ff3f86, #c3145a); border-color: #ff7aa9; color: #fff;
+  box-shadow: 0 0 0 2px rgba(255,45,120,.25), 0 10px 22px -8px rgba(255,45,120,.9); animation: lk-pop .4s cubic-bezier(.3,1.6,.4,1); }
+.lk-b.choisi::before { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;
+  background: rgba(255,255,255,.7); animation: onde .6s ease-out forwards; pointer-events: none; }
+@keyframes onde { to { transform: scale(9); opacity: 0; } }
+@keyframes lk-pop { 0% { transform: scale(.85); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+.lk-bornes { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: #a69e96; }
+.lk-bornes span:first-child::before { content: "1 = "; color: #ff8db5; font-weight: 700; }
+.lk-bornes span:last-child::before { content: "5 = "; color: #ff8db5; font-weight: 700; }
+
+/* ---------- consigne : rappel des épreuves et démonstration ---------- */
+.lk-demo { margin: 14px 0 6px; }
+.lk-demo .lk-ech { pointer-events: none; }
+.lk-demo .lk-b.allume { background: linear-gradient(180deg, #ff3f86, #c3145a); border-color: #ff7aa9; color: #fff; box-shadow: 0 10px 22px -8px rgba(255,45,120,.9); }
+.sat-cadeau { display: flex; align-items: center; gap: 12px; margin: 22px 0 0; color: #e9e2da; font-size: 16px; line-height: 1.45; }
+.sat-cadeau-ic { font-size: 30px; animation: flotte 3.5s ease-in-out infinite; }
+
+/* ---------- suggestions ---------- */
+.satisf textarea { width: 100%; margin-top: 10px; padding: 14px; font-size: 16px; line-height: 1.5; border-radius: 12px; border: 1px solid #3a3d45;
+  background: #121318; color: #fff; outline: none; resize: vertical; font-family: var(--police); transition: border-color .2s, box-shadow .2s; }
+.satisf textarea::placeholder { color: #6f6a66; }
+.satisf textarea:focus { border-color: var(--ir); box-shadow: 0 0 0 3px rgba(255,45,120,.18); }
+
+/* ---------- merci ---------- */
+#e-merci { padding-top: 10px; }
+.sat-merci .tk-haut { padding-top: 48px; }
+.sat-merci .ci-formes { margin-bottom: 14px; }
+.sat-merci .tk-nom { font-size: 40px; }
+.sat-merci-txt { margin: 4px 0 12px; color: #d9d2ca; font-size: 16px; line-height: 1.55; }
+.sat-merci-rdv { margin: 0; color: #fff; font-size: 17px; line-height: 1.5; }
+.sat-merci-rdv b { color: var(--ir); }
+a.ib.sat-photos { text-align: center; text-decoration: none; }
+.ferme .sat-photos { max-width: 380px; margin-left: auto; margin-right: auto; }
+
+/* ---------- décor : figures au trait en arrière-plan ---------- */
+.sat-deco { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; color: var(--ir); }
+.sat-deco i { position: absolute; display: block; opacity: .13; animation: deco-flotte 14s ease-in-out infinite; }
+.sat-deco svg, .sat-deco-volet svg { width: 100%; height: 100%; display: block; }
+@keyframes deco-flotte { 0%,100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-14px) rotate(4deg); } }
+.sat-deco-volet { position: fixed; right: -18px; bottom: 70px; width: 210px; height: 210px; pointer-events: none; z-index: 0; color: var(--ir); opacity: 0; transform: translateY(20px) rotate(-6deg); }
+.sat-deco-volet.vue { animation: deco-volet 1.2s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes deco-volet { to { opacity: .16; transform: none; } }
+@media (min-width: 700px) { .sat-deco-volet { right: 6vw; width: 260px; height: 260px; } }

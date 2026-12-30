@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07080a">
+  <title>Votre avis : Olympiades de la Finance</title>
+  <meta name="description" content="Questionnaire de satisfaction anonyme des Olympiades de la Finance.">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/inscription.css">
+  <link rel="stylesheet" href="css/satisfaction.css">
+</head>
+<body class="insc satisf">
+  <div class="insc-fond" aria-hidden="true">
+    <i class="f rond" style="--x:8%;--d:0s;--t:26s"></i><i class="f tri" style="--x:28%;--d:-9s;--t:31s"></i>
+    <i class="f carre" style="--x:52%;--d:-4s;--t:28s"></i><i class="f rond" style="--x:71%;--d:-15s;--t:34s"></i>
+    <i class="f tri" style="--x:88%;--d:-21s;--t:29s"></i><i class="f carre" style="--x:18%;--d:-18s;--t:36s"></i>
+    <i class="f rond" style="--x:62%;--d:-26s;--t:40s"></i><i class="f carre" style="--x:92%;--d:-7s;--t:33s"></i>
+  </div>
+  <div class="sat-deco" id="deco" aria-hidden="true"></div>
+  <div class="sat-deco-volet" id="deco-volet" aria-hidden="true"></div>
+  <div class="insc-vignette" aria-hidden="true"></div>
+
+  <main class="insc-app" id="app">
+    <section class="ecran actif" id="e-chargement"><div class="insc-charge"><i></i><i></i><i></i></div></section>
+
+    <!-- 0. Le seuil -->
+    <section class="ecran" id="e-seuil">
+      <div class="seuil-texte" id="seuil-texte" aria-live="polite"></div>
+      <div class="carte-inv" id="carte-inv" tabindex="0" role="button" aria-label="Retourner la carte">
+        <div class="ci-face ci-avant">
+          <div class="ci-formes"><span class="s-rond"></span><span class="s-tri"></span><span class="s-carre"></span></div>
+          <div class="ci-pour">QUESTIONNAIRE ANONYME</div>
+          <div class="ci-titre">Olympiades<br>de la Finance</div>
+          <div class="ci-tap">Touchez la carte pour la retourner</div>
+        </div>
+        <div class="ci-face ci-arriere">
+          <div class="ci-quand">≈ 3 minutes</div>
+          <div class="ci-ou">6 dalles · 17 affirmations</div>
+          <div class="ci-chiffres">100&nbsp;% anonyme · aucun nom demandé</div>
+        </div>
+      </div>
+      <button class="ib ib-rose cache" id="b-entrer">Donner mon avis</button>
+    </section>
+
+    <!-- 1. Consigne -->
+    <section class="ecran" id="e-consigne">
+      <div class="kicker">○ Avant de commencer</div>
+      <h1 class="titre">Votre avis,<br><em>rien que le vôtre</em>.</h1>
+      <p class="lead petit">Ce questionnaire est individuel et anonyme&nbsp;: chaque étudiant répond pour lui-même, sans donner son nom ni celui de son équipe.</p>
+      <h2 class="sous">Comment répondre</h2>
+      <p class="lead petit">Pour chaque affirmation, touchez une dalle de <b>1</b> à <b>5</b>&nbsp;:</p>
+      <div class="lk-demo" id="legende"></div>
+      <div class="sat-cadeau"><span class="sat-cadeau-ic">📸</span><span>À la fin du questionnaire, un lien vous donnera accès <b>aux photos de l'événement</b>.</span></div>
+      <button class="ib ib-rose" id="b-commencer">Commencer la traversée</button>
+    </section>
+
+    <!-- 2. Un volet -->
+    <section class="ecran" id="e-volet">
+      <div class="sat-pont" id="pont" aria-hidden="true"></div>
+      <div class="sat-prog-txt" id="prog-txt"></div>
+      <div class="kicker" id="v-kicker"></div>
+      <h1 class="titre petit" id="v-titre"></h1>
+      <div id="v-questions"></div>
+      <p class="err" id="err-volet"></p>
+      <div class="rang-btn"><button class="ib ib-fantome" id="b-prec">Retour</button><button class="ib ib-rose" id="b-suiv">Continuer</button></div>
+    </section>
+
+    <!-- 3. Suggestions -->
+    <section class="ecran" id="e-sugg">
+      <div class="sat-pont fini" id="pont2" aria-hidden="true"></div>
+      <div class="sat-prog-txt">Vous avez traversé le pont&nbsp;!</div>
+      <div class="kicker">□ Vos suggestions</div>
+      <h1 class="titre petit">Une idée pour la prochaine édition&nbsp;?</h1>
+      <p class="note-i">Facultatif. Un jeu, un thème, une amélioration, un mot pour les organisateurs… Tout est bienvenu.</p>
+      <textarea id="f-sugg" maxlength="1000" rows="6" placeholder="Votre suggestion (facultatif)"></textarea>
+      <div class="aide-nom"><span></span><span id="sugg-cpt">0 / 1000</span></div>
+      <p class="err" id="err-envoi"></p>
+      <div class="rang-btn"><button class="ib ib-fantome" id="b-prec2">Retour</button><button class="ib ib-rose" id="b-envoyer">Envoyer mon avis</button></div>
+    </section>
+
+    <!-- 4. Merci -->
+    <section class="ecran" id="e-merci">
+      <div class="ticket sat-merci">
+        <div class="tampon">AVIS ENREGISTRÉ</div>
+        <div class="tk-haut">
+          <div class="ci-formes grand"><span class="s-rond"></span><span class="s-tri"></span><span class="s-carre"></span></div>
+          <div class="tk-sur">OLYMPIADES DE LA FINANCE</div>
+          <div class="tk-nom">Merci&nbsp;!</div>
+        </div>
+        <div class="tk-perf"></div>
+        <div class="tk-bas">
+          <p class="sat-merci-txt">Merci pour votre participation, votre énergie et votre esprit d'équipe. Vos réponses nous aideront à faire encore mieux.</p>
+          <p class="sat-merci-rdv">Rendez-vous à la prochaine édition,<br>avec un <b>nouveau thème</b> et de <b>nouveaux contenus</b>.</p>
+        </div>
+      </div>
+      <a class="ib ib-rose sat-photos cache" id="b-photos" target="_blank" rel="noopener">📸 Voir les photos de l'événement</a>
+    </section>
+
+    <!-- Fermé -->
+    <section class="ecran" id="e-ferme">
+      <div class="ferme">
+        <div class="ci-formes grand"><span class="s-rond"></span><span class="s-tri"></span><span class="s-carre"></span></div>
+        <h1 class="titre" id="ferme-titre"></h1>
+        <p class="lead" id="ferme-txt"></p>
+        <a class="ib ib-rose sat-photos cache" id="b-photos2" target="_blank" rel="noopener">📸 Voir les photos de l'événement</a>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/satisfaction-questions.js"></script>
+  <script src="js/satisfaction.js"></script>
+</body>
+</html>

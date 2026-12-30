@@ -688,6 +688,7 @@
   var VUES = { phase1: "v-jeux", phase2: "v-jeux", ecran: "v-ecran", equipes: "v-equipes", questions: "v-questions", jokers: "v-jokers", pres: "v-pres", reglages: "v-reglages" };
   if (document.getElementById("v-classe")) VUES.classe = "v-classe";
   if (document.getElementById("v-inscriptions")) VUES.inscriptions = "v-inscriptions";
+  if (document.getElementById("v-satisfaction")) VUES.satisfaction = "v-satisfaction";
   function ouvrirVue(v) {
     if (!VUES[v]) return;
     vueCourante = v;

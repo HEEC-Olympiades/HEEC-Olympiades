@@ -529,6 +529,28 @@
           ".read": "auth != null && auth.uid == $uid"
         }
       }
+    },
+    "satisfaction": {
+      ".read": "auth != null && auth.uid == root.child('admin').val()",
+      ".write": "auth != null && auth.uid == root.child('admin').val()",
+      "$id": {
+        ".write": "auth != null && !data.exists() && newData.exists() && root.child('config/satisfaction/ouvert').val() == true",
+        ".validate": "$id.matches(/^s[a-z0-9]{6,30}$/) && newData.hasChildren(['r', 'at'])",
+        "r": {
+          "$q": {
+            ".validate": "$q.matches(/^q([1-9]|1[0-7])$/) && newData.isNumber() && newData.val() >= 1 && newData.val() <= 5"
+          }
+        },
+        "s": {
+          ".validate": "newData.isString() && newData.val().length <= 1000"
+        },
+        "at": {
+          ".validate": "newData.val() == now || auth.uid == root.child('admin').val()"
+        },
+        "$autre": {
+          ".validate": false
+        }
+      }
     }
   }
 }

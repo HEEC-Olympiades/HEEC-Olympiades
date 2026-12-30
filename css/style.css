@@ -1836,3 +1836,16 @@ body.mode-classe #etape-courante, body.mode-classe #aff-qualifies { display: non
 .pd-place.r1 .pd-socle { height: 24vh; background: linear-gradient(180deg, #f0c55a, #9a7420); border-color: #ffe19a; }
 .pd-place.r2 .pd-socle { height: 16vh; background: linear-gradient(180deg, #cfd4dc, #6c7380); }
 .pd-place.r3 .pd-socle { height: 11vh; background: linear-gradient(180deg, #d08a52, #7a4523); }
+
+/* ---------- console : onglet ⭐ Satisfaction ---------- */
+.sat-resume { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 12px; }
+.sat-resume > div { padding: 10px; border-radius: 10px; background: var(--fond-3); border: 1px solid var(--trait); text-align: center; }
+.sat-resume b { display: block; font-size: 24px; line-height: 1.1; }
+.sat-resume small { color: var(--texte-2); font-size: 12px; }
+table.sat-tab td:nth-child(2), table.sat-tab td:nth-child(4) { white-space: nowrap; text-align: right; }
+table.sat-tab td:nth-child(3) { width: 26%; }
+table.sat-tab tr.sat-v td { font-weight: 700; padding-top: 10px; border-bottom-color: var(--texte-2); }
+.sat-barre { height: 8px; border-radius: 99px; background: var(--fond-3); overflow: hidden; }
+.sat-barre i { display: block; height: 100%; border-radius: 99px; }
+.sat-s { padding: 8px 10px; margin-bottom: 6px; border-radius: 8px; background: var(--fond-3); border: 1px solid var(--trait); font-size: 14px; white-space: pre-wrap; }
+.sat-s small { display: block; margin-top: 4px; color: var(--texte-2); font-size: 12px; }

@@ -18,6 +18,7 @@
         <button data-vue="phase2"><span>2</span>Phase 2</button>
         <button data-vue="ecran">📺 Écran &amp; son</button>
         <button data-vue="inscriptions">📝 Inscriptions <span class="badge-noms badge-insc cache" id="insc-badge"></span></button>
+        <button data-vue="satisfaction">⭐ Satisfaction <span class="badge-noms badge-insc cache" id="sat-badge"></span></button>
         <button data-vue="equipes">👥 Équipes</button>
         <button data-vue="questions">❓ Questions</button>
         <button data-vue="jokers">🃏 Jokers</button>
@@ -322,6 +323,37 @@
           </div>
         </div>
       </section>
+      <section class="cs-vue cache" id="v-satisfaction">
+        <div class="cs-grille2 cs-large-droite">
+          <div class="cs-carte">
+            <h3>⭐ Questionnaire de satisfaction</h3>
+            <div class="ic-etat" id="sat-etat"></div>
+            <div class="rangee" style="margin:8px 0 14px"><button class="btn btn-vert" id="sat-ouvrir">Ouvrir le questionnaire</button><button class="btn btn-danger" id="sat-fermer">Fermer le questionnaire</button></div>
+            <h3>Lien à envoyer aux étudiants</h3>
+            <input class="btn" id="sat-lien" readonly style="width:100%;text-align:left;font-size:13px">
+            <div class="rangee" style="margin:6px 0 14px">
+              <button class="btn btn-petit btn-or" id="sat-copier">📋 Copier le lien</button>
+              <button class="btn btn-petit" id="sat-voir">👁️ Ouvrir le questionnaire</button>
+              <button class="btn btn-petit" id="sat-qr-grand">🔳 QR code en grand</button>
+            </div>
+            <div class="ic-qr" id="sat-qr"></div>
+            <h3>Lien vers les photos (écran de fin)</h3>
+            <input class="btn" id="sat-photos" placeholder="https://we.tl/…" style="width:100%;text-align:left;font-size:13px">
+            <div class="rangee" style="margin:6px 0 4px"><button class="btn btn-petit btn-vert" id="sat-photos-ok">Enregistrer le lien</button><span class="note" id="sat-photos-msg"></span></div>
+            <p class="note">Le bouton « 📸 Voir les photos de l'événement » apparaît à la fin du questionnaire dès qu'un lien est enregistré. Un lien WeTransfer expire en général après 7 jours : pensez à le remplacer si besoin.</p>
+            <p class="note">Le questionnaire est anonyme : aucun nom, aucun code d'équipe, aucun identifiant n'est enregistré. Chaque téléphone ne peut répondre qu'une fois.</p>
+            <div class="rangee" style="margin-top:14px"><button class="btn btn-petit btn-danger" id="sat-effacer">🗑️ Effacer toutes les réponses</button></div>
+          </div>
+          <div class="cs-carte">
+            <div class="rangee" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Résultats</h3>
+              <button class="btn btn-petit" id="sat-excel">⬇️ Excel</button></div>
+            <div id="sat-resume"></div>
+            <div id="sat-tableau"></div>
+            <h3 style="margin-top:18px">Suggestions</h3>
+            <div id="sat-sugg"></div>
+          </div>
+        </div>
+      </section>
       <section class="cs-vue cache" id="v-reglages">
         <div class="cs-grille2">
           <div class="cs-carte" id="o-reglages">
@@ -389,5 +421,7 @@
   <script src="js/console.js"></script>
   <script src="js/lib/qrcode.js"></script>
   <script src="js/console-inscriptions.js"></script>
+  <script src="js/satisfaction-questions.js"></script>
+  <script src="js/console-satisfaction.js"></script>
 </body>
 </html>
